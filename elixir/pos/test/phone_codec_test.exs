@@ -88,4 +88,10 @@ defmodule Pos.Phone.BlobDBTest do
   test "garbage is an error" do
     assert Codec.decode_timeline_item(<<1, 2, 3>>) == :error
   end
+
+  test "reset commands, as libpebble2 numbers them" do
+    assert Codec.decode(0x07D3, <<0x00>>) == {:reset, :reset}
+    assert Codec.decode(0x07D3, <<0xFF>>) == {:reset, :prf}
+    assert Codec.decode(0x07D3, <<0xFE>>) == {:reset, :factory_reset}
+  end
 end

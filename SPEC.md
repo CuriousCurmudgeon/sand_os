@@ -408,8 +408,19 @@ Each milestone has an exit check that can be shown or demonstrated.
 1. **Flash layout.** Can we add memory-mapped `pos` and `apps` partitions
    in our application's devicetree overlay without touching the board
    files? How does the PRF slot sit in flash, so we never overwrite it?
+   *Found (2026-11-28):* yes, the overlay can lay out flash, and ours
+   keeps the stock layout: our firmware in `firmware-slot-0`, PRF in
+   `safe-firmware` untouched, settings and packs on the stock PFS. PFS
+   can't map files, so packs run from RAM. The likely in-place region
+   is the unused `system-resources-bank-1`, pending how stock firmware
+   treats it. Details, the bootloader's rules and the recovery procedure:
+   [docs/hardware.md](docs/hardware.md).
 2. **Real RAM numbers.** BT host, PP buffers and the kernel at idle on
    `obelix`. Fills in the §4.4 budget.
+   *Found so far (2026-11-28):* the obelix build uses 45 KB static RAM
+   and leaves the kernel a 151 KB heap. Bluetooth isn't linked yet. The
+   SoC's PSRAM could hold the VM heap instead. See
+   [docs/hardware.md](docs/hardware.md).
 3. **Phone-app handshake.** Which endpoints and capability flags must
    answer before the official app treats us as a Pebble? Will it accept a
    firmware it doesn't recognise (version strings, hardware platform)?

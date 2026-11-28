@@ -1,0 +1,205 @@
+# Pebble Time 2 (obelix): fit, flash layout, flashing and recovery
+
+What we know before running on a real watch, from building for `obelix@pvt`
+and reading PebbleOS and the stock bootloader's source. Nothing here has been
+tried on hardware yet. Read this before flashing a watch.
+
+## Building for the watch
+
+```shell
+. tools/env.sh
+tools/build-avm.sh watch Watch elixir/watch
+cd $PEBBLEOS_BASE
+pbl configure -b $PEBBLE_ATOMVM_ROOT/build/obelix_watch --board obelix@pvt \
+    $PEBBLE_ATOMVM_ROOT/firmware -DPOS_AVM=$PEBBLE_ATOMVM_ROOT/build/avm/watch.avm
+pbl build -b $PEBBLE_ATOMVM_ROOT/build/obelix_watch
+```
+
+The output is `build/obelix_watch/pebbleos.hex`: one image for firmware slot
+0, with the stock bootloader's header. `images.yaml` lists only that file, and
+it has to stay that way (see [Hazards](#hazards)).
+
+`firmware/boards/obelix.conf` and `obelix.overlay` make the build match how
+PebbleOS's own firmware is built for this watch: the stock 32 MiB layout,
+`CONFIG_PBLBOOT`, the watchdog, touch. `firmware/Kconfig` links for a slot
+the way `pebble/Kconfig` does.
+
+## Does it fit?
+
+| | Used | Available |
+|---|---|---|
+| Flash (slot 0) | 1,153 KB | 3,068 KB |
+| of which the system pack | 553 KB | |
+| of which fonts | 142 KB | |
+| Static RAM (data, bss, stacks) | 45 KB | 511 KB SRAM |
+| Kernel heap | | 151 KB (PebbleOS uses at most 128 KiB) |
+| VM heap | | 320 KiB, at the end of SRAM |
+
+The 511 KB excludes the last 1 KiB of SRAM, which holds the mailbox buffers
+to the Bluetooth core; the VM heap ends just below them.
+
+There is room. Two caveats:
+
+- **Bluetooth isn't in the build yet.** Our firmware never starts it, so the
+  linker drops it. PebbleOS's PP-over-GATT sample (NimBLE, bonding, PP) built
+  for obelix takes 48 KB of static RAM in total, about what we use now, plus
+  what NimBLE allocates at run time. The kernel heap is where that has to
+  fit, next to the 45.6 KB framebuffer. Measure it once Bluetooth is wired up
+  (M3).
+- **External RAM.** The SF32LB52 on obelix has HyperRAM (PSRAM), which
+  PebbleOS exposes as the `EXTRAM` device (`pbl/drivers/ram.h`). The kernel
+  only uses it for its scratch heap when `CONFIG_SCRATCH_HEAP_SHARED=n`; by
+  default it stays off. `qemu_emery` has a 16 MiB one too. Moving the VM heap
+  there would give Erlang processes megabytes instead of 320 KiB, and give
+  SRAM back to the kernel and Bluetooth. The cost is power: the memory has to
+  stay powered (in its retention state during deep sleep) for as long as the
+  VM runs. Its size is read from the chip at boot. This can be prototyped in
+  the emulator; the power cost needs hardware.
+
+## Flash layout (Q1)
+
+The stock layout (PebbleOS's `pebble/boards/flash-32m.dtsi`, copied into
+`firmware/boards/obelix.overlay`), with what each partition is to us:
+
+| Offset | Size | Partition | Use |
+|---|---|---|---|
+| 0x0000000 | 64 KiB | `ptable` | Boot ROM flash table and **factory calibration data**. Never write. |
+| 0x0010000 | 64 KiB | `bootloader` | pblboot. Never write. |
+| 0x0020000 | 3 MiB | `firmware-slot-0` | **Our firmware** |
+| 0x0320000 | 3 MiB | `firmware-slot-1` | Stock firmware, if one is there |
+| 0x0620000 | 2 MiB | `system-resources-bank-0` | Stock system resources. Not used by us (fonts are in our image). |
+| 0x0820000 | 2 MiB | `system-resources-bank-1` | Same |
+| 0x0a20000 | 576 KiB | `safe-firmware` | Recovery firmware (PRF). Never write. |
+| 0x0ab0000 | 20.6 MiB | `filesystem` | PFS: our settings and installed app packs |
+| 0x1f40000 | 512 KiB | `cd` | Stock |
+| 0x1fcf000 … | | `debug-db`, `mfg-results`, `mfg-battery-state`, `tzinfo`, `shared-prf-storage` | Stock. Never write. |
+| 0x1ffe000 | 4 KiB | `mfg-info` | Factory data. Never write. |
+
+Flash is memory-mapped at 0x12000000, so slot 0 runs from 0x12021000 (after a
+4 KiB header).
+
+**Running installed packs in place.** PFS can't map a file into memory, and its
+files need not be contiguous, so packs on PFS have to be copied to RAM, as they
+are now. To run them from flash, they need a raw region we manage ourselves.
+The candidate is `system-resources-bank-1`: 2 MiB, memory-mapped and unused by
+our firmware. The open point is whether stock firmware or PRF, after a return
+to stock, uses or checks bank 1 and what it does with our data there. Bank 0 is
+the one stock firmware reads first. A firmware reinstall from the phone
+rewrites the resources, which suggests it recovers, but that's unconfirmed.
+Ask Core Devices, or test it on the dev watch. Until then, packs stay on PFS
+and run from RAM. External RAM (above) would make that much cheaper.
+
+**PFS is shared with stock firmware.** Our settings and `Elixir.*.avm` files
+live in the same file system that stock PebbleOS uses. After a return to stock,
+our files are left behind. Stock firmware should ignore files it doesn't know,
+but that's untested. A factory reset from stock firmware wipes them.
+
+## The stock bootloader
+
+The bootloader is [pblboot](https://github.com/coredevices/pblboot) v0.9.21
+(`pt2-bootloader.hex` in PebbleOS). What it does, from its source:
+
+- **Slot choice.** A slot is valid if its header magic is `0x96F3B83D`, the
+  header is 28 bytes and the CRC32 of the image matches. There's no
+  signature. If both slots are valid, it boots the one with the higher
+  64-bit priority (ties go to slot 0). With one valid slot, it boots that
+  one. With none, it boots PRF.
+- **Priority.** PebbleOS's tooling stamps release builds in band `0x01` and
+  dev builds in band `0x80` with the build time. Our build is a dev build, so
+  in slot 0 it wins over any release in slot 1, and the newest dev build wins.
+- **Boot bits** live in RTC backup register 2, which survives resets.
+  - **Reset-loop counter (bits 11–13).** Incremented on every boot. On the 8th
+    boot without the firmware clearing it, the bootloader panics and waits
+    for a button. It doesn't fall back to anything.
+  - **`SOFTWARE_FAILURE_OCCURRED` (bit 9).** Set by the firmware before a
+    crash reset. Each one counts a strike, and the 4th starts PRF.
+  - **`FW_STABLE` (bit 14).** Clears the strikes.
+  - **`FORCE_PRF` (bit 17).** Starts PRF on the next boot.
+- **Buttons.** Holding **Back + Up + Select** (not Down) for **5 seconds** in
+  the bootloader starts PRF. This doesn't depend on our firmware at all. In the
+  bootloader's panic screen, any button reboots.
+- **Watchdog.** The bootloader starts a 10 s hardware watchdog and doesn't stop
+  it before jumping to the firmware. PebbleOS's watchdog driver takes it over
+  (`CONFIG_WATCHDOG`, on in our obelix build).
+- **Battery.** Below 3.3 V without USB power, it refuses to boot.
+
+### What our firmware does about it
+
+`firmware/src/boot_bits.c`, the same handshake as PebbleOS's own firmware:
+
+- At boot, clear the reset-loop counter and log the boot bits
+  (`pos: boot bits 0x...`).
+- After 15 minutes up, set `FW_STABLE`.
+- On any kernel panic, CPU fault, `abort()`, or the VM exiting with an error,
+  set `SOFTWARE_FAILURE_OCCURRED`. So a firmware that keeps crashing ends up
+  in PRF after four tries, instead of looping.
+- `pos_sys:reboot(:recovery)` sets `FORCE_PRF` and reboots. `Pos.Phone`
+  calls it when the phone sends Reset with the PRF command (endpoint 2003,
+  `0xFF`), which is how the phone app gets a watch into PRF before installing
+  a firmware. `pos_sys:reboot(:normal)` serves the plain Reset command.
+
+`tools/pp-reset.py` checks the PRF request end to end in the emulator: the
+emulator has no bootloader, so the firmware boots again and reports the bit as
+it found it.
+
+```shell
+CONSOLE_PORT=23456 tools/qemu-headless.sh build/qemu_emery_watch 45 &
+tools/pp-reset.py        # PASS: FORCE_PRF set across the reboot
+```
+
+## Flashing a dev watch
+
+Two ways, from `pbl run` (PebbleOS `docs/pbl/run.md`):
+
+1. **Through the phone (`-r phone`).** No hardware needed. The Pebble app's
+   Developer Connection installs a firmware bundle over Bluetooth the way it
+   installs any update. To write slot 0, it first reboots the watch into PRF,
+   and PRF writes slot 0. From stock firmware this works as-is. From our
+   firmware it works only once we have Bluetooth (M3); until then, enter PRF
+   with the button combo.
+2. **With a programmer (`-r sftool`).** This needs the
+   pblprog_sifli programmer (PebbleOS `docs/programmers/pblprog_sifli.md`) on
+   the B2B connector of the watch mainboard, which means opening the watch. Use
+   `pbl run --image app` so that only the app image is written.
+
+Recommended first flash, once the dev watch arrives:
+
+1. Leave the dev watch on stock firmware, update it, and pair it with the
+   phone. Confirm Back+Up+Select at boot gets to PRF, and that the phone app
+   can install stock firmware from PRF. That's the way back, so test it
+   before anything else.
+2. Flash our build through the phone, as a bundle for slot 0.
+3. To go back: hold Back+Up+Select through a reboot until PRF shows, then
+   install stock firmware from the phone app.
+
+## Getting back to stock
+
+| Situation | Way back |
+|---|---|
+| Our firmware runs | Phone app "reset into recovery" (once we have Bluetooth), or Back+Up+Select at reboot. PRF, then install stock from the phone. |
+| Our firmware crash-loops | After 4 failed starts, the bootloader starts PRF by itself. |
+| Our firmware hangs without crashing | The hardware watchdog resets it; repeated resets are crashes. How to force a reset by hand isn't confirmed for obelix (PMIC long press?). Find out on stock firmware first. |
+| Bootloader panic screen (reset-loop limit) | Any button reboots. Then Back+Up+Select for PRF. |
+| PRF itself broken | Programmer only. We never write `safe-firmware`, so this shouldn't happen. |
+
+## Hazards
+
+- **Never flash `ftab.hex`.** On SF32LB boards, PebbleOS generates a boot ROM
+  flash table that points at the first image of the build. Stock firmware
+  builds include the bootloader, so their table points at it. Ours doesn't,
+  so the table would point the boot ROM straight at our slot. That bypasses
+  pblboot, and with it slot choice, PRF, the button combo and phone updates.
+  It's also written into `ptable`, which holds factory calibration data.
+  `firmware/boards/obelix.conf` sets `CONFIG_SF32LB_FTAB=n`, so the build
+  doesn't produce it. Check `build/obelix_watch/images.yaml` lists only
+  `pebbleos.hex` before any flash.
+- **Never write `bootloader`, `safe-firmware`, `ptable`, `mfg-*`,
+  `shared-prf-storage`.** Plain `pbl run` for stock firmware also writes the
+  bootloader. For ours, use `--image app`, or the phone.
+- **Slot 1 builds** (`-DCONFIG_FIRMWARE_SLOT=1`) only install from a watch
+  running in slot 0. PRF always writes slot 0. Keep ours in slot 0.
+- **Low battery.** Below 3.3 V the bootloader won't boot. Charge before
+  flashing.
+- **Licensing.** The obelix build includes the CST816 touch controller
+  firmware from PebbleOS's `third_party/nonfree`, as stock firmware does. Like
+  the fonts (SPEC Q5), confirm before distributing images.

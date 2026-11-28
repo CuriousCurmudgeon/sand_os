@@ -69,6 +69,8 @@ add_library(libAtomVMpebbleos STATIC
   $<$<BOOL:${CONFIG_PP}>:${CMAKE_CURRENT_LIST_DIR}/../bindings/pos_pp_link.c>
 )
 target_include_directories(libAtomVMpebbleos PUBLIC ${CMAKE_CURRENT_LIST_DIR}/../bindings)
+# boot_bits.h, for pos_sys:reboot/1 and pos_sys:boot_bits/0
+target_include_directories(libAtomVMpebbleos PRIVATE ${CMAKE_CURRENT_LIST_DIR}/../src)
 # TLSF asserts on heap misuse; keep them on.
 set_source_files_properties(${CMAKE_CURRENT_LIST_DIR}/../third_party/tlsf/tlsf.c PROPERTIES
   COMPILE_OPTIONS "-Wno-unused-function;-Wno-sign-compare")

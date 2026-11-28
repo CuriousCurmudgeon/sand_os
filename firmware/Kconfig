@@ -48,4 +48,15 @@ config POS_EVENT_QUEUE_LEN
 
 endmenu
 
+# Boards with PBLBOOT (obelix) have two firmware slots and no "code"
+# partition. Link for a slot as PebbleOS's own firmware does
+# (pebble/Kconfig), so the stock bootloader runs the image in place.
+config FLASH_OFFSET
+    default $(dt_partition_offset,firmware-slot-1) if PBLBOOT && FIRMWARE_SLOT = 1
+    default $(dt_partition_offset,firmware-slot-0) if PBLBOOT
+
+config FW_FLASH_SIZE
+    default $(dt_partition_size,firmware-slot-1) if PBLBOOT && FIRMWARE_SLOT = 1
+    default $(dt_partition_size,firmware-slot-0) if PBLBOOT
+
 source "Kconfig.pebbleos"

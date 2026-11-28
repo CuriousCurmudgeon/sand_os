@@ -32,6 +32,7 @@ set(POS_MAIN main CACHE STRING "main or test_runner")
 target_sources(app PRIVATE
   src/${POS_MAIN}.c
   src/boot.c
+  src/boot_bits.c
   src/avm_blob.S
 )
 if(POS_MAIN STREQUAL "test_runner")

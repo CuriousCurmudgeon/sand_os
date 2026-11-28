@@ -144,6 +144,10 @@ defmodule Pos.Phone do
   defp handle_message({:blob_clear, token, _db}), do: reply({:blob_response, token, :not_supported})
   defp handle_message({:blob_unknown, token, _db}), do: reply({:blob_response, token, :invalid_operation})
 
+  # The phone app reboots the watch into the recovery firmware (PRF) to
+  # install a firmware, so this is how a stock firmware gets back on.
+  defp handle_message({:reset, :reset}), do: :pos_sys.reboot(:normal)
+  defp handle_message({:reset, :prf}), do: :pos_sys.reboot(:recovery)
   defp handle_message({:reset, kind}), do: IO.puts("pos: phone asked for #{inspect(kind)}, ignored")
   defp handle_message({:system_message, type}), do: IO.puts("pos: system message #{type}")
 

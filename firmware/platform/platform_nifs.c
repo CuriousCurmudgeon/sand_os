@@ -27,6 +27,7 @@
     }
 
 #include "bindings.h"
+#include "boot_bits.h"
 #include "pebbleos_sys.h"
 #include "vm_heap.h"
 
@@ -176,6 +177,41 @@ static term nif_crc32_legacy(Context *ctx, int argc, term argv[])
     return term_make_maybe_boxed_int64(crc, &ctx->heap);
 }
 
+// pos_sys:boot_bits() -> {AtBoot, Now}: the bootloader's boot bits register
+// when the firmware started and now, or undefined where there is none.
+static term nif_boot_bits(Context *ctx, int argc, term argv[])
+{
+    UNUSED(argc);
+    UNUSED(argv);
+    if (!pos_boot_bits_supported()) {
+        return UNDEFINED_ATOM;
+    }
+    if (UNLIKELY(memory_ensure_free(ctx, TUPLE_SIZE(2) + 2 * BOXED_INT64_SIZE) != MEMORY_GC_OK)) {
+        RAISE_ERROR(OUT_OF_MEMORY_ATOM);
+    }
+    term t = term_alloc_tuple(2, &ctx->heap);
+    term_put_tuple_element(t, 0, term_make_maybe_boxed_int64(pos_boot_bits_at_boot(), &ctx->heap));
+    term_put_tuple_element(t, 1, term_make_maybe_boxed_int64(pos_boot_bits(), &ctx->heap));
+    return t;
+}
+
+// pos_sys:reboot(normal | recovery): reboot the watch. recovery has the
+// stock bootloader start the recovery firmware (PRF), from which the phone
+// app installs a firmware, as PebbleOS does for "reset into recovery".
+static term nif_reboot(Context *ctx, int argc, term argv[])
+{
+    UNUSED(argc);
+    if (argv[0] == globalcontext_make_atom(ctx->global, ATOM_STR("\x6", "normal"))) {
+        pos_boot_bits_reboot(false);
+    }
+    if (argv[0] == globalcontext_make_atom(ctx->global, ATOM_STR("\x8", "recovery"))) {
+        pos_boot_bits_reboot(true);
+    }
+    RAISE_ERROR(BADARG_ATOM);
+}
+
+static const struct Nif boot_bits_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_boot_bits };
+static const struct Nif reboot_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_reboot };
 static const struct Nif crc32_legacy_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_crc32_legacy };
 static const struct Nif os_version_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_os_version };
 static const struct Nif board_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_board };
@@ -184,6 +220,12 @@ static const struct Nif heap_trace_dump_nif = { .base.type = NIFFunctionType, .n
 
 const struct Nif *platform_nifs_get_nif(const char *nifname)
 {
+    if (strcmp("pos_sys:boot_bits/0", nifname) == 0) {
+        return &boot_bits_nif;
+    }
+    if (strcmp("pos_sys:reboot/1", nifname) == 0) {
+        return &reboot_nif;
+    }
     if (strcmp("pos_sys:crc32_legacy/1", nifname) == 0) {
         return &crc32_legacy_nif;
     }

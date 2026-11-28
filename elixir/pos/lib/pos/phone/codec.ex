@@ -79,7 +79,7 @@ defmodule Pos.Phone.Codec do
 
   defp reset_kind(0x00), do: :reset
   defp reset_kind(0x01), do: :dump_core
-  defp reset_kind(0x02), do: :factory_reset
+  defp reset_kind(0xFE), do: :factory_reset
   defp reset_kind(0xFF), do: :prf
   defp reset_kind(other), do: other
 

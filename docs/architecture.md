@@ -23,6 +23,7 @@ reasons are in [SPEC.md](../SPEC.md). This page describes the code.
 │ sys.c        sys_poll_events on a kernel msgq; sys_signal; time; NIF lookup │
 │ vm_heap.c    TLSF over RAM reserved at the end of SRAM (linker/vm_ram.ld)   │
 │ main.c       boot: VM heap, RTC → wall clock, console input, bindings, run  │
+│ boot_bits.c  handshake with the stock bootloader (docs/hardware.md)         │
 ├──────────────────── PebbleOS (../pebbleos, unmodified) ─────────────────────┤
 │ kernel, drivers (display, input, rtc, rng, backlight, vibe, charger, accel),│
 │ subsys (pp + console transport, fs/PFS, settings, console)                  │
@@ -79,7 +80,7 @@ Each binding is an Erlang module whose functions are NIFs, listed once in
 | `pos_storage` | key-value settings on PFS, kept across reboots; whole files (`write_file/2`, `read_file/1`, `delete_file/1`) for app packs |
 | `pos_accel` | shake and double-tap detection |
 | `pos_pp` | Pebble protocol: forwarded endpoints → `{pos_pp, Endpoint, Payload}`, `send/2`, session open/close. Holds a backlog until `Pos.Phone` subscribes. |
-| `pos_sys` | `board/0`, `os_version/0`, `crc32_legacy/1` |
+| `pos_sys` | `board/0`, `os_version/0`, `crc32_legacy/1`, `reboot/1` (`normal` or `recovery`), `boot_bits/0` |
 
 PebbleOS's `settings` and `pp` headers clash with AtomVM's `list.h`, so
 those bindings are split. The `*_flash.c` / `*_link.c` file sees only
@@ -111,4 +112,5 @@ packs load again at boot. A loaded pack currently lives in the VM heap.
 | `tools/run-elixir.sh PlatformCheck elixir/examples/platform_check 60` | Timers, cross-thread ticks, 10,000 processes back to the heap baseline, event queue |
 | `tools/run-elixir.sh Watch elixir/watch 10` | The watch, headless. `SHOTS="3 5"` screenshots, `KEYS="4:select"` presses buttons, `KEEP_FLASH=1` keeps settings. |
 | `CONSOLE_PORT=23456 tools/qemu-headless.sh build/qemu_emery_watch 30 &` then `tools/pp-check.py` | Plays the phone with libpebble2 over the console: ping, versions, time, a notification |
+| Same, then `tools/pp-reset.py` | The phone's "reset into recovery" sets the bootloader's FORCE_PRF bit across a reboot |
 | `tools/pos-app.sh DIR Module` then `tools/pos-install.py build/apps/Elixir.Module.avm` | Builds and installs an app over Put Bytes |

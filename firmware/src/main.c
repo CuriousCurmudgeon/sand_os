@@ -21,6 +21,7 @@
 
 #include "bindings.h"
 #include "boot.h"
+#include "boot_bits.h"
 #include "pebbleos_sys.h"
 #include "vm_heap.h"
 
@@ -44,6 +45,7 @@ int main(void)
     pos_vm_heap_init();
     pos_boot_clock();
     pos_boot_console();
+    pos_boot_bits_boot();
     printf("pos: AtomVM %s on PebbleOS %s\n", ATOMVM_VERSION, CONFIG_BOARD);
     print_heap("at boot");
 
@@ -96,14 +98,16 @@ int main(void)
     printf("pos: VM exited (%d) after %lu ms\n", (int) result,
         (unsigned long) (pbl_uptime_ms() - t0));
     print_heap("at exit");
+    if (result != RUN_SUCCESS) {
+        pos_boot_bits_failure();
+    }
     sys_forget_static_listeners(glb);
     nif_collection_destroy_all(glb);
     port_driver_destroy_all(glb);
     globalcontext_destroy(glb);
     print_heap("after destroy");
 #ifdef CONFIG_POS_ON_EXIT_REBOOT
-    printf("pos: rebooting\n");
-    pbl_reboot();
+    pos_boot_bits_reboot(false);
 #else
     printf("pos: halted\n");
     return 0;

@@ -13,13 +13,13 @@ Status: working in the emulator (`qemu_emery`), not yet on a watch. See
 | M0 baseline | done |
 | M1 AtomVM boots on PebbleOS | done |
 | M2 platform completeness | done: AtomVM's erlang_tests pass (458, 0 leaks), cross-thread events, 10k-process check |
-| M3 real hardware | waiting for a dedicated dev watch |
+| M3 real hardware | builds for `obelix@pvt` and fits; bootloader handshake and reset-to-recovery done. Flashing waits for a dedicated dev watch: read [docs/hardware.md](docs/hardware.md) first. |
 | M4 display, input, time | in the emulator: canvas with PebbleOS fonts, Elixir system tree, digital watchface, second screen |
 | M5 system services | in the emulator: backlight, vibration, battery, settings across reboots, shake |
 | M6 phone link | in the emulator over console frames, checked with libpebble2: ping, versions, time |
 | M7 app model | in the emulator: launcher, 2 watchfaces, 3 apps, crash isolation, per-app heap limit |
 | M8 notifications | in the emulator: BlobDB notifications, popup, list, dismiss |
-| M9 installable apps | in the emulator: `tools/pos-app.sh` builds a pack, `tools/pos-install.py` sends it over Put Bytes, it shows up in the launcher and survives reboots. Packs are loaded into RAM for now (flash partitions need the obelix layout, Q1). |
+| M9 installable apps | in the emulator: `tools/pos-app.sh` builds a pack, `tools/pos-install.py` sends it over Put Bytes, it shows up in the launcher and survives reboots. Packs are loaded into RAM for now (PFS cannot map files; see docs/hardware.md). |
 | M10 daily driver | needs hardware |
 
 ![Digital watchface](docs/images/watchface_digital.png) ![System app](docs/images/app_sysinfo.png) ![Notification](docs/images/notification.png)

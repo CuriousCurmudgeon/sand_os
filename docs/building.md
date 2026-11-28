@@ -131,7 +131,9 @@ cd $PEBBLE_ATOMVM_ROOT
 tools/qemu-headless.sh build/qemu_emery 5                 # or: pbl run -b build/qemu_emery
 ```
 
-`-DPOS_AVM=<path>` on `pbl configure` embeds another pack. The pack is
+`-DPOS_AVM=<path>` on `pbl configure` embeds another pack. For the Pebble Time 2, configure
+with `--board obelix@pvt` instead: see [hardware.md](hardware.md) before
+flashing anything. The pack is
 linked into flash (`firmware/src/avm_blob.S`) and used in place.
 
 The same pack runs on host AtomVM, which is the quickest check:
