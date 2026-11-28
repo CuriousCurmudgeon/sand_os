@@ -58,6 +58,8 @@ add_library(libAtomVMpebbleos STATIC
   ${AVM_PLATFORM_DIR}/platform_nifs.c
   ${CMAKE_CURRENT_LIST_DIR}/../bindings/bindings.c
   ${CMAKE_CURRENT_LIST_DIR}/../bindings/pos_time.c
+  $<$<BOOL:${CONFIG_DISPLAY}>:${CMAKE_CURRENT_LIST_DIR}/../bindings/pos_display.c>
+  $<$<BOOL:${CONFIG_DISPLAY}>:${CMAKE_CURRENT_LIST_DIR}/../bindings/pbf_font.c>
 )
 target_include_directories(libAtomVMpebbleos PUBLIC ${CMAKE_CURRENT_LIST_DIR}/../bindings)
 # TLSF asserts on heap misuse; keep them on.
@@ -111,3 +113,43 @@ pbl_linker_sources(footer ${CMAKE_CURRENT_LIST_DIR}/../linker/vm_ram_check.ld)
 # picolibc's default printf has no floating point; AtomVM formats floats
 # with snprintf (float_to_binary/list, io_lib).
 pbl_link_options(-DPICOLIBC_DOUBLE_PRINTF_SCANF)
+
+# Fonts: PebbleOS's own PBF system fonts, linked into flash and read in
+# place. Each is an atom named after its file, lower case (gothic_24_bold).
+set(POS_FONTS
+  common/base/pbf/GOTHIC_14.pbf
+  normal/base/pbf/GOTHIC_14_BOLD.pbf
+  normal/base/pbf/GOTHIC_18.pbf
+  common/base/pbf/GOTHIC_18_BOLD.pbf
+  common/base/pbf/GOTHIC_24.pbf
+  normal/base/pbf/GOTHIC_24_BOLD.pbf
+  normal/base/pbf/GOTHIC_28.pbf
+  normal/base/pbf/GOTHIC_28_BOLD.pbf
+  common/base/pbf/GOTHIC_36_BOLD.pbf
+  normal/base/pbf/BITHAM_42_BOLD.pbf
+  normal/base/pbf/BITHAM_42_LIGHT.pbf
+  normal/base/pbf/LECO_42_NUMBERS.pbf
+  normal/base/pbf/LECO_60_NUMBERS_AM_PM.pbf
+)
+set(fonts_gen ${CMAKE_CURRENT_BINARY_DIR}/fonts)
+set(fonts_inc "")
+set(fonts_asm "    .section .rodata.pos_fonts, \"a\"\n")
+set(fonts_deps "")
+foreach(f ${POS_FONTS})
+  set(path ${PBL_BASE}/resources/${f})
+  get_filename_component(stem ${f} NAME_WE)
+  string(TOLOWER ${stem} sym)
+  string(LENGTH ${sym} len)
+  math(EXPR len_hex "${len}" OUTPUT_FORMAT HEXADECIMAL)
+  string(REPLACE "0x" "\\x" len_esc ${len_hex})
+  string(APPEND fonts_inc "FONT(${sym}, \"${len_esc}\" \"${sym}\")\n")
+  string(APPEND fonts_asm "    .balign 4\n    .global font_${sym}_start\nfont_${sym}_start:\n    .incbin \"${path}\"\n    .global font_${sym}_end\nfont_${sym}_end:\n")
+  list(APPEND fonts_deps ${path})
+endforeach()
+file(WRITE ${fonts_gen}/fonts.inc "${fonts_inc}")
+file(WRITE ${fonts_gen}/fonts.S "${fonts_asm}")
+target_include_directories(libAtomVMpebbleos PRIVATE ${fonts_gen})
+if(CONFIG_DISPLAY)
+  target_sources(libAtomVMpebbleos PRIVATE ${fonts_gen}/fonts.S)
+  set_source_files_properties(${fonts_gen}/fonts.S PROPERTIES OBJECT_DEPENDS "${fonts_deps}")
+endif()

@@ -18,6 +18,21 @@ config POS_KERNEL_HEAP_MIN
     help
       The link fails if the VM heap leaves the kernel less than this.
 
+choice POS_ON_EXIT
+    prompt "When the VM exits"
+    default POS_ON_EXIT_REBOOT
+    help
+      The system's start function never returns on a watch: if it does,
+      something is badly wrong.
+
+config POS_ON_EXIT_REBOOT
+    bool "Reboot"
+
+config POS_ON_EXIT_HALT
+    bool "Halt (stay idle), for development and test runs"
+
+endchoice
+
 config POS_VM_HEAP_TRACE
     bool "Record the caller of every VM heap allocation"
     help

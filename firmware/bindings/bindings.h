@@ -18,6 +18,7 @@
 #include <nifs.h>
 
 const struct Nif *pos_time_get_nif(const char *name);
+const struct Nif *pos_display_get_nif(const char *name);
 
 /** Called once before the VM starts, with the global context. */
 void pos_bindings_init(GlobalContext *glb);

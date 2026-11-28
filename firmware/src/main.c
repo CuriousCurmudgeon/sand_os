@@ -99,6 +99,11 @@ int main(void)
     port_driver_destroy_all(glb);
     globalcontext_destroy(glb);
     print_heap("after destroy");
+#ifdef CONFIG_POS_ON_EXIT_REBOOT
+    printf("pos: rebooting\n");
+    pbl_reboot();
+#else
     printf("pos: halted\n");
     return 0;
+#endif
 }
