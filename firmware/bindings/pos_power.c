@@ -189,7 +189,7 @@ void pos_power_init(GlobalContext *glb)
     s_glb = glb;
     s_listener.handler = power_handler;
     s_listener.key = &s_listener;
-    sys_register_listener(glb, &s_listener);
+    sys_register_static_listener(glb, &s_listener);
 #ifdef CONFIG_CHARGER
     pbl_charger_add_listener(CHARGER, &s_charger_listener);
 #endif

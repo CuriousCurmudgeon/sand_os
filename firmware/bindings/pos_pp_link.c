@@ -63,6 +63,7 @@ FORWARD(0x0012) // system message
 FORWARD(0x07d1) // ping
 FORWARD(0x07d3) // reset
 FORWARD(0xb1db) // blob db
+FORWARD(0xbeef) // put bytes
 
 static void session_cb(struct pbl_pp_session *session, enum pbl_pp_session_event event, void *user_data)
 {

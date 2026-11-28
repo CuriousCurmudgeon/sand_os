@@ -6,7 +6,8 @@
 # SHOTS="2 5" takes screenshots that many seconds after boot, into
 # BUILD_DIR/qemu-out/shot-<s>.png. KEYS="3:up 4:select" presses buttons
 # (up, down, select, back) at those seconds. KEEP_FLASH=1 keeps the SPI
-# flash image of the previous run.
+# flash image of the previous run. UNTIL=regex stops when the console
+# matches it.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 . "${here}/env.sh"
@@ -28,13 +29,27 @@ rm -f "${mon}"
 if [ -n "${SHOTS:-}${KEYS:-}" ]; then
   python3 "${here}/qemu-monitor.py" "${mon}" "${out}" "${SHOTS:-}" "${KEYS:-}" &
 fi
+# UNTIL=regex stops as soon as the console log matches it (console to file
+# only), instead of running for the whole timeout.
 set +e
 timeout --foreground "${secs}" qemu-pebble \
   -rtc base=localtime -monitor unix:"${mon}",server=on,wait=off -nographic -display none \
   -serial file:"${out}/uart1.log" -serial file:"${out}/uart2.log" -serial "${console}" \
   -machine pebble-emery,audiodev=snd0 -audiodev none,id=snd0 \
   -kernel "${build}/pebbleos.elf" \
-  -drive if=mtd,format=raw,file="${build}/qemu_spi_flash.bin" </dev/null
+  -drive if=mtd,format=raw,file="${build}/qemu_spi_flash.bin" </dev/null &
+qpid=$!
+if [ -n "${UNTIL:-}" ] && [ -z "${CONSOLE_PORT:-}" ]; then
+  while kill -0 "${qpid}" 2>/dev/null; do
+    if tr -d '\r' < "${out}/uart3.log" 2>/dev/null | grep -aqE "${UNTIL}"; then
+      sleep 0.2
+      kill "${qpid}" 2>/dev/null
+      break
+    fi
+    sleep 0.2
+  done
+fi
+wait "${qpid}"
 rc=$?
 set -e
 wait 2>/dev/null || true

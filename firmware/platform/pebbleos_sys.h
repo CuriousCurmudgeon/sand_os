@@ -59,6 +59,14 @@ struct PebbleOSPlatformData
  */
 bool sys_post_event(GlobalContext *glb, const struct pos_event *event);
 
+/**
+ * Register a listener that is a static struct (the bindings'): it is never
+ * freed. sys_forget_static_listeners() takes them off the list before the
+ * global context is destroyed.
+ */
+void sys_register_static_listener(GlobalContext *glb, struct EventListener *listener);
+void sys_forget_static_listeners(GlobalContext *glb);
+
 /** Unregister the listener whose key is `key`, if any. */
 void sys_unregister_listener_from_key(GlobalContext *glb, listener_event_t key);
 

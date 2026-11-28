@@ -182,6 +182,6 @@ void pos_input_init(GlobalContext *glb)
 {
     s_listener.handler = input_handler;
     s_listener.key = &s_listener;
-    sys_register_listener(glb, &s_listener);
+    sys_register_static_listener(glb, &s_listener);
     s_glb = glb;
 }

@@ -15,9 +15,18 @@ defmodule Pos.Phone.Codec do
   @ping 0x07D1
   @reset 0x07D3
   @blob_db 0xB1DB
+  @put_bytes 0xBEEF
 
   def endpoints,
-    do: %{clock: @clock, system_version: @system_version, system_message: @system_message, ping: @ping, reset: @reset}
+    do: %{
+      clock: @clock,
+      system_version: @system_version,
+      system_message: @system_message,
+      ping: @ping,
+      reset: @reset,
+      blob_db: @blob_db,
+      put_bytes: @put_bytes
+    }
 
   # ---- Decoding: {endpoint, payload} -> term ---------------------------------
 
@@ -47,7 +56,26 @@ defmodule Pos.Phone.Codec do
   def decode(@blob_db, <<5, token::little-16, db>>), do: {:blob_clear, token, db}
   def decode(@blob_db, <<_cmd, token::little-16, db, _::binary>>), do: {:blob_unknown, token, db}
 
+  # Put Bytes. Object types: 5 app executable, 6 file, ...; bit 7 set means
+  # the init carries an app install id instead of a bank and a filename.
+  def decode(@put_bytes, <<1, size::32, type, app_id::32>>) when type >= 0x80,
+    do: {:put_init, size, type - 0x80, {:app_id, app_id}}
+
+  def decode(@put_bytes, <<1, size::32, type, _bank, name::binary>>),
+    do: {:put_init, size, type, {:filename, cstring(name)}}
+
+  def decode(@put_bytes, <<2, cookie::32, len::32, data::binary-size(len)>>), do: {:put_data, cookie, data}
+  def decode(@put_bytes, <<3, cookie::32, crc::32>>), do: {:put_commit, cookie, crc}
+  def decode(@put_bytes, <<4, cookie::32>>), do: {:put_abort, cookie}
+  def decode(@put_bytes, <<5, cookie::32>>), do: {:put_install, cookie}
+
   def decode(endpoint, payload), do: {:unknown, endpoint, payload}
+
+  defp cstring(bin) do
+    case :binary.split(bin, <<0>>) do
+      [s | _] -> s
+    end
+  end
 
   defp reset_kind(0x00), do: :reset
   defp reset_kind(0x01), do: :dump_core
@@ -74,6 +102,9 @@ defmodule Pos.Phone.Codec do
     locked: 0x0A,
     try_later: 0x0B
   }
+
+  def encode({:put_response, :ack, cookie}), do: {@put_bytes, <<1, cookie::32>>}
+  def encode({:put_response, :nack, cookie}), do: {@put_bytes, <<2, cookie::32>>}
 
   def encode({:blob_response, token, status}),
     do: {@blob_db, <<token::little-16, Map.fetch!(@blob_statuses, status)>>}

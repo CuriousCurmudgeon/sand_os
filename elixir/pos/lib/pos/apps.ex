@@ -32,19 +32,24 @@ defmodule Pos.Apps do
   def watchfaces, do: GenServer.call(__MODULE__, :watchfaces)
   def watchface, do: GenServer.call(__MODULE__, :watchface)
 
+  @doc "Adds an installed app or watchface to the launcher."
+  def add(module), do: GenServer.cast(__MODULE__, {:add, module})
+
   @doc "Shows `module` as the watchface from now on, across reboots too."
   def set_watchface_async(module), do: GenServer.cast(__MODULE__, {:set_watchface, module})
 
   @impl true
   def init(opts) do
+    installed = Pos.Installer.load_installed()
     faces = Keyword.get(opts, :watchfaces, [Keyword.fetch!(opts, :watchface)])
+    faces = faces ++ for(m <- installed, Pos.App.type(m) == :watchface, do: m)
     chosen = Pos.Storage.get({:pos, :watchface})
     face = if chosen in faces, do: chosen, else: Keyword.fetch!(opts, :watchface)
 
     state = %{
       watchface: face,
       watchfaces: faces,
-      apps: Keyword.get(opts, :apps, []),
+      apps: Keyword.get(opts, :apps, []) ++ for(m <- installed, Pos.App.type(m) != :watchface, do: m),
       face: nil,
       app: nil,
       face_restarts: []
@@ -62,6 +67,15 @@ defmodule Pos.Apps do
 
   @impl true
   def handle_cast({:open, module}, state), do: {:noreply, open_app(state, module)}
+
+  def handle_cast({:add, module}, state) do
+    state =
+      if Pos.App.type(module) == :watchface,
+        do: %{state | watchfaces: add_new(state.watchfaces, module)},
+        else: %{state | apps: add_new(state.apps, module)}
+
+    {:noreply, state}
+  end
 
   def handle_cast({:set_watchface, module}, state) do
     :ok = Pos.Storage.put({:pos, :watchface}, module)
@@ -168,6 +182,8 @@ defmodule Pos.Apps do
     :ok = Pos.Input.set_focus(input_focus)
     send(display_owner, :pos_redraw)
   end
+
+  defp add_new(list, m), do: if(m in list, do: list, else: list ++ [m])
 
   defp front_of(%{app: {m, pid, _}}), do: {m, pid}
   defp front_of(%{face: {m, pid, _}}), do: {m, pid}

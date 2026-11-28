@@ -119,7 +119,7 @@ static term nif_start_ticks(Context *ctx, int argc, term argv[])
     slot->pid = ctx->process_id;
     slot->listener.handler = tick_handler;
     slot->listener.key = slot;
-    sys_register_listener(ctx->global, &slot->listener);
+    sys_register_static_listener(ctx->global, &slot->listener);
     pbl_wallclock_work_init(&slot->work, tick_work);
     pbl_wallclock_work_start(&pbl_sys_workq, &slot->work, unit_s, 1);
     return OK_ATOM;

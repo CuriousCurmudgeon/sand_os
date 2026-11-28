@@ -10,6 +10,7 @@
 #include <pbl/drivers/rng.h>
 #endif
 #include <pbl/kernel/time.h>
+#include <pbl/crc/crc.h>
 #include <pbl/version.h>
 
 #include <context.h>
@@ -162,6 +163,20 @@ static term nif_os_version(Context *ctx, int argc, term argv[])
     return t;
 }
 
+// pos_sys:crc32_legacy(Binary) -> integer(): Pebble's legacy CRC32 (the
+// STM32 one), as Put Bytes uses.
+static term nif_crc32_legacy(Context *ctx, int argc, term argv[])
+{
+    UNUSED(argc);
+    VALIDATE_VALUE(argv[0], term_is_binary);
+    uint32_t crc = pbl_crc32_legacy(term_binary_data(argv[0]), term_binary_size(argv[0]));
+    if (UNLIKELY(memory_ensure_free(ctx, BOXED_INT64_SIZE) != MEMORY_GC_OK)) {
+        RAISE_ERROR(OUT_OF_MEMORY_ATOM);
+    }
+    return term_make_maybe_boxed_int64(crc, &ctx->heap);
+}
+
+static const struct Nif crc32_legacy_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_crc32_legacy };
 static const struct Nif os_version_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_os_version };
 static const struct Nif board_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_board };
 static const struct Nif heap_trace_seq_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_heap_trace_seq };
@@ -169,6 +184,9 @@ static const struct Nif heap_trace_dump_nif = { .base.type = NIFFunctionType, .n
 
 const struct Nif *platform_nifs_get_nif(const char *nifname)
 {
+    if (strcmp("pos_sys:crc32_legacy/1", nifname) == 0) {
+        return &crc32_legacy_nif;
+    }
     if (strcmp("pos_sys:os_version/0", nifname) == 0) {
         return &os_version_nif;
     }

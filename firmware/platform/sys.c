@@ -203,6 +203,45 @@ void sys_unregister_listener(GlobalContext *global, struct EventListener *listen
     synclist_unlock(&global->listeners);
 }
 
+// Listeners that are static structs of the bindings, not malloc'd:
+// globalcontext_destroy() frees every listener still registered, so these
+// are taken off the list first (sys_forget_static_listeners).
+#define MAX_STATIC_LISTENERS 16
+static struct EventListener *s_static_listeners[MAX_STATIC_LISTENERS];
+static int s_static_count;
+
+void sys_register_static_listener(GlobalContext *global, struct EventListener *listener)
+{
+    bool known = false;
+    for (int i = 0; i < s_static_count; i++) {
+        known |= s_static_listeners[i] == listener;
+    }
+    if (!known) {
+        if (s_static_count == MAX_STATIC_LISTENERS) {
+            AVM_ABORT();
+        }
+        s_static_listeners[s_static_count++] = listener;
+    }
+    sys_register_listener(global, listener);
+}
+
+void sys_forget_static_listeners(GlobalContext *global)
+{
+    struct ListHead *list = synclist_wrlock(&global->listeners);
+    struct ListHead *item;
+    struct ListHead *tmp;
+    MUTABLE_LIST_FOR_EACH (item, tmp, list) {
+        struct EventListener *listener = GET_LIST_ENTRY(item, struct EventListener, listeners_list_head);
+        for (int i = 0; i < s_static_count; i++) {
+            if (s_static_listeners[i] == listener) {
+                list_remove(item);
+                break;
+            }
+        }
+    }
+    synclist_unlock(&global->listeners);
+}
+
 void sys_unregister_listener_from_key(GlobalContext *global, listener_event_t key)
 {
     struct ListHead *list = synclist_wrlock(&global->listeners);

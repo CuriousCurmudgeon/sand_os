@@ -4,7 +4,8 @@ defmodule Pos.Phone do
   (`:pos_pp`). Payloads are decoded and encoded by `Pos.Phone.Codec`.
 
   Handled so far: ping, time (get, set local, set UTC and time zone), the
-  watch's versions, and BlobDB's notification database (`Pos.Notify`). `connected?/0` says whether the phone's session is
+  watch's versions, BlobDB's notification database (`Pos.Notify`) and
+  Put Bytes for app packs (`Pos.Installer`). `connected?/0` says whether the phone's session is
   open; `subscribe/0` gets `{:pos_phone, :connected | :disconnected}`.
   """
   use GenServer
@@ -25,7 +26,7 @@ defmodule Pos.Phone do
   @impl true
   def init(_) do
     :ok = :pos_pp.subscribe()
-    {:ok, %{connected: false, subs: []}}
+    {:ok, %{connected: false, subs: [], transfer: Pos.Phone.PutBytes.new()}}
   end
 
   @impl true
@@ -46,8 +47,14 @@ defmodule Pos.Phone do
   end
 
   def handle_info({:pos_pp, endpoint, payload}, state) do
-    endpoint |> Codec.decode(payload) |> handle_message()
-    {:noreply, state}
+    msg = Codec.decode(endpoint, payload)
+
+    if put_bytes?(msg) do
+      {:noreply, put_bytes(msg, state)}
+    else
+      handle_message(msg)
+      {:noreply, state}
+    end
   end
 
   def handle_info({:DOWN, _, :process, pid, _}, state),
@@ -56,6 +63,35 @@ defmodule Pos.Phone do
   def handle_info(_, state), do: {:noreply, state}
 
   # ---
+
+  defp put_bytes?(msg) when is_tuple(msg),
+    do: elem(msg, 0) in [:put_init, :put_data, :put_commit, :put_abort, :put_install]
+
+  defp put_bytes?(_), do: false
+
+  # Put Bytes: an app pack on its way. Installed once complete.
+  defp put_bytes(msg, state) do
+    case Pos.Phone.PutBytes.step(msg, state.transfer) do
+      {response, transfer} ->
+        reply(response)
+        %{state | transfer: transfer}
+
+      {response, transfer, {:install, name, pack}} ->
+        case Pos.Installer.install(name, pack) do
+          {:ok, module} ->
+            IO.puts("pos: installed #{inspect(module)} (#{byte_size(pack)} bytes)")
+            Pos.Apps.add(module)
+            reply(response)
+
+          {:error, reason} ->
+            IO.puts("pos: cannot install #{name}: #{inspect(reason)}")
+            {:put_response, _, cookie} = response
+            reply({:put_response, :nack, cookie})
+        end
+
+        %{state | transfer: transfer}
+    end
+  end
 
   defp handle_message({:ping, cookie}), do: reply({:pong, cookie})
 

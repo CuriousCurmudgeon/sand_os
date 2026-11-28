@@ -96,6 +96,7 @@ int main(void)
     printf("pos: VM exited (%d) after %lu ms\n", (int) result,
         (unsigned long) (pbl_uptime_ms() - t0));
     print_heap("at exit");
+    sys_forget_static_listeners(glb);
     nif_collection_destroy_all(glb);
     port_driver_destroy_all(glb);
     globalcontext_destroy(glb);

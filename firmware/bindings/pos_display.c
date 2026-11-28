@@ -580,5 +580,5 @@ void pos_display_init(GlobalContext *glb)
     reset_clip();
     s_flush_listener.handler = flush_handler;
     s_flush_listener.key = &s_flush_listener;
-    sys_register_listener(glb, &s_flush_listener);
+    sys_register_static_listener(glb, &s_flush_listener);
 }

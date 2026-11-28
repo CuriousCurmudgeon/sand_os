@@ -189,6 +189,6 @@ void pos_pp_init(GlobalContext *glb)
     s_glb = glb;
     s_listener.handler = pp_handler;
     s_listener.key = &s_listener;
-    sys_register_listener(glb, &s_listener);
+    sys_register_static_listener(glb, &s_listener);
     pos_pp_link_start(deliver);
 }

@@ -8,6 +8,12 @@
  *   pos_storage:delete(Key) -> ok | {error, Errno}
  *   pos_storage:keys() -> [Key]
  *
+ *   pos_storage:write_file(Name, Binary) -> ok | {error, Errno}
+ *   pos_storage:read_file(Name) -> {ok, Binary} | {error, Errno}
+ *   pos_storage:delete_file(Name) -> ok | {error, Errno}
+ *       Whole files (app packs). Name is a binary of at most 64 bytes,
+ *       without slashes; files live at the root of PFS.
+ *
  * Keys are binaries of at most 127 bytes, values binaries of at most 2046.
  * Writes go to flash on the calling (scheduler) thread: fine for settings,
  * not for bulk data.
@@ -147,6 +153,84 @@ static term nif_keys(Context *ctx, int argc, term argv[])
     return acc.list;
 }
 
+#define MAX_FILE_NAME 64
+
+// "/<name>" from a binary name, or false if it is not a valid name.
+static bool file_path(term name, char path[MAX_FILE_NAME + 2])
+{
+    if (!term_is_binary(name) || term_binary_size(name) == 0 || term_binary_size(name) > MAX_FILE_NAME) {
+        return false;
+    }
+    const char *s = term_binary_data(name);
+    size_t len = term_binary_size(name);
+    if (memchr(s, '/', len) || memchr(s, 0, len)) {
+        return false;
+    }
+    path[0] = '/';
+    memcpy(path + 1, s, len);
+    path[len + 1] = 0;
+    return true;
+}
+
+static term nif_write_file(Context *ctx, int argc, term argv[])
+{
+    UNUSED(argc);
+    char path[MAX_FILE_NAME + 2];
+    if (!file_path(argv[0], path) || !term_is_binary(argv[1])) {
+        RAISE_ERROR(BADARG_ATOM);
+    }
+    if (!pos_storage_flash_is_open()) {
+        return error(ctx, -ENODEV);
+    }
+    int ret = pos_storage_file_write(path, term_binary_data(argv[1]), term_binary_size(argv[1]));
+    return ret < 0 ? error(ctx, ret) : OK_ATOM;
+}
+
+static term nif_read_file(Context *ctx, int argc, term argv[])
+{
+    UNUSED(argc);
+    char path[MAX_FILE_NAME + 2];
+    if (!file_path(argv[0], path)) {
+        RAISE_ERROR(BADARG_ATOM);
+    }
+    if (!pos_storage_flash_is_open()) {
+        return error(ctx, -ENODEV);
+    }
+    int size = pos_storage_file_size(path);
+    if (size < 0) {
+        return error(ctx, size);
+    }
+    if (UNLIKELY(memory_ensure_free(ctx, term_binary_heap_size(size) + TUPLE_SIZE(2)) != MEMORY_GC_OK)) {
+        RAISE_ERROR(OUT_OF_MEMORY_ATOM);
+    }
+    term bin = term_create_uninitialized_binary(size, &ctx->heap, ctx->global);
+    int ret = pos_storage_file_read(path, (void *) term_binary_data(bin), size);
+    if (ret < 0) {
+        return error(ctx, ret);
+    }
+    term t = term_alloc_tuple(2, &ctx->heap);
+    term_put_tuple_element(t, 0, OK_ATOM);
+    term_put_tuple_element(t, 1, bin);
+    return t;
+}
+
+static term nif_delete_file(Context *ctx, int argc, term argv[])
+{
+    UNUSED(argc);
+    char path[MAX_FILE_NAME + 2];
+    if (!file_path(argv[0], path)) {
+        RAISE_ERROR(BADARG_ATOM);
+    }
+    if (!pos_storage_flash_is_open()) {
+        return error(ctx, -ENODEV);
+    }
+    int ret = pos_storage_file_delete(path);
+    return ret < 0 ? error(ctx, ret) : OK_ATOM;
+}
+
+static const struct Nif write_file_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_write_file };
+static const struct Nif read_file_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_read_file };
+static const struct Nif delete_file_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_delete_file };
 static const struct Nif get_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_get };
 static const struct Nif put_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_put };
 static const struct Nif delete_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_delete };
@@ -169,6 +253,15 @@ const struct Nif *pos_storage_get_nif(const char *name)
     }
     if (strcmp(name, "keys/0") == 0) {
         return &keys_nif;
+    }
+    if (strcmp(name, "write_file/2") == 0) {
+        return &write_file_nif;
+    }
+    if (strcmp(name, "read_file/1") == 0) {
+        return &read_file_nif;
+    }
+    if (strcmp(name, "delete_file/1") == 0) {
+        return &delete_file_nif;
     }
     return NULL;
 }

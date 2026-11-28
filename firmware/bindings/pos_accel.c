@@ -106,5 +106,5 @@ void pos_accel_init(GlobalContext *glb)
     s_glb = glb;
     s_listener.handler = accel_handler;
     s_listener.key = &s_listener;
-    sys_register_listener(glb, &s_listener);
+    sys_register_static_listener(glb, &s_listener);
 }

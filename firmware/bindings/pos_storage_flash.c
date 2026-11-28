@@ -89,3 +89,50 @@ void pos_storage_flash_each_key(void (*cb)(const void *key, size_t key_len, void
     struct each_ctx e = { cb, ctx };
     pbl_settings_each(&s_file, each, &e);
 }
+
+// PFS files have a fixed size, set with pbl_fs_truncate() before writing.
+int pos_storage_file_write(const char *path, const void *data, size_t len)
+{
+    struct pbl_fs_file file;
+    int ret = pbl_fs_open(&file, path, PBL_FS_O_WRITE | PBL_FS_O_CREATE | PBL_FS_O_REPLACE);
+    if (ret < 0) {
+        return ret;
+    }
+    ret = pbl_fs_truncate(&file, (off_t) len);
+    if (ret == 0) {
+        ssize_t written = pbl_fs_write(&file, data, len);
+        ret = written == (ssize_t) len ? 0 : (written < 0 ? (int) written : -EIO);
+    }
+    int closed = pbl_fs_close(&file);
+    return ret ? ret : closed;
+}
+
+int pos_storage_file_size(const char *path)
+{
+    struct pbl_fs_file file;
+    int ret = pbl_fs_open(&file, path, PBL_FS_O_READ);
+    if (ret < 0) {
+        return ret;
+    }
+    off_t size = pbl_fs_size(&file);
+    (void) pbl_fs_close(&file);
+    return (int) size;
+}
+
+int pos_storage_file_read(const char *path, void *buf, size_t len)
+{
+    struct pbl_fs_file file;
+    int ret = pbl_fs_open(&file, path, PBL_FS_O_READ);
+    if (ret < 0) {
+        return ret;
+    }
+    ssize_t got = pbl_fs_read(&file, buf, len);
+    (void) pbl_fs_close(&file);
+    return got == (ssize_t) len ? 0 : (got < 0 ? (int) got : -EIO);
+}
+
+int pos_storage_file_delete(const char *path)
+{
+    int ret = pbl_fs_unlink(path);
+    return ret == -ENOENT ? 0 : ret;
+}

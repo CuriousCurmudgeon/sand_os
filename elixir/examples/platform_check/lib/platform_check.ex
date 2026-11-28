@@ -38,27 +38,40 @@ defmodule PlatformCheck do
   defp format({:ok, detail}), do: "ok (#{detail})"
   defp format({:error, reason}), do: "FAILED #{inspect(reason)}"
 
-  # 50 timers with shuffled delays fire in order and never early.
+  # 50 timers with shuffled delays fire in the order of their deadlines
+  # (the time each was set plus its delay), and never early.
   defp timers do
     t0 = now()
     delays = for i <- 1..50, do: rem(i * 37, 50) * 4 + 10
 
-    for d <- delays, do: :erlang.send_after(d, self(), {:timer, d})
+    deadlines =
+      for d <- delays do
+        deadline = now() - t0 + d
+        :erlang.send_after(d, self(), {:timer, deadline})
+        deadline
+      end
 
-    fired = for _ <- delays, do: receive_timer(t0)
+    fired = for _ <- deadlines, do: receive_timer(t0)
     in_order? = fired == :lists.keysort(1, fired)
-    early = Enum.filter(fired, fn {d, at} -> at < d end)
+    early = Enum.filter(fired, fn {deadline, at} -> at < deadline end)
 
     cond do
-      not in_order? -> {:error, :out_of_order}
+      not in_order? -> {:error, {:out_of_order, inversions(fired)}}
       early != [] -> {:error, {:early, early}}
-      true -> {:ok, "50 timers in order, worst lateness #{worst_lateness(fired)} ms"}
+      true -> {:ok, "50 timers in deadline order, worst lateness #{worst_lateness(fired)} ms"}
     end
   end
 
+  # Neighbours that arrived in the wrong order, with their arrival times.
+  defp inversions([{d1, a1}, {d2, a2} | rest]) when d1 > d2,
+    do: [{{d1, a1}, {d2, a2}} | inversions([{d2, a2} | rest])]
+
+  defp inversions([_ | rest]), do: inversions(rest)
+  defp inversions([]), do: []
+
   defp receive_timer(t0) do
     receive do
-      {:timer, d} -> {d, now() - t0}
+      {:timer, deadline} -> {deadline, now() - t0}
     after
       2000 -> throw(:timer_missing)
     end

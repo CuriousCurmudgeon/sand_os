@@ -11,7 +11,7 @@ build="${PEBBLE_ATOMVM_ROOT}/build/qemu_emery_tests"
 (cd "${PEBBLEOS_BASE}" && pbl configure -b "${build}" --board qemu_emery "${PEBBLE_ATOMVM_ROOT}/firmware" \
    -DPOS_MAIN=test_runner -DPOS_AVM="${PEBBLE_ATOMVM_ROOT}/build/avm/erlang_tests.avm" "$@" >/dev/null \
  && pbl build -b "${build}" | grep -E "FLASH|RAM")
-"${here}/qemu-headless.sh" "${build}" 600 >/dev/null 2>&1 || true
+UNTIL="^erlang_tests: (PASS|FAIL)" "${here}/qemu-headless.sh" "${build}" 600 >/dev/null 2>&1 || true
 log="${build}/qemu-out/uart3.log"
 tr -d '\r' < "${log}" | grep -aE "FAILED|LEAK|SKIPPED \(platform\)" || true
 tr -d '\r' < "${log}" | grep -a "^erlang_tests: [0-9]"
