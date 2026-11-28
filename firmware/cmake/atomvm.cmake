@@ -1,0 +1,102 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# Builds libAtomVM from ${ATOMVM_BASE} plus our "pebbleos" platform library,
+# with the PebbleOS compile flags, and adds both to the firmware link.
+
+set(AVM_PLATFORM_DIR ${CMAKE_CURRENT_LIST_DIR}/../platform)
+
+# One scheduler thread on a single-core SoC; the task driver lets other
+# threads (BT host, work queues) post messages to processes.
+set(AVM_DISABLE_SMP ON CACHE BOOL "" FORCE)
+set(AVM_DISABLE_TASK_DRIVER OFF CACHE BOOL "" FORCE)
+set(AVM_DISABLE_JIT ON CACHE BOOL "" FORCE)
+set(AVM_USE_32BIT_FLOAT ON CACHE BOOL "" FORCE)
+set(AVM_CREATE_STACKTRACES ON CACHE BOOL "" FORCE)
+set(AVM_PEDANTIC_WARNINGS OFF CACHE BOOL "" FORCE)
+set(AVM_SYSTEM_ARCHITECTURE_STRING "arm-pebble-pebbleos" CACHE STRING "" FORCE)
+
+# The feature probes compile but do not link (static-library try_compile),
+# so every POSIX call looks available. There is no POSIX file layer on
+# PebbleOS: files go through our own bindings onto PFS instead.
+foreach(sym OPEN OPENDIR CLOSE CLOSEDIR MKFIFO MKDIR READDIR LSEEK PREAD PWRITE
+            FSYNC FTRUNCATE RENAME STAT FSTAT UNLINK RMDIR EXECVE KILL TCGETATTR
+            CLOSEFROM GETCWD SCHED_YIELD POSIX_SPAWN_CLOEXEC_DEFAULT CLOCK_SETTIME
+            SETTIMEOFDAY SOCKET SELECT)
+  set(HAVE_${sym} "" CACHE INTERNAL "" FORCE)
+endforeach()
+
+# libAtomVM probes for lock-free pointer atomics with try_compile, which
+# does not see the -mcpu flags PebbleOS adds per directory. Cortex-M33
+# (ARMv8-M mainline) and host builds have them.
+if(CONFIG_ARMV8_M_MAINLINE OR CONFIG_CPU_CORTEX_M4 OR CONFIG_CPU_CORTEX_M7 OR CONFIG_ARCH_POSIX)
+  set(ATOMIC_POINTER_LOCK_FREE_IS_TWO 1 CACHE INTERNAL "" FORCE)
+endif()
+
+# libAtomVM's CMakeLists tests CMAKE_C_FLAGS with an unquoted MATCHES.
+if(NOT CMAKE_C_FLAGS)
+  set(CMAKE_C_FLAGS " ")
+endif()
+
+list(APPEND CMAKE_MODULE_PATH ${ATOMVM_BASE}/CMakeModules)
+add_subdirectory(${ATOMVM_BASE}/src/libAtomVM ${CMAKE_BINARY_DIR}/libAtomVM)
+
+# AtomVM is C11 code; PebbleOS builds everything as c23.
+target_compile_options(libAtomVM PRIVATE
+  $<$<COMPILE_LANGUAGE:C>:-std=gnu11>
+  -Wno-error -Wno-unused-parameter -Wno-sign-compare -Wno-pointer-arith)
+target_compile_definitions(libAtomVM PUBLIC AVM_NO_JIT)
+target_include_directories(libAtomVM PUBLIC ${AVM_PLATFORM_DIR})
+target_compile_definitions(libAtomVM PUBLIC POS_EVENT_QUEUE_LEN=${CONFIG_POS_EVENT_QUEUE_LEN})
+
+# The platform: sys.c and friends. It sees PebbleOS's headers.
+add_library(libAtomVMpebbleos STATIC
+  ${AVM_PLATFORM_DIR}/sys.c
+  ${AVM_PLATFORM_DIR}/platform_nifs.c
+)
+# TLSF asserts on heap misuse; keep them on.
+set_source_files_properties(${CMAKE_CURRENT_LIST_DIR}/../third_party/tlsf/tlsf.c PROPERTIES
+  COMPILE_OPTIONS "-Wno-unused-function;-Wno-sign-compare")
+target_link_libraries(libAtomVMpebbleos PRIVATE pbl_interface)
+target_link_libraries(libAtomVMpebbleos PUBLIC libAtomVM)
+target_compile_options(libAtomVMpebbleos PRIVATE -Wno-error -Wno-unused-parameter)
+add_dependencies(libAtomVMpebbleos pbl_generated_headers)
+
+# The VM heap: TLSF over RAM reserved at the end of SRAM.
+add_library(pos_vm_heap STATIC
+  ${AVM_PLATFORM_DIR}/vm_heap.c
+  ${CMAKE_CURRENT_LIST_DIR}/../third_party/tlsf/tlsf.c
+)
+target_include_directories(pos_vm_heap PRIVATE ${CMAKE_CURRENT_LIST_DIR}/../third_party/tlsf)
+target_link_libraries(pos_vm_heap PRIVATE pbl_interface)
+target_compile_options(pos_vm_heap PRIVATE -Wno-error -Wno-unused-parameter -Wno-sign-compare)
+add_dependencies(pos_vm_heap pbl_generated_headers)
+
+# Every allocation libAtomVM and the platform make goes to the VM heap, not
+# the kernel heap: rename their malloc family references in the archives.
+# (A -Dmalloc= define would also rename __attribute__((malloc)).)
+set(POS_VM_HEAP_SYMS ${CMAKE_CURRENT_BINARY_DIR}/vm_heap.syms)
+file(WRITE ${POS_VM_HEAP_SYMS}
+  "malloc pos_malloc\ncalloc pos_calloc\nrealloc pos_realloc\nfree pos_free\nstrdup pos_strdup\nstrndup pos_strndup\n")
+# libAtomVM's target lives in another directory, so the renamed copies are
+# produced next to it and imported.
+set(POS_VM_LIBS "")
+foreach(lib libAtomVM libAtomVMpebbleos)
+  set(out ${CMAKE_CURRENT_BINARY_DIR}/${lib}_vmheap.a)
+  add_custom_command(OUTPUT ${out}
+    COMMAND ${CMAKE_OBJCOPY} --redefine-syms=${POS_VM_HEAP_SYMS} $<TARGET_FILE:${lib}> ${out}
+    DEPENDS ${lib} ${POS_VM_HEAP_SYMS}
+    COMMENT "Pointing ${lib} at the VM heap"
+    VERBATIM)
+  add_custom_target(${lib}_vmheap_gen DEPENDS ${out})
+  add_library(${lib}_vmheap STATIC IMPORTED GLOBAL)
+  set_target_properties(${lib}_vmheap PROPERTIES IMPORTED_LOCATION ${out})
+  add_dependencies(${lib}_vmheap ${lib}_vmheap_gen)
+  list(APPEND POS_VM_LIBS ${lib}_vmheap)
+endforeach()
+
+# PebbleOS links its static libraries in one group at the end.
+set_property(GLOBAL APPEND PROPERTY PBL_STATIC_LIBS ${POS_VM_LIBS} pos_vm_heap)
+
+# The VM heap: RAM at the end of SRAM, taken from the kernel's heap.
+pbl_linker_sources(memory ${CMAKE_CURRENT_LIST_DIR}/../linker/vm_ram.ld)
+pbl_linker_sources(footer ${CMAKE_CURRENT_LIST_DIR}/../linker/vm_ram_check.ld)

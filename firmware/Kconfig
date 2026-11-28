@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# pebble_atomvm options, ahead of PebbleOS's own.
+
+menu "pebble_atomvm"
+
+config POS_VM_HEAP_SIZE
+    int "AtomVM heap size in bytes"
+    default 327680
+    help
+      RAM reserved at the end of SRAM for AtomVM: the VM's own state and
+      every Erlang process heap. It is taken away from the kernel's heap,
+      which keeps what is left for drivers, the BT host and the console.
+
+config POS_KERNEL_HEAP_MIN
+    int "Smallest kernel heap the link accepts, in bytes"
+    default 32768
+    help
+      The link fails if the VM heap leaves the kernel less than this.
+
+config POS_EVENT_QUEUE_LEN
+    int "Scheduler event queue length"
+    default 64
+    help
+      Events from drivers and other threads waiting for the scheduler
+      thread. An event posted to a full queue is dropped and counted.
+
+endmenu
+
+source "Kconfig.pebbleos"

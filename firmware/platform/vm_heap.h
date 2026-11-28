@@ -1,0 +1,39 @@
+/*
+ * The AtomVM heap: a TLSF pool over the RAM reserved by linker/vm_ram.ld.
+ *
+ * libAtomVM and the platform are compiled with malloc/calloc/realloc/free
+ * defined to these functions, so every VM allocation comes from this pool
+ * and the kernel heap stays for drivers and subsystems.
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+#ifndef _POS_VM_HEAP_H_
+#define _POS_VM_HEAP_H_
+
+#include <stddef.h>
+#include <stdint.h>
+
+void pos_vm_heap_init(void);
+
+void *pos_malloc(size_t size);
+void *pos_calloc(size_t count, size_t size);
+void *pos_realloc(void *ptr, size_t size);
+void pos_free(void *ptr);
+char *pos_strdup(const char *s);
+char *pos_strndup(const char *s, size_t n);
+
+struct pos_vm_heap_stats
+{
+    size_t size;        /* usable bytes in the pool */
+    size_t used;        /* bytes in allocated blocks, headers included */
+    size_t high_water;  /* peak of used */
+    size_t free;        /* bytes in free blocks */
+    size_t largest_free;
+    uint32_t allocs;    /* live allocations */
+    uint32_t failures;  /* allocations that returned NULL */
+};
+
+void pos_vm_heap_stats(struct pos_vm_heap_stats *stats);
+
+#endif
