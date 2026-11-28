@@ -19,13 +19,16 @@ Status: working in the emulator (`qemu_emery`), not yet on a watch. See
 | M6 phone link | in the emulator over console frames, checked with libpebble2: ping, versions, time |
 | M7 app model | in the emulator: launcher, 2 watchfaces, 3 apps, crash isolation, per-app heap limit |
 | M8 notifications | in the emulator: BlobDB notifications, popup, list, dismiss |
-| M9 installable apps | next |
+| M9 installable apps | in the emulator: `tools/pos-app.sh` builds a pack, `tools/pos-install.py` sends it over Put Bytes, it shows up in the launcher and survives reboots. Packs are loaded into RAM for now (flash partitions need the obelix layout, Q1). |
+| M10 daily driver | needs hardware |
 
 ![Digital watchface](docs/images/watchface_digital.png) ![System app](docs/images/app_sysinfo.png) ![Notification](docs/images/notification.png)
 
 ![Launcher, analog watchface, crash test](docs/images/m7_flow.png)
 
 How it fits together: [docs/architecture.md](docs/architecture.md).
+`../atomvm` must be on branch `pebble_atomvm`: see
+[docs/atomvm-patches.md](docs/atomvm-patches.md).
 
 Quick start (after [docs/building.md](docs/building.md)):
 
@@ -35,6 +38,12 @@ tools/run-elixir.sh Watch elixir/watch 10        # the watch, headless
 SHOTS=5 KEYS=3:select tools/run-elixir.sh Watch elixir/watch 6   # with a screenshot
 tools/run-erlang-tests.sh                        # AtomVM's test suite on the emulator
 (cd elixir/pos && mix test)                      # host tests
+
+# Play the phone: ping, versions, time, a notification; then install an app
+CONSOLE_PORT=23456 tools/qemu-headless.sh build/qemu_emery_watch 30 &
+tools/pp-check.py localhost:23456
+tools/pos-app.sh elixir/examples/big_seconds BigSeconds
+tools/pos-install.py build/apps/Elixir.BigSeconds.avm localhost:23456
 ```
 
 ## Layout

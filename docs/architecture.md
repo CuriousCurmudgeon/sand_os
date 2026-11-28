@@ -76,10 +76,10 @@ Each binding is an Erlang module whose functions are NIFs, listed once in
 | `pos_display` | `render/1` (command list), `flush/0` (async, dirty rows), `info/0`, `text_width/2`, `font_height/1`. PebbleOS's PBF fonts, read in place. |
 | `pos_input` | buttons, touch, gestures → `{pos_input, ...}` |
 | `pos_power` | `backlight/1`, `vibe/1`, `battery/0`, charger plug events |
-| `pos_storage` | key-value settings on PFS, kept across reboots |
+| `pos_storage` | key-value settings on PFS, kept across reboots; whole files (`write_file/2`, `read_file/1`, `delete_file/1`) for app packs |
 | `pos_accel` | shake and double-tap detection |
 | `pos_pp` | Pebble protocol: forwarded endpoints → `{pos_pp, Endpoint, Payload}`, `send/2`, session open/close. Holds a backlog until `Pos.Phone` subscribes. |
-| `pos_sys` | `board/0`, `os_version/0` |
+| `pos_sys` | `board/0`, `os_version/0`, `crc32_legacy/1` |
 
 PebbleOS's `settings` and `pp` headers clash with AtomVM's `list.h`, so
 those bindings are split. The `*_flash.c` / `*_link.c` file sees only
@@ -92,6 +92,16 @@ commands), `handle_input/2`, `handle_info/2`. `Pos.App.Server` runs one
 per process and redraws after every state change. `Pos.Display` only
 accepts frames from the owner, which `Pos.Apps` sets.
 
+## Installed apps
+
+An app pack holds one mix project's own modules, entry module first and
+flagged as the start module, and is named after it (`Elixir.MyFace.avm`).
+It arrives over Put Bytes as a file object (`Pos.Phone.PutBytes`, with
+Pebble's legacy CRC). `Pos.Installer` saves it on PFS, loads it with
+`atomvm:add_avm_pack_binary` and gets the entry module from
+`atomvm:get_start_beam`. `Pos.Apps` adds it to the launcher, and installed
+packs load again at boot. A loaded pack currently lives in the VM heap.
+
 ## Tests and tools
 
 | Command | Checks |
@@ -101,3 +111,4 @@ accepts frames from the owner, which `Pos.Apps` sets.
 | `tools/run-elixir.sh PlatformCheck elixir/examples/platform_check 60` | Timers, cross-thread ticks, 10,000 processes back to the heap baseline, event queue |
 | `tools/run-elixir.sh Watch elixir/watch 10` | The watch, headless. `SHOTS="3 5"` screenshots, `KEYS="4:select"` presses buttons, `KEEP_FLASH=1` keeps settings. |
 | `CONSOLE_PORT=23456 tools/qemu-headless.sh build/qemu_emery_watch 30 &` then `tools/pp-check.py` | Plays the phone with libpebble2 over the console: ping, versions, time, a notification |
+| `tools/pos-app.sh DIR Module` then `tools/pos-install.py build/apps/Elixir.Module.avm` | Builds and installs an app over Put Bytes |
