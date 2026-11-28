@@ -24,7 +24,9 @@
         RAISE_ERROR(BADARG_ATOM);              \
     }
 
+#include "bindings.h"
 #include "pebbleos_sys.h"
+#include "vm_heap.h"
 
 static term nif_atomvm_platform(Context *ctx, int argc, term argv[])
 {
@@ -102,8 +104,39 @@ static const struct Nif atomvm_rand_bytes_nif = {
     .nif_ptr = nif_atomvm_rand_bytes
 };
 
+// pos_debug:heap_trace_seq() -> integer(), pos_debug:heap_trace_dump(Seq) -> ok:
+// with CONFIG_POS_VM_HEAP_TRACE, print the live VM heap blocks allocated
+// after Seq with their callers (resolve with addr2line).
+static term nif_heap_trace_seq(Context *ctx, int argc, term argv[])
+{
+    UNUSED(argc);
+    UNUSED(argv);
+    if (UNLIKELY(memory_ensure_free(ctx, BOXED_INT64_SIZE) != MEMORY_GC_OK)) {
+        RAISE_ERROR(OUT_OF_MEMORY_ATOM);
+    }
+    return term_make_maybe_boxed_int64(pos_vm_heap_trace_seq(), &ctx->heap);
+}
+
+static term nif_heap_trace_dump(Context *ctx, int argc, term argv[])
+{
+    UNUSED(ctx);
+    UNUSED(argc);
+    VALIDATE_VALUE(argv[0], term_is_any_integer);
+    pos_vm_heap_trace_dump((uint32_t) term_maybe_unbox_int64(argv[0]));
+    return OK_ATOM;
+}
+
+static const struct Nif heap_trace_seq_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_heap_trace_seq };
+static const struct Nif heap_trace_dump_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_heap_trace_dump };
+
 const struct Nif *platform_nifs_get_nif(const char *nifname)
 {
+    if (strcmp("pos_debug:heap_trace_seq/0", nifname) == 0) {
+        return &heap_trace_seq_nif;
+    }
+    if (strcmp("pos_debug:heap_trace_dump/1", nifname) == 0) {
+        return &heap_trace_dump_nif;
+    }
     if (strcmp("atomvm:platform/0", nifname) == 0) {
         return &atomvm_platform_nif;
     }
@@ -112,6 +145,10 @@ const struct Nif *platform_nifs_get_nif(const char *nifname)
     }
     if (strcmp("atomvm:rand_bytes/1", nifname) == 0) {
         return &atomvm_rand_bytes_nif;
+    }
+    const struct Nif *nif = pos_time_get_nif(nifname);
+    if (nif) {
+        return nif;
     }
     return nif_collection_resolve_nif(nifname);
 }

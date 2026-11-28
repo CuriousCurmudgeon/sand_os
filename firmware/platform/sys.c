@@ -4,24 +4,30 @@
  * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
  */
 
+#include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
 
 #include <pbl/kernel/fatal.h>
+#include <pbl/kernel/malloc.h>
 #include <pbl/kernel/msgq.h>
+#include <pbl/kernel/thread.h>
 #include <pbl/kernel/time.h>
 #include <pbl/kernel/types.h>
 
 #include <avmpack.h>
 #include <defaultatoms.h>
 #include <globalcontext.h>
+#include <memory.h>
+#include <term.h>
 #include <scheduler.h>
 #include <sys.h>
 #include <utils.h>
 
 #include "pebbleos_sys.h"
+#include "vm_heap.h"
 
 // Platform uses listeners
 #include "listeners.h"
@@ -36,6 +42,11 @@ struct NifCollectionDefListItem *nif_collection_list;
 static struct pbl_msgq s_event_queue;
 static uint32_t s_event_queue_buf[(sizeof(struct pos_event) * POS_EVENT_QUEUE_LEN + 3) / 4];
 static GlobalContext *s_glb;
+// The scheduler's own thread, which never needs waking.
+static struct pbl_thread *s_scheduler_thread;
+// A wakeup is in the queue and not yet drained: one is enough.
+static atomic_bool s_wakeup_pending;
+
 
 GlobalContext *sys_global_context(void)
 {
@@ -57,6 +68,8 @@ void sys_init_platform(GlobalContext *glb)
     }
     glb->platform_data = platform;
     pbl_msgq_init(&s_event_queue, s_event_queue_buf, sizeof(struct pos_event), POS_EVENT_QUEUE_LEN);
+    s_scheduler_thread = pbl_thread_current();
+    atomic_store(&s_wakeup_pending, false);
     s_glb = glb;
 }
 
@@ -82,16 +95,27 @@ bool sys_post_event(GlobalContext *glb, const struct pos_event *event)
 
 void sys_signal(GlobalContext *glb)
 {
+    UNUSED(glb);
+    // libAtomVM signals on every message send, mostly from the scheduler
+    // thread itself, which is not waiting.
+    if (pbl_thread_current() == s_scheduler_thread) {
+        return;
+    }
+    if (atomic_exchange(&s_wakeup_pending, true)) {
+        return;
+    }
     // A wakeup that finds the queue full is not lost: the scheduler is
     // going to drain the queue anyway.
     static const struct pos_event wakeup = { 0 };
-    (void) pbl_msgq_put(&s_event_queue, &wakeup, PBL_NO_WAIT);
-    UNUSED(glb);
+    if (pbl_msgq_put(&s_event_queue, &wakeup, PBL_NO_WAIT) != 0) {
+        atomic_store(&s_wakeup_pending, false);
+    }
 }
 
 static void dispatch(GlobalContext *glb, const struct pos_event *event)
 {
     if (event->listener == NULL) {
+        atomic_store(&s_wakeup_pending, false);
         return;
     }
     struct PebbleOSPlatformData *platform = glb->platform_data;
@@ -254,10 +278,52 @@ Context *sys_create_port(GlobalContext *glb, const char *port_name, term opts)
     return NULL;
 }
 
+// A proplist of n {Key, NonNegInteger} pairs; keys are AtomString literals.
+static term make_stats(Context *ctx, int n, const char *const keys[], const uint32_t values[])
+{
+    if (UNLIKELY(memory_ensure_free(ctx, n * (TUPLE_SIZE(2) + CONS_SIZE + BOXED_INT64_SIZE)) != MEMORY_GC_OK)) {
+        return OUT_OF_MEMORY_ATOM;
+    }
+    term list = term_nil();
+    for (int i = n - 1; i >= 0; i--) {
+        term t = term_alloc_tuple(2, &ctx->heap);
+        term_put_tuple_element(t, 0, globalcontext_make_atom(ctx->global, keys[i]));
+        term_put_tuple_element(t, 1, term_make_maybe_boxed_int64(values[i], &ctx->heap));
+        list = term_list_prepend(t, list, &ctx->heap);
+    }
+    return list;
+}
+
 term sys_get_info(Context *ctx, term key)
 {
-    UNUSED(ctx);
-    UNUSED(key);
+    GlobalContext *glb = ctx->global;
+    if (key == globalcontext_make_atom(glb, ATOM_STR("\xb", "pos_vm_heap"))) {
+        struct pos_vm_heap_stats st;
+        pos_vm_heap_stats(&st);
+        static const char *const keys[] = {
+            ATOM_STR("\x4", "size"), ATOM_STR("\x4", "used"), ATOM_STR("\xa", "high_water"),
+            ATOM_STR("\x4", "free"), ATOM_STR("\xc", "largest_free"), ATOM_STR("\x6", "allocs"),
+            ATOM_STR("\x8", "failures")
+        };
+        uint32_t values[] = { st.size, st.used, st.high_water, st.free, st.largest_free, st.allocs, st.failures };
+        return make_stats(ctx, 7, keys, values);
+    }
+    if (key == globalcontext_make_atom(glb, ATOM_STR("\xf", "pos_kernel_heap"))) {
+        struct pbl_heap *heap = pbl_malloc_heap();
+        static const char *const keys[] = {
+            ATOM_STR("\x4", "size"), ATOM_STR("\x4", "used"), ATOM_STR("\xc", "min_headroom")
+        };
+        uint32_t values[] = { pbl_heap_size(heap), pbl_heap_used(heap), pbl_heap_min_headroom(heap) };
+        return make_stats(ctx, 3, keys, values);
+    }
+    if (key == globalcontext_make_atom(glb, ATOM_STR("\xa", "pos_events"))) {
+        struct PebbleOSPlatformData *platform = glb->platform_data;
+        static const char *const keys[] = {
+            ATOM_STR("\x4", "lost"), ATOM_STR("\xf", "max_queue_depth"), ATOM_STR("\x8", "capacity")
+        };
+        uint32_t values[] = { platform->lost_events, platform->max_queue_depth, POS_EVENT_QUEUE_LEN };
+        return make_stats(ctx, 3, keys, values);
+    }
     return UNDEFINED_ATOM;
 }
 

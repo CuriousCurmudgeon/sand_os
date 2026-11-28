@@ -56,7 +56,10 @@ target_compile_definitions(libAtomVM PUBLIC POS_EVENT_QUEUE_LEN=${CONFIG_POS_EVE
 add_library(libAtomVMpebbleos STATIC
   ${AVM_PLATFORM_DIR}/sys.c
   ${AVM_PLATFORM_DIR}/platform_nifs.c
+  ${CMAKE_CURRENT_LIST_DIR}/../bindings/bindings.c
+  ${CMAKE_CURRENT_LIST_DIR}/../bindings/pos_time.c
 )
+target_include_directories(libAtomVMpebbleos PUBLIC ${CMAKE_CURRENT_LIST_DIR}/../bindings)
 # TLSF asserts on heap misuse; keep them on.
 set_source_files_properties(${CMAKE_CURRENT_LIST_DIR}/../third_party/tlsf/tlsf.c PROPERTIES
   COMPILE_OPTIONS "-Wno-unused-function;-Wno-sign-compare")

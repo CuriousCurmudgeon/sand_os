@@ -37,7 +37,7 @@ target_sources(app PRIVATE
 if(POS_MAIN STREQUAL "test_runner")
   include(cmake/erlang_tests.cmake)
 endif()
-target_include_directories(app PRIVATE platform)
+target_include_directories(app PRIVATE platform bindings)
 target_link_libraries(app PRIVATE libAtomVM)
 
 # ---- Embedded system pack -------------------------------------------------

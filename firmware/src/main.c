@@ -19,6 +19,7 @@
 #include <module.h>
 #include <utils.h>
 
+#include "bindings.h"
 #include "boot.h"
 #include "pebbleos_sys.h"
 #include "vm_heap.h"
@@ -54,6 +55,7 @@ int main(void)
         abort();
     }
 
+    pos_bindings_init(glb);
     port_driver_init_all(glb);
     nif_collection_init_all(glb);
 
