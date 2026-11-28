@@ -19,6 +19,7 @@
  *   {rect, X, Y, W, H, Color}            filled
  *   {frame, X, Y, W, H, Color}           1 px outline
  *   {line, X0, Y0, X1, Y1, Color}
+ *   {line, X0, Y0, X1, Y1, Color, Width}   round ends
  *   {circle, CX, CY, R, Color}           filled
  *   {ring, CX, CY, R, Color}             1 px outline
  *   {text, X, Y, Text, Font, Color}      left aligned, Y is the line top
@@ -162,6 +163,32 @@ static void fill_rect(int x, int y, int w, int h, uint8_t c)
     }
     if (y0 <= y1) {
         dirty(y0, y1);
+    }
+}
+
+static void circle(int cx, int cy, int r, uint8_t c, bool filled);
+
+// A line drawn with a round brush of the given width.
+static void thick_line(int x0, int y0, int x1, int y1, uint8_t c, int width)
+{
+    int r = width / 2;
+    int dx = abs(x1 - x0), sx = x0 < x1 ? 1 : -1;
+    int dy = -abs(y1 - y0), sy = y0 < y1 ? 1 : -1;
+    int err = dx + dy;
+    for (;;) {
+        circle(x0, y0, r, c, true);
+        if (x0 == x1 && y0 == y1) {
+            break;
+        }
+        int e2 = 2 * err;
+        if (e2 >= dy) {
+            err += dy;
+            x0 += sx;
+        }
+        if (e2 <= dx) {
+            err += dx;
+            y0 += sy;
+        }
     }
 }
 
@@ -319,9 +346,17 @@ static bool render_one(GlobalContext *glb, term cmd)
         }
         return true;
     }
-    if (ATOM_IS(op, "\x4", "line") && n == 6 && int_at(cmd, 1, &a) && int_at(cmd, 2, &b)
+    if (ATOM_IS(op, "\x4", "line") && (n == 6 || n == 7) && int_at(cmd, 1, &a) && int_at(cmd, 2, &b)
         && int_at(cmd, 3, &c) && int_at(cmd, 4, &d) && int_at(cmd, 5, &e)) {
-        line(a, b, c, d, (uint8_t) e);
+        int width = 1;
+        if (n == 7 && !int_at(cmd, 6, &width)) {
+            return false;
+        }
+        if (width > 1) {
+            thick_line(a, b, c, d, (uint8_t) e, width);
+        } else {
+            line(a, b, c, d, (uint8_t) e);
+        }
         return true;
     }
     if ((ATOM_IS(op, "\x6", "circle") || ATOM_IS(op, "\x4", "ring")) && n == 5

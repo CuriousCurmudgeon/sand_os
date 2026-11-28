@@ -21,7 +21,9 @@ defmodule Pos.App do
   buttons and touch; the back button closes them.
 
   Each app runs in its own process under `Pos.Apps`: when it crashes, the
-  watch goes back to the watchface and carries on.
+  watch goes back to the watchface and carries on. Its heap is limited to
+  `heap_kib` (default 64 KiB): an app that grows past it dies of
+  `out_of_memory` instead of starving the system.
   """
 
   @type state :: term()
@@ -37,13 +39,20 @@ defmodule Pos.App do
   defmacro __using__(opts) do
     type = Keyword.get(opts, :type, :app)
     name = Keyword.get(opts, :name)
+    heap_kib = Keyword.get(opts, :heap_kib, 64)
 
     quote do
       @behaviour Pos.App
-      def __pos_app__, do: %{type: unquote(type), name: unquote(name) || inspect(__MODULE__)}
+      def __pos_app__,
+        do: %{
+          type: unquote(type),
+          name: unquote(name) || inspect(__MODULE__),
+          heap_kib: unquote(heap_kib)
+        }
     end
   end
 
   def type(module), do: module.__pos_app__().type
   def name(module), do: module.__pos_app__().name
+  def heap_kib(module), do: module.__pos_app__().heap_kib
 end

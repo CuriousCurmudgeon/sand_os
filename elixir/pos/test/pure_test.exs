@@ -54,3 +54,30 @@ defmodule Pos.Power.BatteryTest do
     assert ps == Enum.sort(ps)
   end
 end
+
+defmodule Pos.UI.MenuTest do
+  use ExUnit.Case, async: true
+  alias Pos.UI.Menu
+
+  test "moving wraps around" do
+    m = %{title: "t", items: ["a", "b", "c"], selected: 0}
+    assert Menu.move(m, :up, nil).selected == 2
+    assert Menu.move(m, :down, nil).selected == 1
+    assert m |> Menu.move(:down, nil) |> Menu.move(:down, nil) |> Menu.move(:down, nil) == m
+  end
+
+  test "scrolling keeps the selection in view" do
+    # 4 rows fit on 200x228
+    assert Menu.visible_rows({200, 228}) == 4
+    assert Menu.first_row(0, 4, 10) == 0
+    assert Menu.first_row(5, 4, 10) == 4
+    assert Menu.first_row(9, 4, 10) == 6
+    assert Menu.first_row(2, 4, 3) == 0
+  end
+
+  test "renders a row per visible item, the selection highlighted" do
+    cmds = Menu.render(%{title: "Apps", items: ["a", "b"], selected: 1}, {200, 228})
+    texts = for {:text, _, _, label, :gothic_24_bold, _} <- cmds, do: label
+    assert texts == ["a", "b"]
+  end
+end

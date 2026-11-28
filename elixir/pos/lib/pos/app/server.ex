@@ -7,6 +7,8 @@ defmodule Pos.App.Server do
 
   @impl true
   def init({module, arg, apps}) do
+    words = div(Pos.App.heap_kib(module) * 1024, :erlang.system_info(:wordsize))
+    :erlang.process_flag(:max_heap_size, words)
     {:ok, app_state} = module.init(arg)
     {:ok, %{module: module, app: app_state, apps: apps}}
   end

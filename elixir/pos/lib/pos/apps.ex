@@ -4,7 +4,10 @@ defmodule Pos.Apps do
 
   The process in front owns the display and, for apps, the input. With the
   watchface in front the manager keeps the input itself (watchfaces get no
-  buttons): select opens the first app. Back closes the app in front.
+  buttons): select opens the launcher. Back closes the app in front.
+
+  Options: `watchface` (the default), `watchfaces` (those to choose from)
+  and `apps`. The chosen watchface is kept in `Pos.Storage`.
 
   Apps are not linked to the manager: a crashing app is logged and the
   watchface comes back. A crashing watchface is restarted, up to
@@ -19,13 +22,28 @@ defmodule Pos.Apps do
   @doc "Opens an app module in front."
   def open(module), do: GenServer.call(__MODULE__, {:open, module})
 
+  @doc "Like `open/1`, for apps, which cannot call the manager that runs them."
+  def open_async(module), do: GenServer.cast(__MODULE__, {:open, module})
+
   @doc "What is in front: `{module, pid}`."
   def front, do: GenServer.call(__MODULE__, :front)
 
+  def apps, do: GenServer.call(__MODULE__, :apps)
+  def watchfaces, do: GenServer.call(__MODULE__, :watchfaces)
+  def watchface, do: GenServer.call(__MODULE__, :watchface)
+
+  @doc "Shows `module` as the watchface from now on, across reboots too."
+  def set_watchface_async(module), do: GenServer.cast(__MODULE__, {:set_watchface, module})
+
   @impl true
   def init(opts) do
+    faces = Keyword.get(opts, :watchfaces, [Keyword.fetch!(opts, :watchface)])
+    chosen = Pos.Storage.get({:pos, :watchface})
+    face = if chosen in faces, do: chosen, else: Keyword.fetch!(opts, :watchface)
+
     state = %{
-      watchface: Keyword.fetch!(opts, :watchface),
+      watchface: face,
+      watchfaces: faces,
       apps: Keyword.get(opts, :apps, []),
       face: nil,
       app: nil,
@@ -38,10 +56,23 @@ defmodule Pos.Apps do
   @impl true
   def handle_call({:open, module}, _from, state), do: {:reply, :ok, open_app(state, module)}
   def handle_call(:front, _from, state), do: {:reply, front_of(state), state}
+  def handle_call(:apps, _from, state), do: {:reply, state.apps, state}
+  def handle_call(:watchfaces, _from, state), do: {:reply, state.watchfaces, state}
+  def handle_call(:watchface, _from, state), do: {:reply, state.watchface, state}
 
   @impl true
-  def handle_info({:pos_input, {:button, :select, :pressed}}, %{app: nil, apps: [first | _]} = state),
-    do: {:noreply, open_app(state, first)}
+  def handle_cast({:open, module}, state), do: {:noreply, open_app(state, module)}
+
+  def handle_cast({:set_watchface, module}, state) do
+    :ok = Pos.Storage.put({:pos, :watchface}, module)
+    state = close_app(state)
+    state = stop_face(state)
+    {:noreply, start_face(%{state | watchface: module, face_restarts: []})}
+  end
+
+  @impl true
+  def handle_info({:pos_input, {:button, :select, :pressed}}, %{app: nil} = state),
+    do: {:noreply, open_app(state, Pos.Launcher)}
 
   def handle_info({:pos_input, _}, state), do: {:noreply, state}
 
@@ -73,6 +104,14 @@ defmodule Pos.Apps do
     bring_face_to_front(%{state | face: {state.watchface, pid, ref}})
   end
 
+  defp stop_face(%{face: {_, pid, ref}} = state) do
+    :erlang.demonitor(ref, [:flush])
+    GenServer.stop(pid)
+    %{state | face: nil}
+  end
+
+  defp stop_face(state), do: state
+
   defp restart_face(state) do
     now = :erlang.monotonic_time(:second)
     recent = for t <- state.face_restarts, now - t < 60, do: t
@@ -91,7 +130,7 @@ defmodule Pos.Apps do
   defp open_app(state, module) do
     state = close_app(state)
 
-    case Pos.App.Server.start(module, [], self()) do
+    case Pos.App.Server.start(module, app_arg(state, module), self()) do
       {:ok, pid} ->
         ref = :erlang.monitor(:process, pid)
         state = %{state | app: {module, pid, ref}}
@@ -103,6 +142,11 @@ defmodule Pos.Apps do
         bring_face_to_front(state)
     end
   end
+
+  defp app_arg(state, Pos.Launcher),
+    do: %{apps: state.apps, watchfaces: state.watchfaces, watchface: state.watchface}
+
+  defp app_arg(_state, _module), do: []
 
   defp close_app(%{app: nil} = state), do: state
 

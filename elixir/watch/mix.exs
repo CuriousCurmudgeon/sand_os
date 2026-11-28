@@ -11,7 +11,9 @@ defmodule Watch.MixProject do
       deps: [
         {:pos, path: "../pos"},
         {:clock, path: "../apps/clock"},
-        {:sysinfo, path: "../apps/sysinfo"}
+        {:sysinfo, path: "../apps/sysinfo"},
+        {:stopwatch, path: "../apps/stopwatch"},
+        {:devtools, path: "../apps/devtools"}
       ]
     ]
   end
