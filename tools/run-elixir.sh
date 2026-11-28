@@ -13,7 +13,13 @@ start="$1"; proj="$2"; secs="${3:-20}"; shift 2; [ $# -gt 0 ] && shift
 name="$(basename "${proj}")"
 build="${PEBBLE_ATOMVM_ROOT}/build/qemu_emery_${name}"
 "${here}/build-avm.sh" "${name}" "${start}" "${proj}" >/dev/null
-(cd "${PEBBLEOS_BASE}" && pbl configure -b "${build}" --board qemu_emery "${PEBBLE_ATOMVM_ROOT}/firmware" \
-   -DPOS_AVM="${PEBBLE_ATOMVM_ROOT}/build/avm/${name}.avm" "$@" >/dev/null \
- && pbl build -b "${build}" | grep -E "FLASH|RAM")
+log="$(mktemp)"
+if ! (cd "${PEBBLEOS_BASE}" && pbl configure -b "${build}" --board qemu_emery "${PEBBLE_ATOMVM_ROOT}/firmware" \
+        -DPOS_AVM="${PEBBLE_ATOMVM_ROOT}/build/avm/${name}.avm" "$@" \
+      && pbl build -b "${build}") >"${log}" 2>&1; then
+  grep -aE "error|Error|ld:" "${log}" | grep -v "^/.*-c /" | head -20 >&2
+  echo "build failed; full log: ${log}" >&2
+  exit 1
+fi
+grep -aE "FLASH:|RAM:" "${log}"; rm -f "${log}"
 "${here}/qemu-headless.sh" "${build}" "${secs}" 2>/dev/null | tr -d '\r' || true

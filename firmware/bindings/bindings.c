@@ -19,6 +19,9 @@ BINDING(pos_display)
 BINDING(pos_input)
 #endif
 BINDING(pos_power)
+#ifdef CONFIG_SETTINGS
+BINDING(pos_storage)
+#endif
 #undef BINDING
 
 struct binding
@@ -37,6 +40,9 @@ static const struct binding s_bindings[] = {
     BINDING(pos_input)
 #endif
     BINDING(pos_power)
+#ifdef CONFIG_SETTINGS
+    BINDING(pos_storage)
+#endif
 };
 #undef BINDING
 

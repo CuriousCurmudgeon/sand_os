@@ -5,12 +5,19 @@
 #
 # SHOTS="2 5" takes screenshots that many seconds after boot, into
 # BUILD_DIR/qemu-out/shot-<s>.png. KEYS="3:up 4:select" presses buttons
-# (up, down, select, back) at those seconds.
+# (up, down, select, back) at those seconds. KEEP_FLASH=1 keeps the SPI
+# flash image of the previous run.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 . "${here}/env.sh"
 build="$(cd "$1" && pwd)"; secs="${2:-10}"
-cmake --build "${build}" --target=qemu_image_micro --target=qemu_image_spi >/dev/null
+# The SPI flash image (filesystem, settings) is rebuilt every run unless
+# KEEP_FLASH=1, like pbl run --keep-flash-image.
+targets=(--target=qemu_image_micro)
+if [ -z "${KEEP_FLASH:-}" ] || [ ! -f "${build}/qemu_spi_flash.bin" ]; then
+  targets+=(--target=qemu_image_spi)
+fi
+cmake --build "${build}" "${targets[@]}" >/dev/null
 out="${build}/qemu-out"; mkdir -p "${out}"; rm -f "${out}"/*.log "${out}"/*.png "${out}"/*.ppm
 mon="${out}/mon.sock"
 rm -f "${mon}"

@@ -1,0 +1,183 @@
+/*
+ * pos_storage: a key-value store on the flash filesystem (PFS), kept
+ * across reboots. One PebbleOS settings file holds every key; Elixir
+ * serializes the values (Pos.Storage).
+ *
+ *   pos_storage:get(Key) -> {ok, Value} | not_found | {error, Errno}
+ *   pos_storage:put(Key, Value) -> ok | {error, Errno}
+ *   pos_storage:delete(Key) -> ok | {error, Errno}
+ *   pos_storage:keys() -> [Key]
+ *
+ * Keys are binaries of at most 127 bytes, values binaries of at most 2046.
+ * Writes go to flash on the calling (scheduler) thread: fine for settings,
+ * not for bulk data.
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+#include <errno.h>
+#include <stdio.h>
+#include <string.h>
+
+
+#include <context.h>
+#include <defaultatoms.h>
+#include <globalcontext.h>
+#include <memory.h>
+#include <nifs.h>
+#include <term.h>
+
+#include "bindings.h"
+#include "pos_storage_flash.h"
+
+static term error(Context *ctx, int ret)
+{
+    if (UNLIKELY(memory_ensure_free(ctx, TUPLE_SIZE(2)) != MEMORY_GC_OK)) {
+        RAISE_ERROR(OUT_OF_MEMORY_ATOM);
+    }
+    term err = term_alloc_tuple(2, &ctx->heap);
+    term_put_tuple_element(err, 0, ERROR_ATOM);
+    term_put_tuple_element(err, 1, term_from_int(ret));
+    return err;
+}
+
+static bool valid_key(term k)
+{
+    return term_is_binary(k) && term_binary_size(k) > 0 && term_binary_size(k) <= POS_STORAGE_KEY_MAX;
+}
+
+static term nif_get(Context *ctx, int argc, term argv[])
+{
+    UNUSED(argc);
+    if (!valid_key(argv[0])) {
+        RAISE_ERROR(BADARG_ATOM);
+    }
+    if (!pos_storage_flash_is_open()) {
+        return error(ctx, -ENODEV);
+    }
+    const void *key = term_binary_data(argv[0]);
+    size_t key_len = term_binary_size(argv[0]);
+    int found = pos_storage_flash_len(key, key_len);
+    if (found == -ENOENT) {
+        return globalcontext_make_atom(ctx->global, ATOM_STR("\x9", "not_found"));
+    }
+    if (found < 0) {
+        return error(ctx, found);
+    }
+    size_t len = (size_t) found;
+    if (UNLIKELY(memory_ensure_free(ctx, term_binary_heap_size(len) + TUPLE_SIZE(2)) != MEMORY_GC_OK)) {
+        RAISE_ERROR(OUT_OF_MEMORY_ATOM);
+    }
+    // The GC may have moved the key: read it again.
+    key = term_binary_data(argv[0]);
+    term val = term_create_uninitialized_binary(len, &ctx->heap, ctx->global);
+    int ret = pos_storage_flash_get(key, key_len, (void *) term_binary_data(val), len);
+    if (ret < 0) {
+        return error(ctx, ret);
+    }
+    term t = term_alloc_tuple(2, &ctx->heap);
+    term_put_tuple_element(t, 0, OK_ATOM);
+    term_put_tuple_element(t, 1, val);
+    return t;
+}
+
+static term nif_put(Context *ctx, int argc, term argv[])
+{
+    UNUSED(argc);
+    if (!valid_key(argv[0]) || !term_is_binary(argv[1]) || term_binary_size(argv[1]) == 0
+        || term_binary_size(argv[1]) > POS_STORAGE_VAL_MAX) {
+        RAISE_ERROR(BADARG_ATOM);
+    }
+    if (!pos_storage_flash_is_open()) {
+        return error(ctx, -ENODEV);
+    }
+    int ret = pos_storage_flash_put(term_binary_data(argv[0]), term_binary_size(argv[0]),
+        term_binary_data(argv[1]), term_binary_size(argv[1]));
+    return ret < 0 ? error(ctx, ret) : OK_ATOM;
+}
+
+static term nif_delete(Context *ctx, int argc, term argv[])
+{
+    UNUSED(argc);
+    if (!valid_key(argv[0])) {
+        RAISE_ERROR(BADARG_ATOM);
+    }
+    if (!pos_storage_flash_is_open()) {
+        return error(ctx, -ENODEV);
+    }
+    int ret = pos_storage_flash_delete(term_binary_data(argv[0]), term_binary_size(argv[0]));
+    return ret < 0 ? error(ctx, ret) : OK_ATOM;
+}
+
+struct keys_acc
+{
+    Context *ctx;
+    size_t words;
+    term list;
+};
+
+static void count_key(const void *key, size_t key_len, void *context)
+{
+    UNUSED(key);
+    struct keys_acc *acc = context;
+    acc->words += term_binary_heap_size(key_len) + CONS_SIZE;
+}
+
+// Room for every key was reserved before: see nif_keys.
+static void collect_key(const void *key, size_t key_len, void *context)
+{
+    struct keys_acc *acc = context;
+    term k = term_from_literal_binary(key, key_len, &acc->ctx->heap, acc->ctx->global);
+    acc->list = term_list_prepend(k, acc->list, &acc->ctx->heap);
+}
+
+static term nif_keys(Context *ctx, int argc, term argv[])
+{
+    UNUSED(argc);
+    UNUSED(argv);
+    if (!pos_storage_flash_is_open()) {
+        return term_nil();
+    }
+    struct keys_acc acc = { ctx, 0, term_nil() };
+    pos_storage_flash_each_key(count_key, &acc);
+    if (UNLIKELY(memory_ensure_free(ctx, acc.words) != MEMORY_GC_OK)) {
+        RAISE_ERROR(OUT_OF_MEMORY_ATOM);
+    }
+    pos_storage_flash_each_key(collect_key, &acc);
+    return acc.list;
+}
+
+static const struct Nif get_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_get };
+static const struct Nif put_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_put };
+static const struct Nif delete_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_delete };
+static const struct Nif keys_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_keys };
+
+const struct Nif *pos_storage_get_nif(const char *name)
+{
+    if (strncmp(name, "pos_storage:", 12) != 0) {
+        return NULL;
+    }
+    name += 12;
+    if (strcmp(name, "get/1") == 0) {
+        return &get_nif;
+    }
+    if (strcmp(name, "put/2") == 0) {
+        return &put_nif;
+    }
+    if (strcmp(name, "delete/1") == 0) {
+        return &delete_nif;
+    }
+    if (strcmp(name, "keys/0") == 0) {
+        return &keys_nif;
+    }
+    return NULL;
+}
+
+void pos_storage_init(GlobalContext *glb)
+{
+    UNUSED(glb);
+    int ret = pos_storage_flash_open();
+    if (ret < 0) {
+        printf("pos_storage: cannot open the settings (%d)\n", ret);
+    }
+}

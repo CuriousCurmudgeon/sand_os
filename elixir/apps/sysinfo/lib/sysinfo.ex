@@ -5,6 +5,8 @@ defmodule SysInfo do
   alias Pos.UI.Color
 
   def init(_arg) do
+    # Counts how often System was opened, across reboots.
+    :ok = Pos.Storage.put(:sysinfo_opened, Pos.Storage.get(:sysinfo_opened, 0) + 1)
     :ok = Pos.Time.subscribe(:second)
     {:ok, sample()}
   end
@@ -28,6 +30,7 @@ defmodule SysInfo do
       kernel_size: kernel[:size],
       processes: :erlang.system_info(:process_count),
       lost_events: events[:lost],
+      opened: Pos.Storage.get(:sysinfo_opened, 0),
       battery: Pos.Power.battery()
     }
   end
@@ -42,7 +45,8 @@ defmodule SysInfo do
       {"VM peak", "#{kib(s.vm_peak)} KiB"},
       {"Kernel heap", "#{kib(s.kernel_used)} / #{kib(s.kernel_size)} KiB"},
       {"Processes", "#{s.processes}"},
-      {"Lost events", "#{s.lost_events}"}
+      {"Lost events", "#{s.lost_events}"},
+      {"Opened", "#{s.opened} times"}
     ]
 
     header = [
@@ -51,7 +55,7 @@ defmodule SysInfo do
       {:text, 0, 2, w, "System", :gothic_24_bold, Color.white(), :center}
     ]
 
-    header ++ rows_commands(rows, 38, w, [])
+    header ++ rows_commands(rows, 36, w, [])
   end
 
   defp rows_commands([], _y, _w, acc), do: :lists.reverse(acc)
@@ -63,7 +67,7 @@ defmodule SysInfo do
       | acc
     ]
 
-    rows_commands(rest, y + 27, w, acc)
+    rows_commands(rest, y + 24, w, acc)
   end
 
   defp battery_text(%{percent: nil}), do: "unknown"
