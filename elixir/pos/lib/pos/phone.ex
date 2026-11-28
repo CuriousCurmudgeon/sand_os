@@ -4,7 +4,7 @@ defmodule Pos.Phone do
   (`:pos_pp`). Payloads are decoded and encoded by `Pos.Phone.Codec`.
 
   Handled so far: ping, time (get, set local, set UTC and time zone), the
-  watch's versions. `connected?/0` says whether the phone's session is
+  watch's versions, and BlobDB's notification database (`Pos.Notify`). `connected?/0` says whether the phone's session is
   open; `subscribe/0` gets `{:pos_phone, :connected | :disconnected}`.
   """
   use GenServer
@@ -77,6 +77,37 @@ defmodule Pos.Phone do
 
   defp handle_message(:version_request), do: reply({:version_response, version_info()})
 
+  # BlobDB: the notification database is ours; the others not yet.
+  @notifications 4
+
+  defp handle_message({:blob_insert, token, @notifications, _key, value}) do
+    case Codec.decode_timeline_item(value) do
+      {:ok, item} ->
+        Pos.Notify.insert(item)
+        reply({:blob_response, token, :success})
+
+      :error ->
+        reply({:blob_response, token, :invalid_data})
+    end
+  end
+
+  defp handle_message({:blob_delete, token, @notifications, key}) do
+    Pos.Notify.delete(key)
+    reply({:blob_response, token, :success})
+  end
+
+  defp handle_message({:blob_clear, token, @notifications}) do
+    Pos.Notify.clear()
+    reply({:blob_response, token, :success})
+  end
+
+  defp handle_message({:blob_insert, token, _db, _key, _value}),
+    do: reply({:blob_response, token, :not_supported})
+
+  defp handle_message({:blob_delete, token, _db, _}), do: reply({:blob_response, token, :not_supported})
+  defp handle_message({:blob_clear, token, _db}), do: reply({:blob_response, token, :not_supported})
+  defp handle_message({:blob_unknown, token, _db}), do: reply({:blob_response, token, :invalid_operation})
+
   defp handle_message({:reset, kind}), do: IO.puts("pos: phone asked for #{inspect(kind)}, ignored")
   defp handle_message({:system_message, type}), do: IO.puts("pos: system message #{type}")
 
@@ -92,13 +123,16 @@ defmodule Pos.Phone do
     end
   end
 
+  # Phone apps choose protocols by the firmware's major version, so the
+  # version is that of the PebbleOS we are built on, marked as ours.
   defp version_info do
     board = :pos_sys.board()
+    {{major, minor, patch}, commit, timestamp} = :pos_sys.os_version()
 
     %{
-      version: "v0.1.0-pos",
-      commit: "",
-      timestamp: 0,
+      version: "v#{major}.#{minor}.#{patch}-pos",
+      commit: commit,
+      timestamp: timestamp,
       hw_platform: hw_platform(board),
       board: board,
       serial: "POS000000001",

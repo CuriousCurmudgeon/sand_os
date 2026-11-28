@@ -48,3 +48,44 @@ defmodule Pos.Phone.CodecTest do
     assert Codec.capability_bits([:run_state, :blob_db_version]) == 1 + (1 <<< 22)
   end
 end
+
+defmodule Pos.Phone.BlobDBTest do
+  use ExUnit.Case, async: true
+  alias Pos.Phone.Codec
+
+  defp hex(s), do: Base.decode16!(s, case: :lower)
+
+  @key Base.decode16!("11111111222233334444555555555555", case: :lower)
+  @item Base.decode16!(
+          "11111111222233334444555555555555000000000000000000000000000000003cd50a6b00000100000139000401010500416c6963650404002d0000000312004c756e6368206174206e6f6f6e3f20e29895020500506c616e730004010107004469736d697373",
+          case: :lower
+        )
+
+  test "insert, delete and clear" do
+    assert {:blob_insert, 0x1234, 4, @key, @item} =
+             Codec.decode(0xB1DB, hex("0134120410") <> @key <> hex("6700") <> @item)
+
+    assert Codec.decode(0xB1DB, hex("0435120410") <> @key) == {:blob_delete, 0x1235, 4, @key}
+    assert Codec.decode(0xB1DB, hex("05361204")) == {:blob_clear, 0x1236, 4}
+  end
+
+  test "response" do
+    assert Codec.encode({:blob_response, 0x1234, :success}) == {0xB1DB, hex("341201")}
+  end
+
+  test "a notification from libpebble2" do
+    assert {:ok, item} = Codec.decode_timeline_item(@item)
+    assert item.id == @key
+    assert item.type == :notification
+    assert item.timestamp == 1_795_872_060
+    assert item.attributes.title == "Alice"
+    assert item.attributes.subtitle == "Plans"
+    assert item.attributes.body == "Lunch at noon? ☕"
+    assert item.attributes.tiny_icon == <<45, 0, 0, 0>>
+    assert [%{id: 0, type: :dismiss, attributes: %{title: "Dismiss"}}] = item.actions
+  end
+
+  test "garbage is an error" do
+    assert Codec.decode_timeline_item(<<1, 2, 3>>) == :error
+  end
+end

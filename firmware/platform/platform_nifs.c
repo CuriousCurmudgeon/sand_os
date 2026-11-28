@@ -10,6 +10,7 @@
 #include <pbl/drivers/rng.h>
 #endif
 #include <pbl/kernel/time.h>
+#include <pbl/version.h>
 
 #include <context.h>
 #include <defaultatoms.h>
@@ -139,12 +140,38 @@ static term nif_board(Context *ctx, int argc, term argv[])
     return term_from_literal_binary(CONFIG_BOARD, len, &ctx->heap, ctx->global);
 }
 
+// pos_sys:os_version() -> {{Major, Minor, Patch}, Commit, Timestamp}: the
+// PebbleOS this firmware is built on.
+static term nif_os_version(Context *ctx, int argc, term argv[])
+{
+    UNUSED(argc);
+    UNUSED(argv);
+    size_t len = strlen(PBL_VERSION_GIT_SHA);
+    if (UNLIKELY(memory_ensure_free(ctx, TUPLE_SIZE(3) * 2 + term_binary_heap_size(len) + BOXED_INT64_SIZE)
+            != MEMORY_GC_OK)) {
+        RAISE_ERROR(OUT_OF_MEMORY_ATOM);
+    }
+    term v = term_alloc_tuple(3, &ctx->heap);
+    term_put_tuple_element(v, 0, term_from_int(PBL_VERSION_MAJOR));
+    term_put_tuple_element(v, 1, term_from_int(PBL_VERSION_MINOR));
+    term_put_tuple_element(v, 2, term_from_int(PBL_VERSION_PATCH));
+    term t = term_alloc_tuple(3, &ctx->heap);
+    term_put_tuple_element(t, 0, v);
+    term_put_tuple_element(t, 1, term_from_literal_binary(PBL_VERSION_GIT_SHA, len, &ctx->heap, ctx->global));
+    term_put_tuple_element(t, 2, term_make_maybe_boxed_int64(PBL_VERSION_TIMESTAMP, &ctx->heap));
+    return t;
+}
+
+static const struct Nif os_version_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_os_version };
 static const struct Nif board_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_board };
 static const struct Nif heap_trace_seq_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_heap_trace_seq };
 static const struct Nif heap_trace_dump_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_heap_trace_dump };
 
 const struct Nif *platform_nifs_get_nif(const char *nifname)
 {
+    if (strcmp("pos_sys:os_version/0", nifname) == 0) {
+        return &os_version_nif;
+    }
     if (strcmp("pos_sys:board/0", nifname) == 0) {
         return &board_nif;
     }

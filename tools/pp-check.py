@@ -15,6 +15,7 @@ import warnings
 warnings.simplefilter("ignore", SyntaxWarning)
 
 from libpebble2.communication import PebbleConnection
+from libpebble2.services.notifications import Notifications
 from libpebble2.protocol.system import (GetTimeRequest, GetTimeResponse, Ping, PingPong,
                                         SetUTC, TimeMessage, WatchVersion, WatchVersionRequest)
 from pblconsole.link import ConsoleLink
@@ -65,7 +66,7 @@ check("ping", pong.command == 1 and pong.cookie == 0x1234ABCD, f"cookie {pong.co
 
 v = pebble.send_and_read(WatchVersion(command=0, data=WatchVersionRequest()), WatchVersion,
                          timeout=5).data
-check("version", v.running.version_tag.startswith("v0.1.0-pos"),
+check("version", v.running.version_tag.endswith("-pos"),
       f"{v.running.version_tag!r}, platform {v.running.hardware_platform:#x}, "
       f"board {v.board!r}, capabilities {v.capabilities:#x}")
 
@@ -76,6 +77,11 @@ t = pebble.send_and_read(TimeMessage(kind=0, message=GetTimeRequest()), TimeMess
                          timeout=5).message
 local = now - 300 * 60
 check("time", abs(t.time - local) <= 2, f"watch local {t.time}, expected {local}")
+
+# A notification, as libpebble2 sends one (BlobDB insert, notification db).
+Notifications(pebble).send_notification(subject="Plans", message="Lunch at noon? We could try the new place on Main Street.", sender="Alice")
+time.sleep(1)
+check("notification", any("pos: notification from Alice" in line for line in logs))
 
 time.sleep(0.5)
 dump_logs()

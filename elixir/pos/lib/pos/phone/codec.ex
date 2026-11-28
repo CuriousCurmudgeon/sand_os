@@ -14,6 +14,7 @@ defmodule Pos.Phone.Codec do
   @system_message 0x0012
   @ping 0x07D1
   @reset 0x07D3
+  @blob_db 0xB1DB
 
   def endpoints,
     do: %{clock: @clock, system_version: @system_version, system_message: @system_message, ping: @ping, reset: @reset}
@@ -35,6 +36,17 @@ defmodule Pos.Phone.Codec do
 
   def decode(@reset, <<cmd, _::binary>>), do: {:reset, reset_kind(cmd)}
 
+  # BlobDB: little-endian. Databases: 1 pins, 2 apps, 3 reminders,
+  # 4 notifications, 11 app glances.
+  def decode(@blob_db, <<1, token::little-16, db, ks, key::binary-size(ks), vs::little-16, value::binary-size(vs)>>),
+    do: {:blob_insert, token, db, key, value}
+
+  def decode(@blob_db, <<4, token::little-16, db, ks, key::binary-size(ks)>>),
+    do: {:blob_delete, token, db, key}
+
+  def decode(@blob_db, <<5, token::little-16, db>>), do: {:blob_clear, token, db}
+  def decode(@blob_db, <<_cmd, token::little-16, db, _::binary>>), do: {:blob_unknown, token, db}
+
   def decode(endpoint, payload), do: {:unknown, endpoint, payload}
 
   defp reset_kind(0x00), do: :reset
@@ -48,6 +60,104 @@ defmodule Pos.Phone.Codec do
   def encode({:pong, cookie}), do: {@ping, <<1, cookie::32>>}
   def encode({:time, local}), do: {@clock, <<1, local::32>>}
   def encode({:version_response, info}), do: {@system_version, version_response(info)}
+
+  @blob_statuses %{
+    success: 0x01,
+    general_failure: 0x02,
+    invalid_operation: 0x03,
+    invalid_database_id: 0x04,
+    invalid_data: 0x05,
+    key_does_not_exist: 0x06,
+    database_full: 0x07,
+    data_stale: 0x08,
+    not_supported: 0x09,
+    locked: 0x0A,
+    try_later: 0x0B
+  }
+
+  def encode({:blob_response, token, status}),
+    do: {@blob_db, <<token::little-16, Map.fetch!(@blob_statuses, status)>>}
+
+  # ---- Timeline items (BlobDB values of pins, reminders, notifications) ----
+
+  @item_types %{1 => :notification, 2 => :pin, 3 => :reminder}
+
+  # Attribute ids of PebbleOS's timeline (attribute.h); the others are kept
+  # by number.
+  @attributes %{
+    1 => :title,
+    2 => :subtitle,
+    3 => :body,
+    4 => :tiny_icon,
+    5 => :small_icon,
+    6 => :large_icon,
+    7 => :ancs_action,
+    8 => :canned_response,
+    9 => :short_title,
+    11 => :location_name,
+    12 => :sender,
+    28 => :background_color,
+    51 => :timestamp
+  }
+
+  @action_types %{
+    1 => :ancs_dismiss,
+    2 => :generic,
+    3 => :response,
+    4 => :dismiss,
+    5 => :http,
+    6 => :snooze,
+    7 => :open_watchapp,
+    8 => :empty,
+    9 => :remove,
+    10 => :open_pin
+  }
+
+  @doc "Decodes a timeline item, or returns `:error`."
+  def decode_timeline_item(
+        <<id::binary-16, parent::binary-16, timestamp::little-32, duration::little-16, type,
+          flags::little-16, layout, data_len::little-16, n_attrs, n_actions,
+          data::binary-size(data_len), _::binary>>
+      ) do
+    with {:ok, attrs, rest} <- attributes(data, n_attrs, []),
+         {:ok, actions, _} <- actions(rest, n_actions, []) do
+      {:ok,
+       %{
+         id: id,
+         parent: parent,
+         timestamp: timestamp,
+         duration: duration,
+         type: Map.get(@item_types, type, type),
+         flags: flags,
+         layout: layout,
+         attributes: attrs,
+         actions: actions
+       }}
+    end
+  end
+
+  def decode_timeline_item(_), do: :error
+
+  defp attributes(rest, 0, acc), do: {:ok, :maps.from_list(acc), rest}
+
+  defp attributes(<<id, len::little-16, value::binary-size(len), rest::binary>>, n, acc),
+    do: attributes(rest, n - 1, [{Map.get(@attributes, id, id), value} | acc])
+
+  defp attributes(_, _, _), do: :error
+
+  defp actions(rest, 0, acc), do: {:ok, :lists.reverse(acc), rest}
+
+  defp actions(<<id, type, n_attrs, rest::binary>>, n, acc) do
+    case attributes(rest, n_attrs, []) do
+      {:ok, attrs, rest} ->
+        actions(rest, n - 1, [%{id: id, type: Map.get(@action_types, type, type), attributes: attrs} | acc])
+
+      :error ->
+        :error
+    end
+  end
+
+  defp actions(_, _, _), do: :error
 
   # ---- The watch's versions -------------------------------------------------
 

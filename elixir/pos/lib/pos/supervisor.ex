@@ -14,6 +14,7 @@ defmodule Pos.Supervisor do
       Pos.Power,
       Pos.Display,
       Pos.Input,
+      Pos.Notify,
       Pos.Phone,
       {Pos.Apps, opts}
     ]
