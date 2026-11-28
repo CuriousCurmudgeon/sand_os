@@ -1,6 +1,7 @@
 # pebble_atomvm: an Elixir watch OS for the Pebble Time 2
 
-Status: draft · Started 2026-11-27 · M0, M1 done
+Status: draft · Started 2026-11-27 · M0–M2 done; M4–M8 working in the
+emulator (see README.md and docs/architecture.md); M3 waits for a dev watch
 
 Language: **Elixir** is the system language (decided 2026-11-27). Erlang
 appears only where AtomVM itself is written in it (`estdlib`, `eavmlib`).
@@ -265,6 +266,11 @@ inside a render callback.
 Decision point at M4: prototype both for a list menu, compare RAM, code
 size and redraw cost, then pick.
 
+*Status (2026-11-28):* the canvas alone covers everything so far (menus,
+text wrapping, two watchfaces), with `Pos.UI.Menu` as an Elixir widget on
+it. LVGL has not been needed. The recommendation is to stay with the canvas
+and revisit only if an app needs real widgets.
+
 ### 4.6 Apps
 
 - An app is a `mix` project, built into an AVM pack plus a manifest
@@ -407,13 +413,27 @@ Each milestone has an exit check that can be shown or demonstrated.
 3. **Phone-app handshake.** Which endpoints and capability flags must
    answer before the official app treats us as a Pebble? Will it accept a
    firmware it doesn't recognise (version strings, hardware platform)?
+   *Found so far (2026-11-28):* phone software chooses protocols by the
+   firmware's major version (libpebble2 sends legacy pre-3.0 notifications
+   below 3), so we report the PebbleOS version we are built on, as
+   `v4.47.0-pos`. With libpebble2 over the console transport, ping,
+   versions, time and BlobDB notifications work. Still to check with the
+   official app over BLE.
 4. **Getting back to stock.** Confirm the path from our firmware to PRF to
    stock: a button combo into PRF, or a PP reset endpoint we must
    implement.
 5. **Fonts and assets.** Reuse PebbleOS's system fonts (licensing, format)
    or bundle open fonts converted to our bitmap format?
+   *Partly answered:* the canvas draws PebbleOS's PBF fonts (Gothic,
+   Bitham, Leco) in place from flash. They sit in the Apache-2.0 main repo,
+   not the nonfree submodule, with no license file of their own: confirm
+   with Core Devices before shipping.
 6. **Code-size tuning.** Which AtomVM features (bigints, floats, maps
    size, `ets`, crypto) can we turn off to save flash and RAM?
+   *At M8:* firmware ~1 MB of flash, of which the system pack is ~500 KB
+   (exavmlib 190 KB, estdlib 215 KB). The system uses ~70 KiB of the
+   320 KiB VM heap. Floats are doubles (Elixir code expects them); there is
+   no zlib or mbedtls.
 7. **Heart rate, health.** Out of scope until M10, but which driver support
    exists (`drivers/hrm`) and what's nonfree?
 8. **Elixir on AtomVM.** Which `exavmlib` gaps (`String`, `Task`,

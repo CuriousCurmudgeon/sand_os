@@ -1,0 +1,103 @@
+# Architecture, as built
+
+What exists, how the pieces connect, and where to look. The design and its
+reasons are in [SPEC.md](../SPEC.md). This page describes the code.
+
+```
+┌─────────────────────────── Elixir (elixir/) ───────────────────────────────┐
+│ watch/          the image: Watch.start/0 → Pos.run(watchface:, apps: ...)   │
+│ apps/           Clock.Digital, Clock.Analog, Stopwatch, SysInfo, CrashTest  │
+│ pos/            the system library                                          │
+│   Pos.Supervisor ─┬─ Pos.Time     wall clock, minute/second ticks, offset   │
+│                   ├─ Pos.Power    backlight timeout, vibration, battery     │
+│                   ├─ Pos.Display  owns the canvas, paces flushes            │
+│                   ├─ Pos.Input    buttons/touch → focus; shake → light      │
+│                   ├─ Pos.Notify   notifications, popup                      │
+│                   ├─ Pos.Phone    Pebble protocol endpoints (+ Codec)       │
+│                   └─ Pos.Apps     watchface + one app in front, launcher    │
+├──────────────────── NIFs: Erlang modules implemented in C ─────────────────┤
+│ firmware/bindings/  pos_time  pos_display  pos_input  pos_power             │
+│                     pos_storage  pos_accel  pos_pp     (+ pos_sys, pos_debug│
+│                     in platform/platform_nifs.c)                            │
+├──────────────────── AtomVM "pebbleos" platform (firmware/platform/) ───────┤
+│ sys.c        sys_poll_events on a kernel msgq; sys_signal; time; NIF lookup │
+│ vm_heap.c    TLSF over RAM reserved at the end of SRAM (linker/vm_ram.ld)   │
+│ main.c       boot: VM heap, RTC → wall clock, console input, bindings, run  │
+├──────────────────── PebbleOS (../pebbleos, unmodified) ─────────────────────┤
+│ kernel, drivers (display, input, rtc, rng, backlight, vibe, charger, accel),│
+│ subsys (pp + console transport, fs/PFS, settings, console)                  │
+└──────────────────────────────────────────────────────────────────────────────┘
+```
+
+## The event path
+
+Everything that happens outside the VM's thread (interrupts, the system
+work queue, the PP threads) reaches Elixir the same way:
+
+1. The callback fills a `struct pos_event` (`platform/pebbleos_sys.h`):
+   a listener key, two words and a pointer. It posts it with
+   `sys_post_event()`, which never blocks and works from interrupts.
+2. The scheduler thread sleeps in `sys_poll_events()` on that queue, for at
+   most the time to AtomVM's next timer. That's the idle path, so the SoC
+   sleeps.
+3. It wakes, finds the `EventListener` registered for the key, and the
+   listener's handler builds the Erlang message on the scheduler thread.
+
+No binding touches VM state from another thread. Payloads that must outlive
+the callback (PP messages) are copied to the kernel heap and freed by the
+handler. `sys_signal()` (libAtomVM's wake-up) is collapsed to one pending
+wakeup and skipped on the scheduler's own thread.
+
+## Memory
+
+| | |
+|---|---|
+| Kernel heap | PebbleOS's, at most 128 KiB (15-bit block sizes). Drivers, the framebuffer (45.6 KB), PP buffers. |
+| VM heap | `CONFIG_POS_VM_HEAP_SIZE` (320 KiB) at the end of SRAM, TLSF. All of libAtomVM's allocations: their `malloc` family and `strdup` are renamed to `pos_*` in the archives with objcopy (`cmake/atomvm.cmake`). |
+| Code | Firmware, libAtomVM and the system AVM pack in flash; the pack is used in place (`src/avm_blob.S`). |
+
+`erlang:system_info(pos_vm_heap | pos_kernel_heap | pos_events)` reports
+usage. `CONFIG_POS_VM_HEAP_TRACE=y` records each allocation's caller, and
+`pos_debug:heap_trace_dump/1` lists the live ones. That found the libAtomVM
+leaks fixed on `../atomvm` branch `pebble_atomvm`.
+
+Each app process gets a heap limit (`use Pos.App, heap_kib: 64`). An app
+that exceeds it dies of `out_of_memory`; the watch goes back to the
+watchface.
+
+## Bindings
+
+Each binding is an Erlang module whose functions are NIFs, listed once in
+`bindings/bindings.c`. Their docs are at the top of each file.
+
+| Module | What |
+|---|---|
+| `pos_time` | `start_ticks/1`, `stop_ticks/1` (wall-clock boundaries from `pbl_wallclock_work`), `utc_ms/0`, `set_utc/1` (also the RTC) |
+| `pos_display` | `render/1` (command list), `flush/0` (async, dirty rows), `info/0`, `text_width/2`, `font_height/1`. PebbleOS's PBF fonts, read in place. |
+| `pos_input` | buttons, touch, gestures → `{pos_input, ...}` |
+| `pos_power` | `backlight/1`, `vibe/1`, `battery/0`, charger plug events |
+| `pos_storage` | key-value settings on PFS, kept across reboots |
+| `pos_accel` | shake and double-tap detection |
+| `pos_pp` | Pebble protocol: forwarded endpoints → `{pos_pp, Endpoint, Payload}`, `send/2`, session open/close. Holds a backlog until `Pos.Phone` subscribes. |
+| `pos_sys` | `board/0`, `os_version/0` |
+
+PebbleOS's `settings` and `pp` headers clash with AtomVM's `list.h`, so
+those bindings are split. The `*_flash.c` / `*_link.c` file sees only
+PebbleOS, the NIF file only AtomVM, and a small C interface sits between.
+
+## Apps
+
+`Pos.App` is a behaviour: `init/1`, `render/1` (pure: state → canvas
+commands), `handle_input/2`, `handle_info/2`. `Pos.App.Server` runs one
+per process and redraws after every state change. `Pos.Display` only
+accepts frames from the owner, which `Pos.Apps` sets.
+
+## Tests and tools
+
+| Command | Checks |
+|---|---|
+| `(cd elixir/pos && mix test)` | Pure modules on the host BEAM: codecs (against libpebble2 vectors), menu, battery curve, time |
+| `tools/run-erlang-tests.sh` | AtomVM's own erlang_tests on `qemu_emery`, with a VM heap leak check per test |
+| `tools/run-elixir.sh PlatformCheck elixir/examples/platform_check 60` | Timers, cross-thread ticks, 10,000 processes back to the heap baseline, event queue |
+| `tools/run-elixir.sh Watch elixir/watch 10` | The watch, headless. `SHOTS="3 5"` screenshots, `KEYS="4:select"` presses buttons, `KEEP_FLASH=1` keeps settings. |
+| `CONSOLE_PORT=23456 tools/qemu-headless.sh build/qemu_emery_watch 30 &` then `tools/pp-check.py` | Plays the phone with libpebble2 over the console: ping, versions, time, a notification |

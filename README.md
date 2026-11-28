@@ -16,9 +16,16 @@ Status: working in the emulator (`qemu_emery`), not yet on a watch. See
 | M3 real hardware | waiting for a dedicated dev watch |
 | M4 display, input, time | in the emulator: canvas with PebbleOS fonts, Elixir system tree, digital watchface, second screen |
 | M5 system services | in the emulator: backlight, vibration, battery, settings across reboots, shake |
-| M6 phone link | next |
+| M6 phone link | in the emulator over console frames, checked with libpebble2: ping, versions, time |
+| M7 app model | in the emulator: launcher, 2 watchfaces, 3 apps, crash isolation, per-app heap limit |
+| M8 notifications | in the emulator: BlobDB notifications, popup, list, dismiss |
+| M9 installable apps | next |
 
-![Digital watchface](docs/images/watchface_digital.png) ![System app](docs/images/app_sysinfo.png)
+![Digital watchface](docs/images/watchface_digital.png) ![System app](docs/images/app_sysinfo.png) ![Notification](docs/images/notification.png)
+
+![Launcher, analog watchface, crash test](docs/images/m7_flow.png)
+
+How it fits together: [docs/architecture.md](docs/architecture.md).
 
 Quick start (after [docs/building.md](docs/building.md)):
 
