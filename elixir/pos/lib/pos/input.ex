@@ -6,10 +6,14 @@ defmodule Pos.Input do
       {:button, :up | :down | :select | :back, :pressed | :released}
       {:touch, :down | :move | :up, x, y}
       {:gesture, :tap | :double_tap | :palm}
+      {:gesture, :shake}
+
+  A shake of the wrist lights the watch up, as on Pebble; so does any
+  button.
   """
   use GenServer
 
-  @compile {:no_warn_undefined, :pos_input}
+  @compile {:no_warn_undefined, [:pos_input, :pos_accel]}
 
   def start_link(_), do: GenServer.start_link(__MODULE__, [], name: __MODULE__)
 
@@ -18,6 +22,12 @@ defmodule Pos.Input do
   @impl true
   def init(_) do
     :ok = :pos_input.subscribe()
+
+    case :pos_accel.subscribe() do
+      :ok -> :ok
+      {:error, errno} -> IO.puts("pos: no shake detection (#{errno})")
+    end
+
     {:ok, %{focus: nil}}
   end
 
@@ -30,6 +40,13 @@ defmodule Pos.Input do
     Pos.Power.light_on()
     forward(msg, state)
   end
+
+  def handle_info({:pos_accel, {:shake, _axis, _dir}}, state) do
+    Pos.Power.light_on()
+    forward({:pos_input, {:gesture, :shake}}, state)
+  end
+
+  def handle_info({:pos_accel, _}, state), do: {:noreply, state}
 
   def handle_info(msg, state), do: forward(msg, state)
 

@@ -22,6 +22,9 @@ BINDING(pos_power)
 #ifdef CONFIG_SETTINGS
 BINDING(pos_storage)
 #endif
+#ifdef CONFIG_ACCEL
+BINDING(pos_accel)
+#endif
 #undef BINDING
 
 struct binding
@@ -42,6 +45,9 @@ static const struct binding s_bindings[] = {
     BINDING(pos_power)
 #ifdef CONFIG_SETTINGS
     BINDING(pos_storage)
+#endif
+#ifdef CONFIG_ACCEL
+    BINDING(pos_accel)
 #endif
 };
 #undef BINDING

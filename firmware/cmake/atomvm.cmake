@@ -64,6 +64,7 @@ add_library(libAtomVMpebbleos STATIC
   ${CMAKE_CURRENT_LIST_DIR}/../bindings/pos_power.c
   $<$<BOOL:${CONFIG_SETTINGS}>:${CMAKE_CURRENT_LIST_DIR}/../bindings/pos_storage.c>
   $<$<BOOL:${CONFIG_SETTINGS}>:${CMAKE_CURRENT_LIST_DIR}/../bindings/pos_storage_flash.c>
+  $<$<BOOL:${CONFIG_ACCEL}>:${CMAKE_CURRENT_LIST_DIR}/../bindings/pos_accel.c>
 )
 target_include_directories(libAtomVMpebbleos PUBLIC ${CMAKE_CURRENT_LIST_DIR}/../bindings)
 # TLSF asserts on heap misuse; keep them on.
