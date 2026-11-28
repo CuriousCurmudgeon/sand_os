@@ -126,11 +126,28 @@ static term nif_heap_trace_dump(Context *ctx, int argc, term argv[])
     return OK_ATOM;
 }
 
+// pos_sys:board() -> binary(): the PebbleOS board this firmware was built
+// for, e.g. <<"qemu_emery">> or <<"obelix@pvt">>.
+static term nif_board(Context *ctx, int argc, term argv[])
+{
+    UNUSED(argc);
+    UNUSED(argv);
+    size_t len = strlen(CONFIG_BOARD);
+    if (UNLIKELY(memory_ensure_free(ctx, term_binary_heap_size(len)) != MEMORY_GC_OK)) {
+        RAISE_ERROR(OUT_OF_MEMORY_ATOM);
+    }
+    return term_from_literal_binary(CONFIG_BOARD, len, &ctx->heap, ctx->global);
+}
+
+static const struct Nif board_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_board };
 static const struct Nif heap_trace_seq_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_heap_trace_seq };
 static const struct Nif heap_trace_dump_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_heap_trace_dump };
 
 const struct Nif *platform_nifs_get_nif(const char *nifname)
 {
+    if (strcmp("pos_sys:board/0", nifname) == 0) {
+        return &board_nif;
+    }
     if (strcmp("pos_debug:heap_trace_seq/0", nifname) == 0) {
         return &heap_trace_seq_nif;
     }

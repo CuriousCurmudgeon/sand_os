@@ -25,6 +25,9 @@ BINDING(pos_storage)
 #ifdef CONFIG_ACCEL
 BINDING(pos_accel)
 #endif
+#ifdef CONFIG_PP
+BINDING(pos_pp)
+#endif
 #undef BINDING
 
 struct binding
@@ -48,6 +51,9 @@ static const struct binding s_bindings[] = {
 #endif
 #ifdef CONFIG_ACCEL
     BINDING(pos_accel)
+#endif
+#ifdef CONFIG_PP
+    BINDING(pos_pp)
 #endif
 };
 #undef BINDING

@@ -19,6 +19,10 @@ if [ -z "${KEEP_FLASH:-}" ] || [ ! -f "${build}/qemu_spi_flash.bin" ]; then
 fi
 cmake --build "${build}" "${targets[@]}" >/dev/null
 out="${build}/qemu-out"; mkdir -p "${out}"; rm -f "${out}"/*.log "${out}"/*.png "${out}"/*.ppm
+# CONSOLE_PORT=n serves the console (logs, shell, Pebble protocol frames)
+# on TCP port n instead of writing it to uart3.log, for tools/pp-check.py.
+console="file:${out}/uart3.log"
+[ -n "${CONSOLE_PORT:-}" ] && console="tcp::${CONSOLE_PORT},server=on,wait=off,nodelay=on"
 mon="${out}/mon.sock"
 rm -f "${mon}"
 if [ -n "${SHOTS:-}${KEYS:-}" ]; then
@@ -27,7 +31,7 @@ fi
 set +e
 timeout --foreground "${secs}" qemu-pebble \
   -rtc base=localtime -monitor unix:"${mon}",server=on,wait=off -nographic -display none \
-  -serial file:"${out}/uart1.log" -serial file:"${out}/uart2.log" -serial file:"${out}/uart3.log" \
+  -serial file:"${out}/uart1.log" -serial file:"${out}/uart2.log" -serial "${console}" \
   -machine pebble-emery,audiodev=snd0 -audiodev none,id=snd0 \
   -kernel "${build}/pebbleos.elf" \
   -drive if=mtd,format=raw,file="${build}/qemu_spi_flash.bin" </dev/null

@@ -14,6 +14,9 @@
 #ifdef CONFIG_RTC
 #include <pbl/drivers/rtc.h>
 #endif
+#ifdef CONFIG_CONSOLE_INPUT
+#include <pbl/console/console.h>
+#endif
 
 void pos_boot_clock(void)
 {
@@ -26,5 +29,14 @@ void pos_boot_clock(void)
     } else {
         printf("pos: cannot read the RTC (%d)\n", ret);
     }
+#endif
+}
+
+void pos_boot_console(void)
+{
+#ifdef CONFIG_CONSOLE_INPUT
+    // Receive on the console: Pebble protocol frames from development
+    // tools (and the shell, when enabled).
+    pbl_console_enable_prompt();
 #endif
 }

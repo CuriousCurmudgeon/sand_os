@@ -30,7 +30,7 @@ defmodule Pos.Time do
   def set_utc_offset(seconds), do: GenServer.call(__MODULE__, {:set_utc_offset, seconds})
 
   @doc "Sets the wall clock (and the RTC) to UTC seconds since the epoch."
-  def set_utc(seconds), do: :pos_time.set_utc(seconds)
+  def set_utc(seconds), do: GenServer.call(__MODULE__, {:set_utc, seconds})
 
   # Pure helpers, used by watchfaces.
 
@@ -78,7 +78,15 @@ defmodule Pos.Time do
   def handle_call(:utc_offset, _from, state), do: {:reply, state.offset, state}
 
   def handle_call({:set_utc_offset, offset}, _from, state) do
-    {:reply, :ok, %{state | offset: offset}}
+    state = %{state | offset: offset}
+    notify_minute(state)
+    {:reply, :ok, state}
+  end
+
+  def handle_call({:set_utc, seconds}, _from, state) do
+    :ok = :pos_time.set_utc(seconds)
+    notify_minute(state)
+    {:reply, :ok, state}
   end
 
   @impl true
@@ -91,6 +99,12 @@ defmodule Pos.Time do
 
   def handle_info({:DOWN, _ref, :process, pid, _}, state) do
     {:noreply, state |> drop(:second, pid) |> drop(:minute, pid)}
+  end
+
+  # After the clock or the time zone changed: what is on screen is stale.
+  defp notify_minute(state) do
+    local = to_local(div(:pos_time.utc_ms(), 1000), state.offset)
+    for pid <- :maps.keys(state.subs.minute), do: send(pid, {:pos_time, :minute, local})
   end
 
   defp drop(state, unit, pid) do

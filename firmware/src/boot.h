@@ -5,4 +5,7 @@
 /** Set the kernel's wall clock from the RTC. */
 void pos_boot_clock(void);
 
+/** Start receiving on the console. */
+void pos_boot_console(void);
+
 #endif

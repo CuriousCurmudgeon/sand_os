@@ -1,0 +1,83 @@
+#!/usr/bin/env python3
+"""Talk to the watch as the phone would, over the emulator's console:
+ping, read the watch's versions, set and read its time.
+
+    CONSOLE_PORT=23456 tools/qemu-headless.sh build/qemu_emery_watch 40 &
+    tools/pp-check.py localhost:23456
+
+Run with PebbleOS's venv (tools/env.sh): libpebble2 and pbl-console.
+"""
+import struct
+import sys
+import time
+import warnings
+
+warnings.simplefilter("ignore", SyntaxWarning)
+
+from libpebble2.communication import PebbleConnection
+from libpebble2.protocol.system import (GetTimeRequest, GetTimeResponse, Ping, PingPong,
+                                        SetUTC, TimeMessage, WatchVersion, WatchVersionRequest)
+from pblconsole.link import ConsoleLink
+from pblconsole.protocol import FrameTransport
+
+addr = sys.argv[1] if len(sys.argv) > 1 else "localhost:23456"
+logs = []
+link = ConsoleLink(f"socket://{addr}", on_log=lambda line, m: logs.append(line))
+for _ in range(50):
+    try:
+        link.open()
+        break
+    except Exception:
+        time.sleep(0.2)
+# Connect once the system is up, as a phone would to a running watch.
+deadline = time.time() + 20
+while not any("pos: system up" in line for line in logs) and time.time() < deadline:
+    time.sleep(0.1)
+pebble = PebbleConnection(FrameTransport(link))
+pebble.connect()
+ok = True
+
+
+def dump_logs():
+    for line in logs:
+        print("  watch:", line.strip())
+
+
+try:
+    # Also asks for the watch's versions, as the phone app does first.
+    pebble.run_async()
+except Exception as e:
+    print(f"connect: FAILED {e!r}")
+    time.sleep(0.5)
+    dump_logs()
+    sys.exit(1)
+
+
+def check(name, cond, detail=""):
+    global ok
+    ok &= bool(cond)
+    print(f"{name}: {'ok' if cond else 'FAILED'} {detail}")
+
+
+pong = pebble.send_and_read(PingPong(command=0, cookie=0x1234ABCD, message=Ping(idle=False)),
+                            PingPong, timeout=5)
+check("ping", pong.command == 1 and pong.cookie == 0x1234ABCD, f"cookie {pong.cookie:#x}")
+
+v = pebble.send_and_read(WatchVersion(command=0, data=WatchVersionRequest()), WatchVersion,
+                         timeout=5).data
+check("version", v.running.version_tag.startswith("v0.1.0-pos"),
+      f"{v.running.version_tag!r}, platform {v.running.hardware_platform:#x}, "
+      f"board {v.board!r}, capabilities {v.capabilities:#x}")
+
+now = int(time.time())
+pebble.send_packet(TimeMessage(kind=3, message=SetUTC(unix_time=now, utc_offset=-300,
+                                                      tz_name="America/New_York")))
+t = pebble.send_and_read(TimeMessage(kind=0, message=GetTimeRequest()), TimeMessage,
+                         timeout=5).message
+local = now - 300 * 60
+check("time", abs(t.time - local) <= 2, f"watch local {t.time}, expected {local}")
+
+time.sleep(0.5)
+dump_logs()
+print("pp-check:", "PASS" if ok else "FAIL")
+sys.exit(0 if ok else 1)
