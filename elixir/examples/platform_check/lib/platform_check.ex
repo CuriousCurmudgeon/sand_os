@@ -77,7 +77,7 @@ defmodule PlatformCheck do
     end
   end
 
-  defp worst_lateness(fired), do: fired |> Enum.map(fn {d, at} -> at - d end) |> :lists.max()
+  defp worst_lateness(fired), do: fired |> Enum.map(fn {d, at} -> at - d end) |> Enum.max()
 
   # Seconds ticks come from pbl_wallclock_work on the system work queue,
   # through the scheduler's event queue.
@@ -166,11 +166,11 @@ defmodule PlatformCheck do
   defp work(n) do
     list = for i <- 1..100, do: i * n
     :erlang.garbage_collect()
-    Enum.reduce(list, 0, &+/2)
+    Enum.sum(list)
   end
 
   # sum over n of sum(1..100) * n
-  defp expected_total, do: 5050 * div((101 + 10100) * 10000, 2)
+  defp expected_total, do: 5050 * Enum.sum(101..10100)
 
   defp receive_sum(pid) do
     receive do

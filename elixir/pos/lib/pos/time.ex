@@ -59,7 +59,7 @@ defmodule Pos.Time do
       if Map.has_key?(subs, pid) do
         state
       else
-        ref = :erlang.monitor(:process, pid)
+        ref = Process.monitor(pid)
         if unit == :second and map_size(subs) == 0, do: :pos_time.start_ticks(@units.second)
         put_in_subs(state, unit, Map.put(subs, pid, ref))
       end
@@ -93,7 +93,7 @@ defmodule Pos.Time do
   def handle_info({:pos_tick, unit_s, utc}, state) do
     unit = if unit_s == 1, do: :second, else: :minute
     local = to_local(utc, state.offset)
-    for pid <- :maps.keys(state.subs[unit]), do: send(pid, {:pos_time, unit, local})
+    for pid <- Map.keys(state.subs[unit]), do: send(pid, {:pos_time, unit, local})
     {:noreply, state}
   end
 
@@ -104,19 +104,18 @@ defmodule Pos.Time do
   # After the clock or the time zone changed: what is on screen is stale.
   defp notify_minute(state) do
     local = to_local(div(:pos_time.utc_ms(), 1000), state.offset)
-    for pid <- :maps.keys(state.subs.minute), do: send(pid, {:pos_time, :minute, local})
+    for pid <- Map.keys(state.subs.minute), do: send(pid, {:pos_time, :minute, local})
   end
 
   defp drop(state, unit, pid) do
     subs = state.subs[unit]
 
-    case Map.fetch(subs, pid) do
-      :error ->
+    case Map.pop(subs, pid) do
+      {nil, _} ->
         state
 
-      {:ok, ref} ->
-        rest = Map.delete(subs, pid)
-        :erlang.demonitor(ref)
+      {ref, rest} ->
+        Process.demonitor(ref)
         if unit == :second and map_size(rest) == 0, do: :pos_time.stop_ticks(@units.second)
         put_in_subs(state, unit, rest)
     end

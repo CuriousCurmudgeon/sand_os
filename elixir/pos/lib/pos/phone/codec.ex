@@ -169,14 +169,14 @@ defmodule Pos.Phone.Codec do
 
   def decode_timeline_item(_), do: :error
 
-  defp attributes(rest, 0, acc), do: {:ok, :maps.from_list(acc), rest}
+  defp attributes(rest, 0, acc), do: {:ok, Map.new(acc), rest}
 
   defp attributes(<<id, len::little-16, value::binary-size(len), rest::binary>>, n, acc),
     do: attributes(rest, n - 1, [{Map.get(@attributes, id, id), value} | acc])
 
   defp attributes(_, _, _), do: :error
 
-  defp actions(rest, 0, acc), do: {:ok, :lists.reverse(acc), rest}
+  defp actions(rest, 0, acc), do: {:ok, Enum.reverse(acc), rest}
 
   defp actions(<<id, type, n_attrs, rest::binary>>, n, acc) do
     case attributes(rest, n_attrs, []) do

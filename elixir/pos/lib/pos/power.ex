@@ -49,7 +49,7 @@ defmodule Pos.Power do
   def handle_call(:battery, _from, state), do: {:reply, state.battery, state}
 
   def handle_call({:subscribe, pid}, _from, state) do
-    :erlang.monitor(:process, pid)
+    Process.monitor(pid)
     {:reply, :ok, %{state | subs: [pid | state.subs]}}
   end
 
@@ -65,7 +65,7 @@ defmodule Pos.Power do
   def handle_info({:pos_power, {:charger, _}}, state), do: {:noreply, refresh(state)}
 
   def handle_info({:DOWN, _, :process, pid, _}, state),
-    do: {:noreply, %{state | subs: :lists.delete(pid, state.subs)}}
+    do: {:noreply, %{state | subs: List.delete(state.subs, pid)}}
 
   def handle_info(_, state), do: {:noreply, state}
 

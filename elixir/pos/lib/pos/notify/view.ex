@@ -20,7 +20,7 @@ defmodule Pos.Notify.View do
         if y > h, do: {acc, y}, else: {[{:text, 6, y, text, font, Color.black()} | acc], y + 24}
       end)
 
-    header ++ :lists.reverse(body_cmds)
+    header ++ Enum.reverse(body_cmds)
   end
 
   @doc "Splits text into lines that fit `width` pixels in `font`, at spaces."
@@ -40,6 +40,6 @@ defmodule Pos.Notify.View do
         end
       end)
 
-    for line <- :lists.reverse([current | lines]), do: {line, font}
+    for line <- Enum.reverse([current | lines]), do: {line, font}
   end
 end

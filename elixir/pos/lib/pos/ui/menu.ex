@@ -40,7 +40,7 @@ defmodule Pos.UI.Menu do
 
     body =
       shown
-      |> indexed(first)
+      |> Enum.with_index(first)
       |> Enum.flat_map(fn {label, i} ->
         y = @title_h + (i - first) * @row_h
         selected? = i == selected
@@ -60,8 +60,4 @@ defmodule Pos.UI.Menu do
 
     header ++ body ++ scroll
   end
-
-  # [{item, index}], counting from `from`.
-  defp indexed([], _from), do: []
-  defp indexed([x | rest], from), do: [{x, from} | indexed(rest, from + 1)]
 end

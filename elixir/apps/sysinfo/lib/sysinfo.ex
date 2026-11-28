@@ -55,19 +55,19 @@ defmodule SysInfo do
       {:text, 0, 2, w, "System", :gothic_24_bold, Color.white(), :center}
     ]
 
-    header ++ rows_commands(rows, 36, w, [])
-  end
+    body =
+      rows
+      |> Enum.with_index()
+      |> Enum.flat_map(fn {{label, value}, i} ->
+        y = 36 + i * 24
 
-  defp rows_commands([], _y, _w, acc), do: :lists.reverse(acc)
+        [
+          {:text, 6, y, value, :gothic_18_bold, Color.black()},
+          {:text, 6, y + 14, w - 12, label, :gothic_14, Color.dark_gray(), :right}
+        ]
+      end)
 
-  defp rows_commands([{label, value} | rest], y, w, acc) do
-    acc = [
-      {:text, 6, y, value, :gothic_18_bold, Color.black()},
-      {:text, 6, y + 14, w - 12, label, :gothic_14, Color.dark_gray(), :right}
-      | acc
-    ]
-
-    rows_commands(rest, y + 24, w, acc)
+    header ++ body
   end
 
   defp battery_text(%{percent: nil}), do: "unknown"

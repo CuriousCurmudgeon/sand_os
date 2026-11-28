@@ -91,7 +91,7 @@ defmodule Pos.Apps do
   def handle_info({:pos_input, _}, state), do: {:noreply, state}
 
   def handle_info({:pos_app_closed, pid}, %{app: {_, pid, ref}} = state) do
-    :erlang.demonitor(ref, [:flush])
+    Process.demonitor(ref, [:flush])
     GenServer.stop(pid)
     {:noreply, bring_face_to_front(%{state | app: nil})}
   end
@@ -114,12 +114,12 @@ defmodule Pos.Apps do
 
   defp start_face(state) do
     {:ok, pid} = Pos.App.Server.start(state.watchface, [], self())
-    ref = :erlang.monitor(:process, pid)
+    ref = Process.monitor(pid)
     bring_face_to_front(%{state | face: {state.watchface, pid, ref}})
   end
 
   defp stop_face(%{face: {_, pid, ref}} = state) do
-    :erlang.demonitor(ref, [:flush])
+    Process.demonitor(ref, [:flush])
     GenServer.stop(pid)
     %{state | face: nil}
   end
@@ -146,7 +146,7 @@ defmodule Pos.Apps do
 
     case Pos.App.Server.start(module, app_arg(state, module), self()) do
       {:ok, pid} ->
-        ref = :erlang.monitor(:process, pid)
+        ref = Process.monitor(pid)
         state = %{state | app: {module, pid, ref}}
         to_front(pid, pid)
         state
@@ -165,7 +165,7 @@ defmodule Pos.Apps do
   defp close_app(%{app: nil} = state), do: state
 
   defp close_app(%{app: {_, pid, ref}} = state) do
-    :erlang.demonitor(ref, [:flush])
+    Process.demonitor(ref, [:flush])
     GenServer.stop(pid)
     %{state | app: nil}
   end
