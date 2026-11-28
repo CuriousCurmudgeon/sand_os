@@ -18,6 +18,12 @@ config POS_KERNEL_HEAP_MIN
     help
       The link fails if the VM heap leaves the kernel less than this.
 
+config POS_VM_HEAP_TRACE
+    bool "Record the caller of every VM heap allocation"
+    help
+      For finding leaks: pos_vm_heap_trace_dump() lists the live blocks
+      with the address of the code that allocated them. Slow; 32 KiB of RAM.
+
 config POS_EVENT_QUEUE_LEN
     int "Scheduler event queue length"
     default 64

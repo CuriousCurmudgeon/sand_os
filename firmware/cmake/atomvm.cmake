@@ -10,8 +10,12 @@ set(AVM_PLATFORM_DIR ${CMAKE_CURRENT_LIST_DIR}/../platform)
 set(AVM_DISABLE_SMP ON CACHE BOOL "" FORCE)
 set(AVM_DISABLE_TASK_DRIVER OFF CACHE BOOL "" FORCE)
 set(AVM_DISABLE_JIT ON CACHE BOOL "" FORCE)
-set(AVM_USE_32BIT_FLOAT ON CACHE BOOL "" FORCE)
+# Elixir code expects doubles. The watch FPU is single precision only, so
+# doubles are software either way.
+set(AVM_USE_32BIT_FLOAT OFF CACHE BOOL "" FORCE)
 set(AVM_CREATE_STACKTRACES ON CACHE BOOL "" FORCE)
+# Print a process's state when it dies of an exception.
+set(AVM_PRINT_PROCESS_CRASH_DUMPS ON CACHE BOOL "")
 set(AVM_PEDANTIC_WARNINGS OFF CACHE BOOL "" FORCE)
 set(AVM_SYSTEM_ARCHITECTURE_STRING "arm-pebble-pebbleos" CACHE STRING "" FORCE)
 
@@ -100,3 +104,7 @@ set_property(GLOBAL APPEND PROPERTY PBL_STATIC_LIBS ${POS_VM_LIBS} pos_vm_heap)
 # The VM heap: RAM at the end of SRAM, taken from the kernel's heap.
 pbl_linker_sources(memory ${CMAKE_CURRENT_LIST_DIR}/../linker/vm_ram.ld)
 pbl_linker_sources(footer ${CMAKE_CURRENT_LIST_DIR}/../linker/vm_ram_check.ld)
+
+# picolibc's default printf has no floating point; AtomVM formats floats
+# with snprintf (float_to_binary/list, io_lib).
+pbl_link_options(-DPICOLIBC_DOUBLE_PRINTF_SCANF)

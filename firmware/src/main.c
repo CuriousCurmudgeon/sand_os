@@ -19,6 +19,7 @@
 #include <module.h>
 #include <utils.h>
 
+#include "boot.h"
 #include "pebbleos_sys.h"
 #include "vm_heap.h"
 
@@ -40,6 +41,7 @@ int main(void)
 {
     setvbuf(stdout, NULL, _IONBF, 0);
     pos_vm_heap_init();
+    pos_boot_clock();
     printf("pos: AtomVM %s on PebbleOS %s\n", ATOMVM_VERSION, CONFIG_BOARD);
     print_heap("at boot");
 

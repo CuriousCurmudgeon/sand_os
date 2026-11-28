@@ -17,6 +17,70 @@ extern uint8_t __POS_VM_RAM__[];
 extern uint8_t __POS_VM_RAM_end__[];
 
 static tlsf_t s_tlsf;
+
+#ifdef CONFIG_POS_VM_HEAP_TRACE
+// Who allocated each live block, to find leaks: a fixed table, scanned
+// linearly. Debug builds only.
+#define TRACE_SLOTS 2048
+struct trace_slot
+{
+    void *ptr;
+    uintptr_t caller;
+    uint32_t seq;
+    uint32_t size;
+};
+static struct trace_slot s_trace[TRACE_SLOTS];
+static uint32_t s_seq;
+
+static void trace_add(void *ptr, uintptr_t caller, size_t size)
+{
+    for (int i = 0; i < TRACE_SLOTS; i++) {
+        if (!s_trace[i].ptr) {
+            s_trace[i] = (struct trace_slot) { ptr, caller, ++s_seq, (uint32_t) size };
+            return;
+        }
+    }
+}
+
+static void trace_remove(void *ptr)
+{
+    for (int i = 0; i < TRACE_SLOTS; i++) {
+        if (s_trace[i].ptr == ptr) {
+            s_trace[i].ptr = NULL;
+            return;
+        }
+    }
+}
+
+uint32_t pos_vm_heap_trace_seq(void)
+{
+    return s_seq;
+}
+
+void pos_vm_heap_trace_dump(uint32_t since)
+{
+    for (int i = 0; i < TRACE_SLOTS; i++) {
+        if (s_trace[i].ptr && s_trace[i].seq > since) {
+            printf("  live #%lu %p %lu bytes from %p\n", (unsigned long) s_trace[i].seq,
+                s_trace[i].ptr, (unsigned long) s_trace[i].size, (void *) s_trace[i].caller);
+        }
+    }
+}
+#define TRACE_ADD(p, s) trace_add((p), caller, (s))
+#define TRACE_REMOVE(p) trace_remove(p)
+#else
+uint32_t pos_vm_heap_trace_seq(void)
+{
+    return 0;
+}
+
+void pos_vm_heap_trace_dump(uint32_t since)
+{
+    (void) since;
+}
+#define TRACE_ADD(p, s)
+#define TRACE_REMOVE(p)
+#endif
 static PBL_MUTEX_DEFINE(s_lock);
 static struct pos_vm_heap_stats s_stats;
 
@@ -64,13 +128,22 @@ static void account_free(void *ptr)
     }
 }
 
-void *pos_malloc(size_t size)
+static void *malloc_from(size_t size, uintptr_t caller)
 {
+    (void) caller;
     lock();
     void *ptr = tlsf_malloc(s_tlsf, size ? size : 1);
     account_alloc(ptr);
+    if (ptr) {
+        TRACE_ADD(ptr, size);
+    }
     unlock();
     return ptr;
+}
+
+void *pos_malloc(size_t size)
+{
+    return malloc_from(size, (uintptr_t) __builtin_return_address(0));
 }
 
 void *pos_calloc(size_t count, size_t size)
@@ -79,7 +152,7 @@ void *pos_calloc(size_t count, size_t size)
     if (__builtin_mul_overflow(count, size, &total)) {
         return NULL;
     }
-    void *ptr = pos_malloc(total);
+    void *ptr = malloc_from(total, (uintptr_t) __builtin_return_address(0));
     if (ptr) {
         memset(ptr, 0, total);
     }
@@ -88,8 +161,10 @@ void *pos_calloc(size_t count, size_t size)
 
 void *pos_realloc(void *ptr, size_t size)
 {
+    uintptr_t caller = (uintptr_t) __builtin_return_address(0);
+    (void) caller;
     if (!ptr) {
-        return pos_malloc(size);
+        return malloc_from(size, caller);
     }
     if (size == 0) {
         pos_free(ptr);
@@ -102,6 +177,8 @@ void *pos_realloc(void *ptr, size_t size)
         s_stats.used -= old;
         s_stats.allocs--;
         account_alloc(new_ptr);
+        TRACE_REMOVE(ptr);
+        TRACE_ADD(new_ptr, size);
     } else {
         s_stats.failures++;
     }
@@ -115,6 +192,7 @@ void pos_free(void *ptr)
         return;
     }
     lock();
+    TRACE_REMOVE(ptr);
     account_free(ptr);
     tlsf_free(s_tlsf, ptr);
     unlock();
@@ -145,7 +223,7 @@ void pos_vm_heap_stats(struct pos_vm_heap_stats *stats)
 char *pos_strdup(const char *s)
 {
     size_t len = strlen(s) + 1;
-    char *dup = pos_malloc(len);
+    char *dup = malloc_from(len, (uintptr_t) __builtin_return_address(0));
     if (dup) {
         memcpy(dup, s, len);
     }
@@ -155,7 +233,7 @@ char *pos_strdup(const char *s)
 char *pos_strndup(const char *s, size_t n)
 {
     size_t len = strnlen(s, n);
-    char *dup = pos_malloc(len + 1);
+    char *dup = malloc_from(len + 1, (uintptr_t) __builtin_return_address(0));
     if (dup) {
         memcpy(dup, s, len);
         dup[len] = '\0';

@@ -36,4 +36,10 @@ struct pos_vm_heap_stats
 
 void pos_vm_heap_stats(struct pos_vm_heap_stats *stats);
 
+/* With CONFIG_POS_VM_HEAP_TRACE: a sequence number that grows with every
+ * allocation, and a dump of the live blocks allocated after one, with the
+ * address of their caller. No-ops otherwise. */
+uint32_t pos_vm_heap_trace_seq(void);
+void pos_vm_heap_trace_dump(uint32_t since);
+
 #endif

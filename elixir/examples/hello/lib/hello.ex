@@ -31,6 +31,7 @@ defmodule Hello do
     squares = 1..5 |> Enum.map(&(&1 * &1)) |> Enum.filter(&(rem(&1, 2) == 1))
     IO.puts("odd squares: #{inspect(squares)}")
 
+    IO.puts("float: #{:erlang.float_to_binary(1.5)} #{1.0 / 3}")
     IO.puts("hello done")
     :ok
   end

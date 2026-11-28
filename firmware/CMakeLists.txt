@@ -26,10 +26,17 @@ include(cmake/atomvm.cmake)
 
 # ---- The application -----------------------------------------------------
 
+# POS_MAIN picks the program: main (the system) or test_runner (AtomVM's
+# erlang_tests, see cmake/erlang_tests.cmake).
+set(POS_MAIN main CACHE STRING "main or test_runner")
 target_sources(app PRIVATE
-  src/main.c
+  src/${POS_MAIN}.c
+  src/boot.c
   src/avm_blob.S
 )
+if(POS_MAIN STREQUAL "test_runner")
+  include(cmake/erlang_tests.cmake)
+endif()
 target_include_directories(app PRIVATE platform)
 target_link_libraries(app PRIVATE libAtomVM)
 

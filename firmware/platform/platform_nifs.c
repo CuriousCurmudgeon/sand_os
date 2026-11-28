@@ -6,14 +6,23 @@
 
 #include <string.h>
 
-#include <pbl/kernel/malloc.h>
+#ifdef CONFIG_RNG
+#include <pbl/drivers/rng.h>
+#endif
+#include <pbl/kernel/time.h>
 
 #include <context.h>
 #include <defaultatoms.h>
 #include <globalcontext.h>
 #include <nifs.h>
 #include <platform_nifs.h>
+#include <memory.h>
 #include <term.h>
+
+#define VALIDATE_VALUE(value, verify_function) \
+    if (UNLIKELY(!verify_function((value)))) { \
+        RAISE_ERROR(BADARG_ATOM);              \
+    }
 
 #include "pebbleos_sys.h"
 
@@ -29,10 +38,80 @@ static const struct Nif atomvm_platform_nif = {
     .nif_ptr = nif_atomvm_platform
 };
 
+// Random words: the hardware generator, or a xorshift seeded from the
+// cycle counter where there is none (it is not for cryptography then).
+static uint32_t random_word(void)
+{
+#ifdef CONFIG_RNG
+    uint32_t r;
+    if (rng_rand(&r) == 0) {
+        return r;
+    }
+#endif
+    static uint32_t state;
+    if (state == 0) {
+        state = pbl_cycle_get_32() ^ (uint32_t) pbl_uptime_ms() ^ 0x9e3779b9u;
+        if (state == 0) {
+            state = 1;
+        }
+    }
+    state ^= state << 13;
+    state ^= state >> 17;
+    state ^= state << 5;
+    return state;
+}
+
+static term nif_atomvm_random(Context *ctx, int argc, term argv[])
+{
+    UNUSED(argc);
+    UNUSED(argv);
+    if (UNLIKELY(memory_ensure_free(ctx, BOXED_INT64_SIZE) != MEMORY_GC_OK)) {
+        RAISE_ERROR(OUT_OF_MEMORY_ATOM);
+    }
+    return term_make_maybe_boxed_int64((avm_int64_t) random_word(), &ctx->heap);
+}
+
+static term nif_atomvm_rand_bytes(Context *ctx, int argc, term argv[])
+{
+    UNUSED(argc);
+    VALIDATE_VALUE(argv[0], term_is_integer);
+    avm_int_t len = term_to_int(argv[0]);
+    if (UNLIKELY(len < 0)) {
+        RAISE_ERROR(BADARG_ATOM);
+    }
+    if (UNLIKELY(memory_ensure_free(ctx, term_binary_heap_size(len)) != MEMORY_GC_OK)) {
+        RAISE_ERROR(OUT_OF_MEMORY_ATOM);
+    }
+    term bin = term_create_uninitialized_binary(len, &ctx->heap, ctx->global);
+    uint8_t *data = (uint8_t *) term_binary_data(bin);
+    for (avm_int_t i = 0; i < len; i += 4) {
+        uint32_t r = random_word();
+        size_t n = (size_t) (len - i) < 4 ? (size_t) (len - i) : 4;
+        memcpy(data + i, &r, n);
+    }
+    return bin;
+}
+
+static const struct Nif atomvm_random_nif = {
+    .base.type = NIFFunctionType,
+    .nif_ptr = nif_atomvm_random
+};
+
+static const struct Nif atomvm_rand_bytes_nif = {
+    .base.type = NIFFunctionType,
+    .nif_ptr = nif_atomvm_rand_bytes
+};
+
 const struct Nif *platform_nifs_get_nif(const char *nifname)
 {
     if (strcmp("atomvm:platform/0", nifname) == 0) {
         return &atomvm_platform_nif;
+    }
+    if (strcmp("atomvm:random/0", nifname) == 0) {
+        return &atomvm_random_nif;
+    }
+    if (strcmp("atomvm:rand_bytes/1", nifname) == 0) {
+        return &atomvm_rand_bytes_nif;
     }
     return nif_collection_resolve_nif(nifname);
 }
