@@ -1,18 +1,61 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/*
+ * The table of bindings: each resolves the NIFs of its Erlang module and
+ * may need the global context before the VM starts.
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
 
 #include "bindings.h"
 
-void pos_time_init(GlobalContext *glb);
-void pos_display_init(GlobalContext *glb);
-void pos_input_init(GlobalContext *glb);
+#define BINDING(name)                                  \
+    const struct Nif *name##_get_nif(const char *nif); \
+    void name##_init(GlobalContext *glb);
+
+BINDING(pos_time)
+#ifdef CONFIG_DISPLAY
+BINDING(pos_display)
+#endif
+#ifdef CONFIG_INPUT
+BINDING(pos_input)
+#endif
+BINDING(pos_power)
+#undef BINDING
+
+struct binding
+{
+    const struct Nif *(*get_nif)(const char *nif);
+    void (*init)(GlobalContext *glb);
+};
+
+#define BINDING(name) { name##_get_nif, name##_init },
+static const struct binding s_bindings[] = {
+    BINDING(pos_time)
+#ifdef CONFIG_DISPLAY
+    BINDING(pos_display)
+#endif
+#ifdef CONFIG_INPUT
+    BINDING(pos_input)
+#endif
+    BINDING(pos_power)
+};
+#undef BINDING
+
+#define NUM_BINDINGS (sizeof(s_bindings) / sizeof(s_bindings[0]))
 
 void pos_bindings_init(GlobalContext *glb)
 {
-    pos_time_init(glb);
-#ifdef CONFIG_DISPLAY
-    pos_display_init(glb);
-#endif
-#ifdef CONFIG_INPUT
-    pos_input_init(glb);
-#endif
+    for (size_t i = 0; i < NUM_BINDINGS; i++) {
+        s_bindings[i].init(glb);
+    }
+}
+
+const struct Nif *pos_bindings_get_nif(const char *name)
+{
+    for (size_t i = 0; i < NUM_BINDINGS; i++) {
+        const struct Nif *nif = s_bindings[i].get_nif(name);
+        if (nif) {
+            return nif;
+        }
+    }
+    return NULL;
 }

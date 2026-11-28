@@ -31,3 +31,26 @@ defmodule Pos.PureTest do
     assert Pos.Time.to_local(utc, 14 * 3600) == {{2026, 11, 29}, {3, 21, 0}}
   end
 end
+
+defmodule Pos.Power.BatteryTest do
+  use ExUnit.Case, async: true
+  alias Pos.Power.Battery
+
+  test "the ends of the curve" do
+    assert Battery.percent(4300) == 100
+    assert Battery.percent(4200) == 100
+    assert Battery.percent(3300) == 0
+    assert Battery.percent(3000) == 0
+  end
+
+  test "points of the curve and between them" do
+    assert Battery.percent(3800) == 58
+    assert Battery.percent(3850) == 65
+    assert Battery.percent(3725) == 43
+  end
+
+  test "monotonic" do
+    ps = for mv <- 3000..4300//10, do: Battery.percent(mv)
+    assert ps == Enum.sort(ps)
+  end
+end

@@ -25,10 +25,18 @@ defmodule Pos.Input do
   def handle_call({:set_focus, pid}, _from, state), do: {:reply, :ok, %{state | focus: pid}}
 
   @impl true
-  def handle_info({:pos_input, _event} = msg, %{focus: pid} = state) when is_pid(pid) do
+  # Any button lights the watch up, whoever has the focus.
+  def handle_info({:pos_input, {:button, _, :pressed}} = msg, state) do
+    Pos.Power.light_on()
+    forward(msg, state)
+  end
+
+  def handle_info(msg, state), do: forward(msg, state)
+
+  defp forward({:pos_input, _event} = msg, %{focus: pid} = state) when is_pid(pid) do
     send(pid, msg)
     {:noreply, state}
   end
 
-  def handle_info({:pos_input, _}, state), do: {:noreply, state}
+  defp forward(_msg, state), do: {:noreply, state}
 end

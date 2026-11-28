@@ -27,7 +27,8 @@ defmodule SysInfo do
       kernel_used: kernel[:used],
       kernel_size: kernel[:size],
       processes: :erlang.system_info(:process_count),
-      lost_events: events[:lost]
+      lost_events: events[:lost],
+      battery: Pos.Power.battery()
     }
   end
 
@@ -35,6 +36,7 @@ defmodule SysInfo do
     {w, _} = Pos.Display.size()
 
     rows = [
+      {"Battery", battery_text(s.battery)},
       {"Uptime", "#{s.uptime_s} s"},
       {"VM heap", "#{kib(s.vm_used)} / #{kib(s.vm_size)} KiB"},
       {"VM peak", "#{kib(s.vm_peak)} KiB"},
@@ -49,7 +51,7 @@ defmodule SysInfo do
       {:text, 0, 2, w, "System", :gothic_24_bold, Color.white(), :center}
     ]
 
-    header ++ rows_commands(rows, 42, w, [])
+    header ++ rows_commands(rows, 38, w, [])
   end
 
   defp rows_commands([], _y, _w, acc), do: :lists.reverse(acc)
@@ -61,7 +63,14 @@ defmodule SysInfo do
       | acc
     ]
 
-    rows_commands(rest, y + 30, w, acc)
+    rows_commands(rest, y + 27, w, acc)
+  end
+
+  defp battery_text(%{percent: nil}), do: "unknown"
+
+  defp battery_text(b) do
+    charging = if b.charging, do: ", charging", else: ""
+    "#{b.percent}% (#{b.millivolts} mV#{charging})"
   end
 
   defp kib(bytes), do: div(bytes + 512, 1024)

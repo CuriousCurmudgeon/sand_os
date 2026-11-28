@@ -51,6 +51,9 @@ defmodule Pos.Display do
       :ok -> %{state | flushing: true}
       :nothing -> state
       :busy -> %{state | pending: true}
+      {:error, errno} ->
+        IO.puts("pos: display flush failed (#{errno})")
+        state
     end
   end
 end

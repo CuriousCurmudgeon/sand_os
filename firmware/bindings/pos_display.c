@@ -100,8 +100,18 @@ static void reset_clip(void)
     s_cy1 = s_h - 1;
 }
 
+// Marks rows y0..y1 (inclusive) dirty, clamped to the panel.
 static inline void dirty(int y0, int y1)
 {
+    if (y0 < 0) {
+        y0 = 0;
+    }
+    if (y1 >= s_h) {
+        y1 = s_h - 1;
+    }
+    if (y0 > y1) {
+        return;
+    }
     if (y0 < s_dirty_y0) {
         s_dirty_y0 = y0;
     }
@@ -208,11 +218,7 @@ static void circle(int cx, int cy, int r, uint8_t c, bool filled)
             err += 2 * (y - x) + 1;
         }
     }
-    int y0 = cy - r < 0 ? 0 : cy - r;
-    int y1 = cy + r >= s_h ? s_h - 1 : cy + r;
-    if (y0 <= y1) {
-        dirty(y0, y1);
-    }
+    dirty(cy - r, cy + r);
 }
 
 // ---- Text ------------------------------------------------------------------
@@ -270,11 +276,7 @@ static void draw_text(int x, int y, const struct pbf_font *font, const uint8_t *
         }
         x += g.advance;
     }
-    int y0 = y < 0 ? 0 : y;
-    int y1 = y + font->max_height > s_h ? s_h - 1 : y + font->max_height;
-    if (y0 <= y1) {
-        dirty(y0, y1);
-    }
+    dirty(y, y + font->max_height - 1);
 }
 
 // ---- Commands --------------------------------------------------------------

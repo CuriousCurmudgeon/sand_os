@@ -11,6 +11,7 @@ defmodule Pos.Supervisor do
   def init(opts) do
     children = [
       Pos.Time,
+      Pos.Power,
       Pos.Display,
       Pos.Input,
       {Pos.Apps, opts}

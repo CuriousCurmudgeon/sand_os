@@ -1,0 +1,196 @@
+/*
+ * pos_power: backlight, vibration motor, charger.
+ *
+ *   pos_power:backlight(Brightness) -> ok | {error, Errno}   0..100
+ *   pos_power:vibe(Strength) -> ok | {error, Errno}          -100..100, 0 stops
+ *   pos_power:battery() -> {MilliVolts, MicroAmps, MilliCelsius, Status, Plugged}
+ *                        | {error, Errno}
+ *       MicroAmps is positive while discharging. Status is unknown | full |
+ *       trickle | constant_current | constant_voltage. Plugged is a boolean.
+ *   pos_power:subscribe() -> ok
+ *       The caller receives {pos_power, {charger, plugged | unplugged}} when
+ *       external power comes or goes.
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+#include <string.h>
+
+#ifdef CONFIG_BACKLIGHT
+#include <pbl/drivers/backlight.h>
+#endif
+#ifdef CONFIG_VIBE
+#include <pbl/drivers/vibe.h>
+#endif
+#ifdef CONFIG_CHARGER
+#include <pbl/drivers/charger.h>
+#endif
+
+#include <context.h>
+#include <defaultatoms.h>
+#include <globalcontext.h>
+#include <memory.h>
+#include <nifs.h>
+#include <term.h>
+
+#include "bindings.h"
+#include "pebbleos_sys.h"
+
+static GlobalContext *s_glb;
+static int32_t s_pid;
+static struct EventListener s_listener;
+
+static term result(Context *ctx, int ret)
+{
+    if (ret == 0) {
+        return OK_ATOM;
+    }
+    if (UNLIKELY(memory_ensure_free(ctx, TUPLE_SIZE(2)) != MEMORY_GC_OK)) {
+        RAISE_ERROR(OUT_OF_MEMORY_ATOM);
+    }
+    term err = term_alloc_tuple(2, &ctx->heap);
+    term_put_tuple_element(err, 0, ERROR_ATOM);
+    term_put_tuple_element(err, 1, term_from_int(ret));
+    return err;
+}
+
+static term nif_backlight(Context *ctx, int argc, term argv[])
+{
+    UNUSED(argc);
+    if (!term_is_integer(argv[0]) || term_to_int(argv[0]) < 0 || term_to_int(argv[0]) > 100) {
+        RAISE_ERROR(BADARG_ATOM);
+    }
+#ifdef CONFIG_BACKLIGHT
+    return result(ctx, pbl_backlight_set_brightness(BACKLIGHT, (uint8_t) term_to_int(argv[0])));
+#else
+    return result(ctx, -134 /* ENOTSUP */);
+#endif
+}
+
+static term nif_vibe(Context *ctx, int argc, term argv[])
+{
+    UNUSED(argc);
+    if (!term_is_integer(argv[0]) || term_to_int(argv[0]) < -100 || term_to_int(argv[0]) > 100) {
+        RAISE_ERROR(BADARG_ATOM);
+    }
+#ifdef CONFIG_VIBE
+    int8_t strength = (int8_t) term_to_int(argv[0]);
+    return result(ctx, strength == 0 ? pbl_vibe_stop(VIBE) : pbl_vibe_start(VIBE, strength));
+#else
+    return result(ctx, -134);
+#endif
+}
+
+static term nif_battery(Context *ctx, int argc, term argv[])
+{
+    UNUSED(argc);
+    UNUSED(argv);
+#ifdef CONFIG_CHARGER
+    struct pbl_charger_measurements m;
+    enum pbl_charger_status status = PBL_CHARGER_STATUS_UNKNOWN;
+    bool online = false;
+    int ret = pbl_charger_get_measurements(CHARGER, &m);
+    if (ret != 0) {
+        return result(ctx, ret);
+    }
+    (void) pbl_charger_get_status(CHARGER, &status);
+    (void) pbl_charger_is_online(CHARGER, &online);
+
+    static const char *const statuses[] = {
+        ATOM_STR("\x7", "unknown"), ATOM_STR("\x4", "full"), ATOM_STR("\x7", "trickle"),
+        ATOM_STR("\x10", "constant_current"), ATOM_STR("\x10", "constant_voltage"),
+    };
+    if (UNLIKELY(memory_ensure_free(ctx, TUPLE_SIZE(5)) != MEMORY_GC_OK)) {
+        RAISE_ERROR(OUT_OF_MEMORY_ATOM);
+    }
+    term t = term_alloc_tuple(5, &ctx->heap);
+    term_put_tuple_element(t, 0, term_from_int(m.voltage_mv));
+    term_put_tuple_element(t, 1, term_from_int(m.current_ua));
+    term_put_tuple_element(t, 2, term_from_int(m.temp_mc));
+    term_put_tuple_element(t, 3,
+        globalcontext_make_atom(ctx->global, statuses[(unsigned) status < 5 ? status : 0]));
+    term_put_tuple_element(t, 4, online ? TRUE_ATOM : FALSE_ATOM);
+    return t;
+#else
+    return result(ctx, -134);
+#endif
+}
+
+#ifdef CONFIG_CHARGER
+// Thread context, with the charger's lock held: only post.
+static void online_changed(const struct pbl_charger *charger, struct pbl_charger_listener *listener)
+{
+    UNUSED(listener);
+    bool online = false;
+    (void) pbl_charger_is_online(charger, &online);
+    struct pos_event ev = { .listener = &s_listener, .a = online };
+    sys_post_event(s_glb, &ev);
+}
+
+static struct pbl_charger_listener s_charger_listener = { .online_changed = online_changed };
+#endif
+
+static EventListener *power_handler(GlobalContext *glb, EventListener *listener)
+{
+    if (!s_pid) {
+        return listener;
+    }
+    struct PebbleOSPlatformData *platform = glb->platform_data;
+    BEGIN_WITH_STACK_HEAP(TUPLE_SIZE(2) * 2, heap);
+    term inner = term_alloc_tuple(2, &heap);
+    term_put_tuple_element(inner, 0, globalcontext_make_atom(glb, ATOM_STR("\x7", "charger")));
+    term_put_tuple_element(inner, 1, platform->current_event.a
+            ? globalcontext_make_atom(glb, ATOM_STR("\x7", "plugged"))
+            : globalcontext_make_atom(glb, ATOM_STR("\x9", "unplugged")));
+    term msg = term_alloc_tuple(2, &heap);
+    term_put_tuple_element(msg, 0, globalcontext_make_atom(glb, ATOM_STR("\x9", "pos_power")));
+    term_put_tuple_element(msg, 1, inner);
+    globalcontext_send_message(glb, s_pid, msg);
+    END_WITH_STACK_HEAP(heap, glb);
+    return listener;
+}
+
+static term nif_subscribe(Context *ctx, int argc, term argv[])
+{
+    UNUSED(argc);
+    UNUSED(argv);
+    s_pid = ctx->process_id;
+    return OK_ATOM;
+}
+
+static const struct Nif backlight_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_backlight };
+static const struct Nif vibe_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_vibe };
+static const struct Nif battery_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_battery };
+static const struct Nif subscribe_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_subscribe };
+
+const struct Nif *pos_power_get_nif(const char *name)
+{
+    if (strncmp(name, "pos_power:", 10) != 0) {
+        return NULL;
+    }
+    name += 10;
+    if (strcmp(name, "backlight/1") == 0) {
+        return &backlight_nif;
+    }
+    if (strcmp(name, "vibe/1") == 0) {
+        return &vibe_nif;
+    }
+    if (strcmp(name, "battery/0") == 0) {
+        return &battery_nif;
+    }
+    if (strcmp(name, "subscribe/0") == 0) {
+        return &subscribe_nif;
+    }
+    return NULL;
+}
+
+void pos_power_init(GlobalContext *glb)
+{
+    s_glb = glb;
+    s_listener.handler = power_handler;
+    s_listener.key = &s_listener;
+    sys_register_listener(glb, &s_listener);
+#ifdef CONFIG_CHARGER
+    pbl_charger_add_listener(CHARGER, &s_charger_listener);
+#endif
+}

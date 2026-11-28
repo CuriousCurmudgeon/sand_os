@@ -146,21 +146,9 @@ const struct Nif *platform_nifs_get_nif(const char *nifname)
     if (strcmp("atomvm:rand_bytes/1", nifname) == 0) {
         return &atomvm_rand_bytes_nif;
     }
-    const struct Nif *nif = pos_time_get_nif(nifname);
+    const struct Nif *nif = pos_bindings_get_nif(nifname);
     if (nif) {
         return nif;
     }
-#ifdef CONFIG_DISPLAY
-    nif = pos_display_get_nif(nifname);
-    if (nif) {
-        return nif;
-    }
-#endif
-#ifdef CONFIG_INPUT
-    nif = pos_input_get_nif(nifname);
-    if (nif) {
-        return nif;
-    }
-#endif
     return nif_collection_resolve_nif(nifname);
 }
