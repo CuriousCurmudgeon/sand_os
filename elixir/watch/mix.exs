@@ -1,0 +1,20 @@
+defmodule Watch.MixProject do
+  use Mix.Project
+
+  # The firmware image: the system plus the built-in watchfaces and apps.
+  def project do
+    [
+      app: :watch,
+      version: "0.1.0",
+      elixir: "~> 1.17",
+      consolidate_protocols: false,
+      deps: [
+        {:pos, path: "../pos"},
+        {:clock, path: "../apps/clock"},
+        {:sysinfo, path: "../apps/sysinfo"}
+      ]
+    ]
+  end
+
+  def application, do: []
+end

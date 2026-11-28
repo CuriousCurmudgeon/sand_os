@@ -1,0 +1,49 @@
+defmodule Pos.App do
+  @moduledoc """
+  A watchface or an app.
+
+      defmodule Clock.Digital do
+        use Pos.App, type: :watchface, name: "Digital"
+
+        def init(_arg) do
+          Pos.Time.subscribe(:minute)
+          {:ok, %{time: Pos.Time.now()}}
+        end
+
+        def handle_info({:pos_time, :minute, time}, state), do: {:ok, %{state | time: time}}
+
+        def render(state), do: [{:fill, Pos.UI.Color.black()}, ...]
+      end
+
+  `render/1` is a pure function of the state returning canvas commands
+  (see `Pos.Display`); the app is redrawn after every callback that
+  returns a new state. Apps (not watchfaces) get `handle_input/2` for
+  buttons and touch; the back button closes them.
+
+  Each app runs in its own process under `Pos.Apps`: when it crashes, the
+  watch goes back to the watchface and carries on.
+  """
+
+  @type state :: term()
+  @type command :: tuple()
+
+  @callback init(arg :: term()) :: {:ok, state}
+  @callback render(state) :: [command]
+  @callback handle_input(event :: tuple(), state) :: {:ok, state} | {:close, state}
+  @callback handle_info(msg :: term(), state) :: {:ok, state}
+
+  @optional_callbacks handle_input: 2, handle_info: 2
+
+  defmacro __using__(opts) do
+    type = Keyword.get(opts, :type, :app)
+    name = Keyword.get(opts, :name)
+
+    quote do
+      @behaviour Pos.App
+      def __pos_app__, do: %{type: unquote(type), name: unquote(name) || inspect(__MODULE__)}
+    end
+  end
+
+  def type(module), do: module.__pos_app__().type
+  def name(module), do: module.__pos_app__().name
+end

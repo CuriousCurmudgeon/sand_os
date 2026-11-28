@@ -18,8 +18,8 @@ for k in keys.split():
     events.append((float(t), "key", name))
 events.sort()
 
-# Pebble buttons on the emulator's keyboard: arrows and enter/backspace.
-KEYMAP = {"up": "up", "down": "down", "select": "ret", "back": "backspace"}
+# Pebble buttons on the emulator's keyboard: the arrow keys.
+KEYMAP = {"up": "up", "down": "down", "select": "right", "back": "left"}
 
 start = time.time()
 conn = None

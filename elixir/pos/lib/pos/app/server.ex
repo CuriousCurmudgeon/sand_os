@@ -1,0 +1,54 @@
+defmodule Pos.App.Server do
+  @moduledoc false
+  # Runs one Pos.App module in its own process.
+  use GenServer
+
+  def start(module, arg, apps), do: GenServer.start(__MODULE__, {module, arg, apps})
+
+  @impl true
+  def init({module, arg, apps}) do
+    {:ok, app_state} = module.init(arg)
+    {:ok, %{module: module, app: app_state, apps: apps}}
+  end
+
+  @impl true
+  def handle_info(:pos_redraw, state) do
+    draw(state)
+    {:noreply, state}
+  end
+
+  def handle_info({:pos_input, {:button, :back, :pressed}}, state) do
+    send(state.apps, {:pos_app_closed, self()})
+    {:noreply, state}
+  end
+
+  def handle_info({:pos_input, event}, %{module: m} = state) do
+    if function_exported?(m, :handle_input, 2) do
+      m.handle_input(event, state.app) |> after_callback(state)
+    else
+      {:noreply, state}
+    end
+  end
+
+  def handle_info(msg, %{module: m} = state) do
+    if function_exported?(m, :handle_info, 2) do
+      m.handle_info(msg, state.app) |> after_callback(state)
+    else
+      {:noreply, state}
+    end
+  end
+
+  defp after_callback({:ok, app}, state) do
+    state = %{state | app: app}
+    draw(state)
+    {:noreply, state}
+  end
+
+  defp after_callback({:close, app}, state) do
+    send(state.apps, {:pos_app_closed, self()})
+    {:noreply, %{state | app: app}}
+  end
+
+  # Pos.Display ignores frames from apps that are not in front.
+  defp draw(state), do: Pos.Display.draw(state.module.render(state.app))
+end

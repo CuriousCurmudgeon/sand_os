@@ -156,5 +156,11 @@ const struct Nif *platform_nifs_get_nif(const char *nifname)
         return nif;
     }
 #endif
+#ifdef CONFIG_INPUT
+    nif = pos_input_get_nif(nifname);
+    if (nif) {
+        return nif;
+    }
+#endif
     return nif_collection_resolve_nif(nifname);
 }

@@ -17,8 +17,8 @@ beams=()
 for proj in "$@"; do
   proj="$(cd "${proj}" && pwd)"
   (cd "${proj}" && MIX_ENV=prod mix compile >/dev/null)
-  app="$(basename "${proj}")"
-  for b in "${proj}/_build/prod/lib/${app}/ebin/"*.beam; do beams+=("$b"); done
+  # The project and its path dependencies.
+  for b in "${proj}/_build/prod/lib/"*/ebin/*.beam; do beams+=("$b"); done
 done
 
 startbeam=""

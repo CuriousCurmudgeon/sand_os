@@ -1,0 +1,130 @@
+defmodule Pos.Apps do
+  @moduledoc """
+  The app manager: one watchface, at most one app in front of it.
+
+  The process in front owns the display and, for apps, the input. With the
+  watchface in front the manager keeps the input itself (watchfaces get no
+  buttons): select opens the first app. Back closes the app in front.
+
+  Apps are not linked to the manager: a crashing app is logged and the
+  watchface comes back. A crashing watchface is restarted, up to
+  #{5} times a minute, then the built-in fallback is used.
+  """
+  use GenServer
+
+  @max_watchface_restarts 5
+
+  def start_link(opts), do: GenServer.start_link(__MODULE__, opts, name: __MODULE__)
+
+  @doc "Opens an app module in front."
+  def open(module), do: GenServer.call(__MODULE__, {:open, module})
+
+  @doc "What is in front: `{module, pid}`."
+  def front, do: GenServer.call(__MODULE__, :front)
+
+  @impl true
+  def init(opts) do
+    state = %{
+      watchface: Keyword.fetch!(opts, :watchface),
+      apps: Keyword.get(opts, :apps, []),
+      face: nil,
+      app: nil,
+      face_restarts: []
+    }
+
+    {:ok, start_face(state)}
+  end
+
+  @impl true
+  def handle_call({:open, module}, _from, state), do: {:reply, :ok, open_app(state, module)}
+  def handle_call(:front, _from, state), do: {:reply, front_of(state), state}
+
+  @impl true
+  def handle_info({:pos_input, {:button, :select, :pressed}}, %{app: nil, apps: [first | _]} = state),
+    do: {:noreply, open_app(state, first)}
+
+  def handle_info({:pos_input, _}, state), do: {:noreply, state}
+
+  def handle_info({:pos_app_closed, pid}, %{app: {_, pid, ref}} = state) do
+    :erlang.demonitor(ref, [:flush])
+    GenServer.stop(pid)
+    {:noreply, bring_face_to_front(%{state | app: nil})}
+  end
+
+  def handle_info({:pos_app_closed, _}, state), do: {:noreply, state}
+
+  def handle_info({:DOWN, ref, :process, _pid, reason}, %{app: {m, _, ref}} = state) do
+    IO.puts("pos: app #{inspect(m)} crashed: #{inspect(reason)}")
+    {:noreply, bring_face_to_front(%{state | app: nil})}
+  end
+
+  def handle_info({:DOWN, ref, :process, _pid, reason}, %{face: {m, _, ref}} = state) do
+    IO.puts("pos: watchface #{inspect(m)} crashed: #{inspect(reason)}")
+    {:noreply, restart_face(state)}
+  end
+
+  def handle_info(_msg, state), do: {:noreply, state}
+
+  # ---
+
+  defp start_face(state) do
+    {:ok, pid} = Pos.App.Server.start(state.watchface, [], self())
+    ref = :erlang.monitor(:process, pid)
+    bring_face_to_front(%{state | face: {state.watchface, pid, ref}})
+  end
+
+  defp restart_face(state) do
+    now = :erlang.monotonic_time(:second)
+    recent = for t <- state.face_restarts, now - t < 60, do: t
+
+    state =
+      if length(recent) >= @max_watchface_restarts do
+        IO.puts("pos: watchface keeps crashing, using the fallback")
+        %{state | watchface: Pos.Fallback, face_restarts: []}
+      else
+        %{state | face_restarts: [now | recent]}
+      end
+
+    start_face(%{state | face: nil})
+  end
+
+  defp open_app(state, module) do
+    state = close_app(state)
+
+    case Pos.App.Server.start(module, [], self()) do
+      {:ok, pid} ->
+        ref = :erlang.monitor(:process, pid)
+        state = %{state | app: {module, pid, ref}}
+        to_front(pid, pid)
+        state
+
+      {:error, reason} ->
+        IO.puts("pos: cannot start #{inspect(module)}: #{inspect(reason)}")
+        bring_face_to_front(state)
+    end
+  end
+
+  defp close_app(%{app: nil} = state), do: state
+
+  defp close_app(%{app: {_, pid, ref}} = state) do
+    :erlang.demonitor(ref, [:flush])
+    GenServer.stop(pid)
+    %{state | app: nil}
+  end
+
+  defp bring_face_to_front(%{face: {_, pid, _}} = state) do
+    to_front(pid, self())
+    state
+  end
+
+  defp bring_face_to_front(state), do: state
+
+  defp to_front(display_owner, input_focus) do
+    :ok = Pos.Display.set_owner(display_owner)
+    :ok = Pos.Input.set_focus(input_focus)
+    send(display_owner, :pos_redraw)
+  end
+
+  defp front_of(%{app: {m, pid, _}}), do: {m, pid}
+  defp front_of(%{face: {m, pid, _}}), do: {m, pid}
+end

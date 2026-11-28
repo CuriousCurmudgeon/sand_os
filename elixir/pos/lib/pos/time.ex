@@ -1,0 +1,112 @@
+defmodule Pos.Time do
+  @moduledoc """
+  Wall clock time and ticks.
+
+  Processes subscribe to `:minute` or `:second` ticks and receive
+  `{:pos_time, unit, local_datetime}`. Ticks come from the kernel's wall
+  clock work (`:pos_time` NIFs): the watch wakes once per boundary, never
+  polls. Second ticks only run while someone wants them.
+
+  Local time is UTC plus an offset in seconds, which the phone sets.
+  """
+  use GenServer
+
+  @compile {:no_warn_undefined, :pos_time}
+
+  @units %{second: 1, minute: 60}
+
+  def start_link(_), do: GenServer.start_link(__MODULE__, [], name: __MODULE__)
+
+  @doc "Subscribes the caller to `:minute` or `:second` ticks."
+  def subscribe(unit) when unit in [:minute, :second],
+    do: GenServer.call(__MODULE__, {:subscribe, unit, self()})
+
+  def unsubscribe(unit), do: GenServer.call(__MODULE__, {:unsubscribe, unit, self()})
+
+  @doc "Local time as `{{y, m, d}, {h, min, s}}`."
+  def now, do: GenServer.call(__MODULE__, :now)
+
+  def utc_offset, do: GenServer.call(__MODULE__, :utc_offset)
+  def set_utc_offset(seconds), do: GenServer.call(__MODULE__, {:set_utc_offset, seconds})
+
+  @doc "Sets the wall clock (and the RTC) to UTC seconds since the epoch."
+  def set_utc(seconds), do: :pos_time.set_utc(seconds)
+
+  # Pure helpers, used by watchfaces.
+
+  @days ~w(Monday Tuesday Wednesday Thursday Friday Saturday Sunday)
+  @months ~w(January February March April May June July August September October November December)
+
+  def day_name({y, m, d}), do: Enum.at(@days, :calendar.day_of_the_week(y, m, d) - 1)
+  def month_name(m), do: Enum.at(@months, m - 1)
+
+  def to_local(utc_seconds, offset),
+    do: :calendar.system_time_to_universal_time(utc_seconds + offset, :second)
+
+  # Server
+
+  @impl true
+  def init(_) do
+    :ok = :pos_time.start_ticks(@units.minute)
+    {:ok, %{offset: 0, subs: %{second: %{}, minute: %{}}}}
+  end
+
+  @impl true
+  def handle_call({:subscribe, unit, pid}, _from, state) do
+    subs = state.subs[unit]
+
+    state =
+      if Map.has_key?(subs, pid) do
+        state
+      else
+        ref = :erlang.monitor(:process, pid)
+        if unit == :second and map_size(subs) == 0, do: :pos_time.start_ticks(@units.second)
+        put_in_subs(state, unit, Map.put(subs, pid, ref))
+      end
+
+    {:reply, :ok, state}
+  end
+
+  def handle_call({:unsubscribe, unit, pid}, _from, state) do
+    {:reply, :ok, drop(state, unit, pid)}
+  end
+
+  def handle_call(:now, _from, state) do
+    {:reply, to_local(div(:pos_time.utc_ms(), 1000), state.offset), state}
+  end
+
+  def handle_call(:utc_offset, _from, state), do: {:reply, state.offset, state}
+
+  def handle_call({:set_utc_offset, offset}, _from, state) do
+    {:reply, :ok, %{state | offset: offset}}
+  end
+
+  @impl true
+  def handle_info({:pos_tick, unit_s, utc}, state) do
+    unit = if unit_s == 1, do: :second, else: :minute
+    local = to_local(utc, state.offset)
+    for pid <- :maps.keys(state.subs[unit]), do: send(pid, {:pos_time, unit, local})
+    {:noreply, state}
+  end
+
+  def handle_info({:DOWN, _ref, :process, pid, _}, state) do
+    {:noreply, state |> drop(:second, pid) |> drop(:minute, pid)}
+  end
+
+  defp drop(state, unit, pid) do
+    subs = state.subs[unit]
+
+    case Map.fetch(subs, pid) do
+      :error ->
+        state
+
+      {:ok, ref} ->
+        rest = Map.delete(subs, pid)
+        :erlang.demonitor(ref)
+        if unit == :second and map_size(rest) == 0, do: :pos_time.stop_ticks(@units.second)
+        put_in_subs(state, unit, rest)
+    end
+  end
+
+  defp put_in_subs(state, unit, subs), do: %{state | subs: Map.put(state.subs, unit, subs)}
+end
