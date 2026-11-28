@@ -1,11 +1,14 @@
-# pebble_atomvm: an Erlang watch OS for the Pebble Time 2
+# pebble_atomvm: an Elixir watch OS for the Pebble Time 2
 
-Status: draft · Started 2026-11-27
+Status: draft · Started 2026-11-27 · M0, M1 done
+
+Language: **Elixir** is the system language (decided 2026-11-27). Erlang
+appears only where AtomVM itself is written in it (`estdlib`, `eavmlib`).
 
 ## 1. Goal
 
 Build a watch firmware for the Pebble Time 2 whose whole user-facing system
-is written in Erlang (and Elixir), running on
+is written in Elixir, running on
 [AtomVM](https://github.com/atomvm/AtomVM):
 
 - the UI;
@@ -26,16 +29,16 @@ describes itself this way:
 
 ### Success looks like
 
-1. The watch boots straight into AtomVM. An Erlang supervision tree owns
+1. The watch boots straight into AtomVM. An Elixir supervision tree owns
    display, input, power, time and Bluetooth.
-2. Watchfaces and apps are Erlang/Elixir OTP-style applications. They
-   install without reflashing, and they crash and restart without taking the
+2. Watchfaces and apps are Elixir OTP-style applications, each a `mix`
+   project. They install without reflashing, and they crash and restart without taking the
    watch down.
 3. The official Pebble phone app connects: time sync, then notifications.
 4. Idle battery life is in the same range as stock firmware: days to weeks,
    not hours.
-5. A developer can go from a `rebar3`/`mix` project to a running watchface
-   in one command.
+5. A developer can go from a `mix` project to a running watchface in one
+   command.
 
 ### Non-goals
 
@@ -52,7 +55,7 @@ describes itself this way:
 | Option | Verdict |
 |---|---|
 | AtomVM as an app inside the stock firmware | Works, but capped at a 132 KiB app RAM slice, inside PebbleOS's app model. This was the previous plan. |
-| **AtomVM as the application on PebbleOS's kernel and drivers** | **Chosen.** Maintained drivers for every part of this watch, the Bluetooth stack and the phone protocol come for free. Erlang gets most of the 512 KiB. |
+| **AtomVM as the application on PebbleOS's kernel and drivers** | **Chosen.** Maintained drivers for every part of this watch, the Bluetooth stack and the phone protocol come for free. The BEAM gets most of the 512 KiB. |
 | AtomVM on Zephyr (`pt2` board) | Zephyr's board has SoC-level drivers only: no display, touch, sensors or PMIC. It is marked "not actively maintained". |
 | Bare metal | Rewrites everything PebbleOS already provides. No benefit. |
 
@@ -101,7 +104,7 @@ What we reuse, and the sample that shows each piece working:
 
 The Pebble protocol *endpoints* (version, time, BlobDB notifications, Put
 Bytes, app install) live in `pebble/services/` and `pebble/kernel/`. Those
-are what we reimplement in Erlang. The transport and session layers below
+are what we reimplement in Elixir. The transport and session layers below
 them we reuse.
 
 ### 3.3 AtomVM
@@ -120,21 +123,28 @@ them we reuse.
 - AVM packs are used in place, so code can run straight from memory-mapped
   flash with no RAM cost. The ESP32 port does exactly this with flash
   partitions.
+- Elixir: code is compiled with the host `elixirc` (Elixir 1.19 / OTP 28 at
+  M0) and runs on AtomVM as ordinary BEAM modules. The Elixir standard
+  library on the device is AtomVM's `exavmlib`, a partial reimplementation
+  (Kernel, Enum, List, Map, Keyword, GenServer, Supervisor, Process, IO,
+  protocols…), not Elixir's own `elixir` app. Gaps at M1 include `String`,
+  `Agent`, `Registry` and `Task`. Protocols must not be consolidated
+  against the host's implementations.
 
 ## 4. Architecture
 
 ```
-┌──────────────────── Erlang (AtomVM) ─────────────────────┐
-│ pos_sup (one_for_one)                                    │
-│  ├─ pos_display   framebuffer/LVGL owner, render pacing  │
-│  ├─ pos_input     buttons, touch → focused app           │
-│  ├─ pos_time      RTC, tick subscriptions, timezone      │
-│  ├─ pos_power     battery, charger, backlight, vibe      │
-│  ├─ pos_storage   settings + files                       │
-│  ├─ pos_phone     Pebble protocol endpoints (sup)        │
-│  │    ├─ ep_version, ep_time, ep_ping, ep_blobdb, …      │
-│  ├─ pos_notify    notification store + UI                │
-│  └─ pos_apps      app manager (sup): launcher,           │
+┌──────────────────── Elixir (AtomVM) ─────────────────────┐
+│ Pos.Supervisor (one_for_one)                             │
+│  ├─ Pos.Display   framebuffer/LVGL owner, render pacing  │
+│  ├─ Pos.Input     buttons, touch → focused app           │
+│  ├─ Pos.Time      RTC, tick subscriptions, timezone      │
+│  ├─ Pos.Power     battery, charger, backlight, vibe      │
+│  ├─ Pos.Storage   settings + files                       │
+│  ├─ Pos.Phone     Pebble protocol endpoints (sup)        │
+│  │    ├─ Endpoint.Version, .Time, .Ping, .BlobDB, …      │
+│  ├─ Pos.Notify    notification store + UI                │
+│  └─ Pos.Apps      app manager (sup): launcher,           │
 │       watchface, one foreground app, background apps     │
 ├──────────────────── C: pebble_atomvm application ────────┤
 │ main.c        boot AtomVM, mount code, start pos         │
@@ -160,12 +170,12 @@ pebble_atomvm/
 │   ├── src/main.c
 │   ├── platform/          AtomVM platform "pebbleos" (upstreamable to AtomVM)
 │   └── bindings/          NIFs/ports
-├── erlang/
-│   ├── pos/               the system: supervisors and services
-│   ├── pos_ui/            drawing API, widgets, fonts
-│   └── apps/              built-in launcher, watchfaces, settings app
-├── elixir/                thin wrappers (later)
-├── tools/                 packbeam pipeline, flash-image builder, app installer
+├── elixir/                mix projects
+│   ├── pos/               the system: supervisors and services (Pos.*)
+│   ├── pos_ui/            drawing API, widgets, fonts (Pos.UI.*)
+│   ├── apps/              built-in launcher, watchfaces, settings app
+│   └── examples/          small programs used as tests (hello, …)
+├── tools/                 env, emulator runner, AVM pack builder, app installer
 └── docs/
 ```
 
@@ -178,9 +188,9 @@ them as a branch in `../atomvm` and keep them upstreamable.
 1. PebbleOS boots the kernel, drivers and logging, then calls our `main()`
    on the main thread.
 2. `main()` sets up the AtomVM `GlobalContext`. It registers the system
-   pack (`pos.avm`: `estdlib`, `eavmlib`, `pos`, `pos_ui`, built-in apps),
-   memory-mapped from a flash partition, so code costs no RAM. It then
-   spawns `pos:start/0`.
+   pack (`pos.avm`: AtomVM's `estdlib`, `eavmlib` and `exavmlib`, then
+   `pos`, `pos_ui` and the built-in apps), memory-mapped from a flash
+   partition, so code costs no RAM. It then spawns `Pos.start/0`.
 3. The main thread then runs the AtomVM scheduler for the rest of the
    watch's life.
 4. If the VM dies, `main()` logs a coredump and reboots. The supervision
@@ -196,7 +206,7 @@ them as a branch in `../atomvm` and keep them upstreamable.
 - **Driver and subsystem callbacks** come from ISRs, work queues and the BT
   host thread. They never touch VM state directly: each posts a small
   event record (`{kind, target pid/port, payload}`) to the queue. The
-  scheduler thread turns records into Erlang messages. `sys_signal`
+  scheduler thread turns records into process messages. `sys_signal`
   posts a wakeup record.
 - **Blocking work** (flash writes, BT setup) runs on kernel work queues and
   completes by message.
@@ -210,15 +220,18 @@ them as a branch in `../atomvm` and keep them upstreamable.
 | Region | Use |
 |---|---|
 | Flash `code` partition (XIP) | PebbleOS + drivers + libAtomVM + bindings (C) |
-| Flash `pos` partition (XIP, memory-mapped) | system AVM pack: Erlang stdlib + pos + built-in apps |
+| Flash `pos` partition (XIP, memory-mapped) | system AVM pack: AtomVM stdlibs + pos + built-in apps |
 | Flash `apps` partition (XIP, memory-mapped) | installed user app AVM packs, one slot each, used in place |
 | Flash rest | PFS filesystem: settings, notifications, app data |
 | SRAM 512 KiB | kernel + driver state, BT host buffers, framebuffer, **AtomVM heap (the rest)** |
 | PSRAM | off by default. Optional: large transient buffers (images, LVGL draw buffers) through the scratch heap. Never the VM heap: keeping it powered costs battery. |
 
-AtomVM allocates through PebbleOS's kernel heap (`pbl_malloc`), or through
-a dedicated heap region sized in `prj.conf`. Start with a dedicated
-region, so VM growth can never starve drivers.
+AtomVM allocates from a dedicated heap region, so VM growth can never
+starve drivers (done at M1). `firmware/linker/vm_ram.ld` reserves
+`CONFIG_POS_VM_HEAP_SIZE` bytes at the end of SRAM and `platform/vm_heap.c`
+runs TLSF over it. libAtomVM's `malloc` family is renamed to it in the
+archive. The kernel heap could not have held the VM anyway: PebbleOS's heap
+tops out at 128 KiB (15-bit block sizes).
 
 **Target budget (to measure at M1/M3):**
 
@@ -228,15 +241,15 @@ region, so VM growth can never starve drivers.
 | BT host (NimBLE) + PP buffers | ~60 KiB |
 | Framebuffer (200×228, 8 bpp) | ~45 KiB |
 | AtomVM VM state (atoms, modules, scheduler) | ~40 KiB |
-| **Erlang process heaps** | **~280 KiB** |
+| **Process heaps** | **~280 KiB** |
 
-That is about twice the plan-1 budget for the VM alone, and Erlang owns
+That is about twice the plan-1 budget for the VM alone, and Elixir owns
 everything above the drivers.
 
 ### 4.5 Graphics
 
-Two layers, both driven from Erlang by messages. Erlang never runs inside a
-render callback.
+Two layers, both driven from Elixir by messages. Elixir code never runs
+inside a render callback.
 
 1. **Canvas (M4, required):** NIFs that draw on a framebuffer: fill/rect,
    line, circle/arc, blit bitmap, text. Text uses bitmap fonts packed in
@@ -244,19 +257,19 @@ render callback.
    commands per frame and flushes the dirty regions to the memory-in-pixel
    display through `drivers/display`. Watchfaces use this.
 2. **Widgets (M7, optional):** LVGL is already ported
-   (`third_party/lvgl/port`). Erlang owns an LVGL object tree through a
+   (`third_party/lvgl/port`). Elixir owns an LVGL object tree through a
    port: create, set, delete, events back as messages. Used for menus,
    lists and settings. If LVGL's RAM use or look doesn't suit the
-   64-colour display, build small widgets in Erlang on the canvas instead.
+   64-colour display, build small widgets in Elixir on the canvas instead.
 
 Decision point at M4: prototype both for a list menu, compare RAM, code
 size and redraw cost, then pick.
 
 ### 4.6 Apps
 
-- An app is an AVM pack plus a manifest (`uuid`, name, `watchface | app`,
-  entry module, icon, permissions).
-- `pos_apps` starts each app as its own supervised process tree, with a
+- An app is a `mix` project, built into an AVM pack plus a manifest
+  (`uuid`, name, `watchface | app`, entry module, icon, permissions).
+- `Pos.Apps` starts each app as its own supervised process tree, with a
   heap limit per process (`max_heap_size`). A crashing app is restarted or
   closed. It cannot crash the system.
 - The foreground app gets input focus and the display. Watchfaces get no
@@ -268,8 +281,10 @@ size and redraw cost, then pick.
 ### 4.7 Phone link
 
 - Reuse `subsys/bluetooth` and `subsys/pp`. Register PP endpoints from C
-  that forward raw payloads to `pos_phone`, which runs one gen_server per
-  endpoint and encodes and decodes in Erlang.
+  that forward raw payloads to `Pos.Phone`, which runs one GenServer per
+  endpoint and encodes and decodes with Elixir binary pattern matching.
+  The codecs are pure modules, so they also run under `mix test` on the
+  host BEAM.
 - Order, smallest useful first:
   1. Get the official phone app to stay connected: version, ping, phone
      app versions, time.
@@ -305,7 +320,7 @@ Each milestone has an exit check that can be shown or demonstrated.
 - Write `firmware/` with `main.c`, libAtomVM built from `../atomvm`, and a
   minimal `pebbleos` platform: console output, monotonic time, malloc, and
   a blocking `sys_poll_events`. AVM pack embedded in the image.
-- *Exit:* `hello:start/0` prints on `qemu_emery`. Flash and RAM use
+- *Exit:* `Hello.start/0` prints on `qemu_emery`. Flash and RAM use
   recorded.
 
 **M2: Platform completeness**
@@ -320,14 +335,14 @@ Each milestone has an exit check that can be shown or demonstrated.
 **M3: Real hardware**
 - `obelix@pvt` flashed over the debug UART. Recovery firmware (PRF) and
   stock restore verified and documented first.
-- *Exit:* M2 tests pass on the watch. Idle current with Erlang idle is
+- *Exit:* M2 tests pass on the watch. Idle current with the VM idle is
   measured and within noise of a C `hello_world` that idles.
 
 **M4: Display, input, time: first watchface**
 - Canvas NIFs, `pos_display`, `pos_input` (buttons, then touch),
   `pos_time` (RTC, ticks), bitmap fonts.
 - Make the graphics decision (§4.5).
-- *Exit:* an Erlang digital clock watchface runs on the watch for 24 h,
+- *Exit:* an Elixir digital clock watchface runs on the watch for 24 h,
   updating every minute. Buttons show a second screen. Idle current is
   recorded.
 
@@ -338,7 +353,7 @@ Each milestone has an exit check that can be shown or demonstrated.
   across reboot.
 
 **M6: Phone link, part 1**
-- BLE pairing, PP over GATT, version/ping/time endpoints in Erlang.
+- BLE pairing, PP over GATT, version/ping/time endpoints in Elixir.
 - *Exit:* the official Pebble app pairs, stays connected, and sets the
   watch's time.
 
@@ -355,9 +370,8 @@ Each milestone has an exit check that can be shown or demonstrated.
 
 **M9: Installable apps + developer tooling**
 - Put Bytes install into `apps` slots.
-- `tools/pos-app`: a rebar3/mix project → installable app → pushed through
-  the phone or the debug link.
-- Elixir wrappers.
+- `mix pos.install`: a mix project → installable app → pushed through the
+  phone or the debug link.
 - *Exit:* someone new follows `README.md` and installs their own
   watchface.
 
@@ -368,8 +382,11 @@ Each milestone has an exit check that can be shown or demonstrated.
 
 ## 6. Testing
 
-- **Host:** AtomVM `generic_unix` for pure-Erlang logic: `pos` services
-  with fake bindings, protocol encode/decode against captured PP traffic.
+- **Host BEAM:** `mix test` (ExUnit) for pure modules: protocol
+  encode/decode against captured PP traffic, layout, state machines. Fast,
+  but it runs Elixir's real stdlib, not `exavmlib`.
+- **Host AtomVM:** `generic_unix` for `Pos` services with fake bindings,
+  which also catches code that uses Elixir features `exavmlib` lacks.
 - **`native_emery`:** PebbleOS's host build, with an SDL display and
   keyboard/mouse input. The fastest loop for UI work, if the
   application-level boards support everything we need (check at M0).
@@ -399,7 +416,11 @@ Each milestone has an exit check that can be shown or demonstrated.
    size, `ets`, crypto) can we turn off to save flash and RAM?
 7. **Heart rate, health.** Out of scope until M10, but which driver support
    exists (`drivers/hrm`) and what's nonfree?
-8. **Upstream relationship.** Tell Core Devices early. Small fixes we need
+8. **Elixir on AtomVM.** Which `exavmlib` gaps (`String`, `Task`,
+   `Registry`, …) do we hit first, and do we fill them in `exavmlib` or in
+   `pos`? Does `mix` with ExAtomVM fit our build, or do we keep our own
+   pack script?
+9. **Upstream relationship.** Tell Core Devices early. Small fixes we need
    in PebbleOS (driver APIs, out-of-tree board overlays) should go upstream
    so we never carry a fork.
 
@@ -407,12 +428,13 @@ Each milestone has an exit check that can be shown or demonstrated.
 
 | Risk | Impact | Mitigation |
 |---|---|---|
-| Rebuilding the phone protocol endpoints is large | Schedule | Strict order (§4.7). Reuse wire formats from `pebble/services` as reference. Encoding in Erlang is compact. |
+| Rebuilding the phone protocol endpoints is large | Schedule | Strict order (§4.7). Reuse wire formats from `pebble/services` as reference. Binary pattern matching keeps codecs compact. |
 | Phone app refuses a non-stock firmware | No phone features | Find out at M6 (Q3). Fallback: our own small companion app over PPoGATT or plain GATT. |
-| Interpreted UI too slow or power-hungry | UX/battery | Drawing primitives in C NIFs. Erlang only decides what changes. Memory-in-pixel display redraws only dirty rows. Measure from M4. |
+| Interpreted UI too slow or power-hungry | UX/battery | Drawing primitives in C NIFs. Elixir only decides what changes. Memory-in-pixel display redraws only dirty rows. Measure from M4. |
 | PebbleOS API churn (very active repo) | Rebase cost | Out-of-tree app. Pin a PebbleOS commit, bump on purpose. Small surface (public `include/pbl/` APIs only). |
 | Bricking during flash | High | PRF + `sftool` restore documented and tested at M3 before any risky change. Never write the PRF slot. |
 | AtomVM gaps (OTP behaviours, stdlib coverage) | Dev cost | AtomVM ships `gen_server`, `supervisor`, `gen_statem`. Contribute missing pieces upstream. |
+| `exavmlib` is a partial Elixir stdlib | Dev cost, surprises at runtime | Run everything on host AtomVM before the emulator. Keep needed shims in `pos` and send them upstream to `exavmlib`. |
 
 ## 9. References
 

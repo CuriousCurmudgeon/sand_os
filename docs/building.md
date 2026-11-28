@@ -116,3 +116,50 @@ cmake .. -G Ninja && ninja
 
 This also produces `libs/atomvmlib.avm` (estdlib, eavmlib, …) and the
 `packbeam` escript used to build our packs.
+
+## 8. pebble_atomvm firmware (M1)
+
+Build the system pack from Elixir, then the firmware, then run it:
+
+```shell
+. tools/env.sh
+tools/build-avm.sh hello Hello elixir/examples/hello      # -> build/avm/hello.avm
+cd $PEBBLEOS_BASE
+pbl configure -b $PEBBLE_ATOMVM_ROOT/build/qemu_emery --board qemu_emery $PEBBLE_ATOMVM_ROOT/firmware
+pbl build -b $PEBBLE_ATOMVM_ROOT/build/qemu_emery
+cd $PEBBLE_ATOMVM_ROOT
+tools/qemu-headless.sh build/qemu_emery 5                 # or: pbl run -b build/qemu_emery
+```
+
+`-DPOS_AVM=<path>` on `pbl configure` embeds another pack. The pack is
+linked into flash (`firmware/src/avm_blob.S`) and used in place.
+
+The same pack runs on host AtomVM, which is the quickest check:
+
+```shell
+../atomvm/build/src/AtomVM build/avm/hello.avm
+```
+
+Elixir projects are compiled with the host Elixir (`MIX_ENV=prod mix
+compile`). Their beams go into the pack ahead of AtomVM's `exavmlib`
+(the Elixir stdlib on AtomVM), `estdlib` and `eavmlib`. Protocols are not
+consolidated (`consolidate_protocols: false`).
+
+Results at M1 (`qemu_emery`):
+
+```
+pos: AtomVM 0.8.0-dev on PebbleOS qemu_emery
+pos: system pack 424456 bytes, starting Elixir.Hello.beam
+hello from Elixir on pebbleos
+sum of squares 1..10 = 385
+slept 251 ms
+odd squares: [1, 9, 25]
+hello done
+```
+
+| | |
+|---|---|
+| Flash | 740 KB total: ~305 KB PebbleOS + libAtomVM, 424 KB pack (exavmlib 191 KB, estdlib 214 KB) |
+| Static RAM | 22 KB |
+| Kernel heap | 128 KiB (its maximum), 24 B used |
+| VM heap | 317 KiB (`CONFIG_POS_VM_HEAP_SIZE` = 320 KiB minus TLSF overhead); hello peaks at 44 KB |

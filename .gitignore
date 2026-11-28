@@ -2,3 +2,5 @@ build/
 build-*/
 _build/
 *.avm
+_build/
+deps/
