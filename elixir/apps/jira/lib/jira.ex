@@ -44,6 +44,9 @@ defmodule Jira do
 
   def init(_) do
     :ok = Pos.Phone.app_subscribe(@uuid)
+    # Told again whenever the phone connects: a phone that comes later
+    # would otherwise never send the sprint.
+    :ok = Pos.Phone.subscribe()
     Pos.Phone.app_started(@uuid)
 
     {:ok,
@@ -63,6 +66,12 @@ defmodule Jira do
   # ---- Messages from the phone (inbox_received_handler) --------------------
 
   def handle_info({:pos_app_message, dict}, s), do: {:ok, receive_message(Jira.Keys.named(dict), s)}
+
+  def handle_info({:pos_phone, :connected}, s) do
+    Pos.Phone.app_started(@uuid)
+    {:ok, s}
+  end
+
   def handle_info(_, s), do: {:ok, s}
 
   @doc false

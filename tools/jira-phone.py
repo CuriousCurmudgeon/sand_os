@@ -18,7 +18,7 @@ import time
 import uuid as uuidlib
 
 from libpebble2.communication import PebbleConnection
-from libpebble2.protocol.apps import AppRunState, AppRunStateStart
+from libpebble2.protocol.apps import AppRunState, AppRunStateRequest, AppRunStateStart
 from libpebble2.services.appmessage import AppMessageService, CString, Int32
 from pblconsole.link import ConsoleLink
 from pblconsole.protocol import FrameTransport
@@ -82,20 +82,27 @@ def main():
     addr = sys.argv[1] if len(sys.argv) > 1 else "localhost:23456"
     seconds = float(sys.argv[2]) if len(sys.argv) > 2 else 60
     logs = []
-    link = ConsoleLink(f"socket://{addr}", on_log=lambda line, m: logs.append(line))
+    def on_log(line, m):
+        logs.append(line)
+        if "pos:" in line:
+            print("  watch:", line.strip())
+
+    link = ConsoleLink(f"socket://{addr}", on_log=on_log)
     for _ in range(50):
         try:
             link.open()
             break
         except Exception:
             time.sleep(0.2)
-    deadline = time.time() + 20
+    # Wait for a watch that is still booting, but not long: one that is
+    # already up printed this before we connected.
+    deadline = time.time() + 5
     while not any("pos: system up" in line for line in logs) and time.time() < deadline:
         time.sleep(0.1)
 
+    # Every handler is in place before connecting: the app announces itself
+    # as soon as the session opens.
     pebble = PebbleConnection(FrameTransport(link))
-    pebble.connect()
-    pebble.run_async()
     service = AppMessageService(pebble)
     acks = queue.Queue()
     service.register_handler("ack", lambda txid, uuid: acks.put(True))
@@ -133,6 +140,10 @@ def main():
 
     pebble.register_endpoint(AppRunState, on_run_state)
     service.register_handler("appmessage", on_appmessage)
+    pebble.connect()
+    pebble.run_async()
+    # Ask which app runs, as the phone app does when it connects.
+    pebble.send_packet(AppRunState(data=AppRunStateRequest()))
 
     # Send from one thread, in order, as the JS side does.
     def sender():

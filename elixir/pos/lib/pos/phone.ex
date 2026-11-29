@@ -34,13 +34,20 @@ defmodule Pos.Phone do
 
   def app_subscribe(uuid), do: GenServer.call(__MODULE__, {:app_subscribe, uuid, self()})
   def app_send(uuid, dict), do: GenServer.cast(__MODULE__, {:app_send, uuid, dict})
-  def app_started(uuid), do: send_raw(@app_run_state, <<0x01, uuid::binary-size(16)>>)
+  def app_started(uuid), do: GenServer.cast(__MODULE__, {:app_started, uuid})
 
   @impl true
   def init(_) do
     :ok = :pos_pp.subscribe()
     {:ok,
-     %{connected: false, subs: [], transfer: Pos.Phone.PutBytes.new(), apps: %{}, txid: 0}}
+     %{
+       connected: false,
+       subs: [],
+       transfer: Pos.Phone.PutBytes.new(),
+       apps: %{},
+       txid: 0,
+       running: nil
+     }}
   end
 
   @impl true
@@ -63,7 +70,20 @@ defmodule Pos.Phone do
     {:noreply, %{state | txid: txid}}
   end
 
+  # The phone learns which app runs from this, now and when it asks.
+  def handle_cast({:app_started, uuid}, state) do
+    send_raw(@app_run_state, <<0x01, uuid::binary-size(16)>>)
+    {:noreply, %{state | running: uuid}}
+  end
+
   @impl true
+  def handle_info({:pos_pp, @app_run_state, <<0x03, _::binary>>}, state) do
+    if state.running, do: send_raw(@app_run_state, <<0x01, state.running::binary-size(16)>>)
+    {:noreply, state}
+  end
+
+  def handle_info({:pos_pp, @app_run_state, _}, state), do: {:noreply, state}
+
   def handle_info({:pos_pp, 0x0030, payload}, state) do
     case AppMessage.decode(payload) do
       {:push, txid, uuid, dict} ->
@@ -110,7 +130,8 @@ defmodule Pos.Phone do
 
   def handle_info({:DOWN, _, :process, pid, _}, state) do
     apps = for {uuid, p} <- state.apps, p != pid, into: %{}, do: {uuid, p}
-    {:noreply, %{state | subs: List.delete(state.subs, pid), apps: apps}}
+    running = if Map.get(state.apps, state.running) == pid, do: nil, else: state.running
+    {:noreply, %{state | subs: List.delete(state.subs, pid), apps: apps, running: running}}
   end
 
   def handle_info(_, state), do: {:noreply, state}
