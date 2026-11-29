@@ -60,6 +60,7 @@ static void forward(struct pbl_pp_session *session, uint16_t endpoint, const uin
 FORWARD(0x000b) // clock
 FORWARD(0x0010) // system version
 FORWARD(0x0012) // system message
+FORWARD(0x0030) // app message
 FORWARD(0x07d1) // ping
 FORWARD(0x07d3) // reset
 FORWARD(0xb1db) // blob db

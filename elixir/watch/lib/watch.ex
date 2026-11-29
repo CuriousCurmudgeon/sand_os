@@ -5,7 +5,7 @@ defmodule Watch do
     Pos.run(
       watchface: Clock.Digital,
       watchfaces: [Clock.Digital, Clock.Analog],
-      apps: [Pos.Notify.App, Stopwatch, SysInfo, Devtools.CrashTest]
+      apps: [Jira, Pos.Notify.App, Stopwatch, SysInfo, Devtools.CrashTest]
     )
   end
 end

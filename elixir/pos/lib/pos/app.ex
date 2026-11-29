@@ -33,8 +33,10 @@ defmodule Pos.App do
   @callback render(state) :: [command]
   @callback handle_input(event :: tuple(), state) :: {:ok, state} | {:close, state}
   @callback handle_info(msg :: term(), state) :: {:ok, state}
+  @doc "Back, for an app with screens of its own. Without it, Back closes the app."
+  @callback handle_back(state) :: {:ok, state} | :close
 
-  @optional_callbacks handle_input: 2, handle_info: 2
+  @optional_callbacks handle_input: 2, handle_info: 2, handle_back: 1
 
   defmacro __using__(opts) do
     type = Keyword.get(opts, :type, :app)

@@ -19,9 +19,22 @@ defmodule Pos.App.Server do
     {:noreply, state}
   end
 
-  def handle_info({:pos_input, {:button, :back, :pressed}}, state) do
-    send(state.apps, {:pos_app_closed, self()})
-    {:noreply, state}
+  # Back closes the app, unless it has screens of its own to go back
+  # through: handle_back/1 returns {:ok, state} or :close.
+  def handle_info({:pos_input, {:button, :back, :pressed}}, %{module: m} = state) do
+    if function_exported?(m, :handle_back, 1) do
+      case m.handle_back(state.app) do
+        :close ->
+          send(state.apps, {:pos_app_closed, self()})
+          {:noreply, state}
+
+        other ->
+          after_callback(other, state)
+      end
+    else
+      send(state.apps, {:pos_app_closed, self()})
+      {:noreply, state}
+    end
   end
 
   def handle_info({:pos_input, event}, %{module: m} = state) do

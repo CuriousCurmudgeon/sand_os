@@ -7,10 +7,19 @@ defmodule Pos.Phone do
   watch's versions, BlobDB's notification database (`Pos.Notify`) and
   Put Bytes for app packs (`Pos.Installer`). `connected?/0` says whether the phone's session is
   open; `subscribe/0` gets `{:pos_phone, :connected | :disconnected}`.
+
+  AppMessage (`Pos.Phone.AppMessage`): an app calls `app_subscribe/1` with
+  its UUID and then gets `{:pos_app_message, Dict}` for each message its
+  phone side sends, acked here. `app_send/2` sends one, and `app_started/1`
+  tells the phone the app is running, as PebbleOS's app run state does.
   """
   use GenServer
 
+  alias Pos.Phone.AppMessage
   alias Pos.Phone.Codec
+
+  # App run state: tells the phone which app runs, for PebbleKit JS.
+  @app_run_state 0x0034
 
   @compile {:no_warn_undefined, [:pos_pp, :pos_sys]}
 
@@ -23,10 +32,15 @@ defmodule Pos.Phone do
   def connected?, do: GenServer.call(__MODULE__, :connected?)
   def subscribe, do: GenServer.call(__MODULE__, {:subscribe, self()})
 
+  def app_subscribe(uuid), do: GenServer.call(__MODULE__, {:app_subscribe, uuid, self()})
+  def app_send(uuid, dict), do: GenServer.cast(__MODULE__, {:app_send, uuid, dict})
+  def app_started(uuid), do: send_raw(@app_run_state, <<0x01, uuid::binary-size(16)>>)
+
   @impl true
   def init(_) do
     :ok = :pos_pp.subscribe()
-    {:ok, %{connected: false, subs: [], transfer: Pos.Phone.PutBytes.new()}}
+    {:ok,
+     %{connected: false, subs: [], transfer: Pos.Phone.PutBytes.new(), apps: %{}, txid: 0}}
   end
 
   @impl true
@@ -37,7 +51,44 @@ defmodule Pos.Phone do
     {:reply, :ok, %{state | subs: [pid | state.subs]}}
   end
 
+  def handle_call({:app_subscribe, uuid, pid}, _from, state) do
+    Process.monitor(pid)
+    {:reply, :ok, %{state | apps: Map.put(state.apps, uuid, pid)}}
+  end
+
   @impl true
+  def handle_cast({:app_send, uuid, dict}, state) do
+    txid = rem(state.txid + 1, 256)
+    send_raw(AppMessage.endpoint(), AppMessage.encode_push(txid, uuid, dict))
+    {:noreply, %{state | txid: txid}}
+  end
+
+  @impl true
+  def handle_info({:pos_pp, 0x0030, payload}, state) do
+    case AppMessage.decode(payload) do
+      {:push, txid, uuid, dict} ->
+        case Map.fetch(state.apps, uuid) do
+          {:ok, pid} ->
+            send_raw(AppMessage.endpoint(), AppMessage.encode_ack(txid))
+            send(pid, {:pos_app_message, dict})
+
+          :error ->
+            send_raw(AppMessage.endpoint(), AppMessage.encode_nack(txid))
+        end
+
+      {:invalid, txid} ->
+        send_raw(AppMessage.endpoint(), AppMessage.encode_nack(txid))
+
+      {:nack, txid} ->
+        IO.puts("pos: the phone turned down app message #{txid}")
+
+      _ ->
+        :ok
+    end
+
+    {:noreply, state}
+  end
+
   def handle_info({:pos_pp, :session, event}, state) do
     connected = event == :opened
     IO.puts("pos: phone #{if connected, do: "connected", else: "disconnected"}")
@@ -57,8 +108,10 @@ defmodule Pos.Phone do
     end
   end
 
-  def handle_info({:DOWN, _, :process, pid, _}, state),
-    do: {:noreply, %{state | subs: List.delete(state.subs, pid)}}
+  def handle_info({:DOWN, _, :process, pid, _}, state) do
+    apps = for {uuid, p} <- state.apps, p != pid, into: %{}, do: {uuid, p}
+    {:noreply, %{state | subs: List.delete(state.subs, pid), apps: apps}}
+  end
 
   def handle_info(_, state), do: {:noreply, state}
 
@@ -156,7 +209,10 @@ defmodule Pos.Phone do
 
   defp reply(msg) do
     {endpoint, payload} = Codec.encode(msg)
+    send_raw(endpoint, payload)
+  end
 
+  defp send_raw(endpoint, payload) do
     case :pos_pp.send(endpoint, payload) do
       :ok -> :ok
       {:error, errno} -> IO.puts("pos: cannot send to the phone (#{errno})")

@@ -13,7 +13,8 @@ defmodule Watch.MixProject do
         {:clock, path: "../apps/clock"},
         {:sysinfo, path: "../apps/sysinfo"},
         {:stopwatch, path: "../apps/stopwatch"},
-        {:devtools, path: "../apps/devtools"}
+        {:devtools, path: "../apps/devtools"},
+        {:jira, path: "../apps/jira"}
       ]
     ]
   end
