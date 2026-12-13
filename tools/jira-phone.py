@@ -8,7 +8,7 @@
 # Each message waits for the watch's ack, as Pebble.sendAppMessage is paced
 # in index.js.
 #
-#   CONSOLE_PORT=23456 tools/qemu-headless.sh build/qemu_emery_watch 60 &
+#   CONSOLE_PORT=23456 tools/qemu-headless.sh build/qemu_watch 60 &
 #   tools/jira-phone.py [host:port] [seconds]
 
 import queue

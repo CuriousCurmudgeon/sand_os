@@ -5,7 +5,7 @@ running as the application on [PebbleOS](https://github.com/coredevices/PebbleOS
 kernel and drivers. It replaces the stock watch firmware, with the UI,
 apps and services written in Elixir.
 
-Status: working in the emulator (`qemu_emery`), not yet on a watch. See
+Status: working in the emulator (`qemu_pebble/m33`), not yet on a watch. See
 [SPEC.md](SPEC.md) and [docs/building.md](docs/building.md).
 
 | Milestone | State |
@@ -40,7 +40,7 @@ tools/run-erlang-tests.sh                        # AtomVM's test suite on the em
 (cd elixir/pos && mix test)                      # host tests
 
 # Play the phone: ping, versions, time, a notification; then install an app
-CONSOLE_PORT=23456 tools/qemu-headless.sh build/qemu_emery_watch 30 &
+CONSOLE_PORT=23456 tools/qemu-headless.sh build/qemu_watch 30 &
 tools/pp-check.py localhost:23456
 tools/pos-app.sh elixir/examples/big_seconds BigSeconds
 tools/pos-install.py build/apps/Elixir.BigSeconds.avm localhost:23456

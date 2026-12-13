@@ -23,7 +23,7 @@
 #include <pbl/drivers/vibe.h>
 #endif
 #ifdef CONFIG_CHARGER
-#include <pbl/drivers/charger.h>
+#include <pbl/drivers/power/charger.h>
 #endif
 
 #include <context.h>

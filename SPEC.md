@@ -101,7 +101,7 @@ What we reuse, and the sample that shows each piece working:
 | Input | `subsys/input` | buttons/touch event routing | `samples/subsys/input` |
 | UI toolkit (optional) | `third_party/lvgl` (+ port) | widgets, text, layout on the display | `samples/third_party/lvgl/*` (`qemu_emery`) |
 | Shell, logging, coredump | `subsys/shell`, `logging`, `coredump` | dev tooling | — |
-| Simulation | boards `native_emery`, `qemu_emery` | host-native and QEMU builds of the watch | CI |
+| Simulation | boards `native_emery`, `qemu_pebble/m33` | host-native and QEMU builds of the watch | CI |
 
 The Pebble protocol *endpoints* (version, time, BlobDB notifications, Put
 Bytes, app install) live in `pebble/services/` and `pebble/kernel/`. Those
@@ -167,7 +167,7 @@ pebble_atomvm/
 ├── firmware/              PebbleOS application (out of tree)
 │   ├── CMakeLists.txt     find_package(PebbleOS); builds libAtomVM from ../atomvm
 │   ├── prj.conf           Kconfig: drivers, BT, PP, FS, stack sizes
-│   ├── boards/            per-board conf/overlays (obelix, qemu_emery, native_emery)
+│   ├── boards/            per-board conf/overlays (obelix, qemu_pebble_m33, native_emery)
 │   ├── src/main.c
 │   ├── platform/          AtomVM platform "pebbleos" (upstreamable to AtomVM)
 │   └── bindings/          NIFs/ports
@@ -396,7 +396,7 @@ Each milestone has an exit check that can be shown or demonstrated.
 - **`native_emery`:** PebbleOS's host build, with an SDL display and
   keyboard/mouse input. The fastest loop for UI work, if the
   application-level boards support everything we need (check at M0).
-- **`qemu_emery`:** ARM build. Catches alignment, stack and MPU issues. Our
+- **`qemu_pebble/m33`:** ARM build. Catches alignment, stack and MPU issues. Our
   CI target.
 - **Hardware:** per-milestone checklist, `pbl power measure`, coredumps.
 - **Integration:** use PebbleOS's pytest integration harness

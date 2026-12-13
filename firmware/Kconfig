@@ -46,17 +46,46 @@ config POS_EVENT_QUEUE_LEN
       Events from drivers and other threads waiting for the scheduler
       thread. An event posted to a full queue is dropped and counted.
 
+config POS_PBLBOOT
+    bool "Build for the stock PBLBOOT bootloader"
+    help
+      Link the image in place in a firmware slot, after the 4 KiB image
+      header PBLBOOT reads, and prepend that header (CMakeLists.txt), as
+      PebbleOS's own firmware does with CONFIG_BOOT_PBLBOOT
+      (pebble/subsys/boot). The bootloader image itself is never built.
+
+config POS_BOOT_BITS
+    bool "Boot bits in the retained memory"
+    default y
+    select NVMEM_RETAINED
+    help
+      The boot bits word shared with the bootloader (src/boot_bits.c),
+      kept across resets in the board's retained memory (RETAINED).
+
+config POS_BOOT_BITS_OFFSET
+    int "Boot bits offset in the retained memory, in bytes"
+    depends on POS_BOOT_BITS
+    default 8 if POS_PBLBOOT
+    default 0
+    help
+      Where the bootloader keeps them: BKP2R for PBLBOOT, as
+      CONFIG_BOOT_BOOTBITS_OFFSET in pebble/subsys/boot.
+
 endmenu
 
 # Boards with PBLBOOT (obelix) have two firmware slots and no "code"
 # partition. Link for a slot as PebbleOS's own firmware does
 # (pebble/Kconfig), so the stock bootloader runs the image in place.
 config FLASH_OFFSET
-    default $(dt_partition_offset,firmware-slot-1) if PBLBOOT && FIRMWARE_SLOT = 1
-    default $(dt_partition_offset,firmware-slot-0) if PBLBOOT
+    default $(dt_partition_offset,firmware-slot-1) if POS_PBLBOOT && FIRMWARE_SLOT = 1
+    default $(dt_partition_offset,firmware-slot-0) if POS_PBLBOOT
 
 config FW_FLASH_SIZE
-    default $(dt_partition_size,firmware-slot-1) if PBLBOOT && FIRMWARE_SLOT = 1
-    default $(dt_partition_size,firmware-slot-0) if PBLBOOT
+    default $(dt_partition_size,firmware-slot-1) if POS_PBLBOOT && FIRMWARE_SLOT = 1
+    default $(dt_partition_size,firmware-slot-0) if POS_PBLBOOT
+
+# PBLBOOT reads its image header ahead of the firmware.
+config FIRMWARE_OFFSET
+    default 4096 if POS_PBLBOOT
 
 source "Kconfig.pebbleos"

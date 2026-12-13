@@ -2,7 +2,7 @@
 #
 # pebble_atomvm: AtomVM as the PebbleOS application.
 #
-#   pbl configure --board qemu_emery $PEBBLE_ATOMVM_ROOT/firmware
+#   pbl configure --board qemu_pebble/m33 $PEBBLE_ATOMVM_ROOT/firmware
 #
 # ATOMVM_BASE (env or -D) points at the AtomVM checkout (default ../../atomvm).
 # POS_AVM (-D) is the system AVM pack embedded in the image; it defaults to
@@ -23,6 +23,19 @@ endif()
 message(STATUS "AtomVM: ${ATOMVM_BASE}")
 
 include(cmake/atomvm.cmake)
+
+# PBLBOOT boots an image with its header ahead of the firmware. PebbleOS
+# calls this when it links (pbl_link_firmware); the same as
+# pebble/subsys/boot/CMakeLists.txt, without the bootloader image.
+if(CONFIG_POS_PBLBOOT)
+  function(pbl_app_image input output)
+    add_custom_command(OUTPUT ${output}
+      COMMAND ${PBL_TOOLCHAIN_ENV} ${PYTHON_EXECUTABLE} ${PBL_BASE}/pebble/tools/cmake/generate.py pblboot-header
+              --input ${input} --output ${output} --offset ${CONFIG_FIRMWARE_OFFSET}
+      DEPENDS ${input} ${PBL_BASE}/pebble/tools/cmake/generate.py
+      WORKING_DIRECTORY ${PBL_BASE} VERBATIM)
+  endfunction()
+endif()
 
 # ---- The application -----------------------------------------------------
 

@@ -22,7 +22,7 @@ BINDING(pos_power)
 #ifdef CONFIG_SETTINGS
 BINDING(pos_storage)
 #endif
-#ifdef CONFIG_ACCEL
+#ifdef CONFIG_SENSOR_ACCEL
 BINDING(pos_accel)
 #endif
 #ifdef CONFIG_PP
@@ -49,7 +49,7 @@ static const struct binding s_bindings[] = {
 #ifdef CONFIG_SETTINGS
     BINDING(pos_storage)
 #endif
-#ifdef CONFIG_ACCEL
+#ifdef CONFIG_SENSOR_ACCEL
     BINDING(pos_accel)
 #endif
 #ifdef CONFIG_PP

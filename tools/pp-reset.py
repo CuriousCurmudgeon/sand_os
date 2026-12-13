@@ -6,7 +6,7 @@
 # In QEMU there is no bootloader to consume FORCE_PRF, so the firmware boots
 # again and reports the bit as it found it.
 #
-#   CONSOLE_PORT=23456 KEEP_FLASH=1 tools/qemu-headless.sh build/qemu_emery_watch 40 &
+#   CONSOLE_PORT=23456 KEEP_FLASH=1 tools/qemu-headless.sh build/qemu_watch 40 &
 #   tools/pp-reset.py [host:port]
 
 import re

@@ -28,7 +28,7 @@ defmodule Pos.Phone.CodecTest do
       commit: "abc1234",
       timestamp: 1,
       hw_platform: 0xF5,
-      board: "qemu_emery",
+      board: "qemu_pebble/m33",
       serial: "POS000000001",
       bt_address: <<1, 2, 3, 4, 5, 6>>,
       language: "en_US",

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run a qemu_emery build headless, capturing all three UARTs to files.
+# Run a qemu_pebble build headless, capturing all three UARTs to files.
 #   tools/qemu-headless.sh BUILD_DIR [SECONDS]
 # Prints the console UART when done. Exit status is the timeout's.
 #
@@ -29,6 +29,15 @@ console="file:${out}/uart3.log"
 display="-nographic -display none"
 [ -n "${WINDOW:-}" ] && display="-display sdl"
 mon="${out}/mon.sock"
+# The machine, CPU and RAM come from the build's Kconfig, as pbl run does.
+kconf() { sed -n "s/^set(CONFIG_$1 \"\(.*\)\")$/\1/p" "${build}/config.cmake"; }
+machine="$(kconf QEMU_MACHINE)"
+machine_args=(-machine "${machine}")
+if [ "$(kconf DT_HAS_QEMU_PEBBLE_AUDIO_ENABLED)" = y ]; then
+  machine_args=(-machine "${machine},audiodev=snd0" -audiodev none,id=snd0)
+fi
+cpu="$(kconf QEMU_CPU)"; [ -n "${cpu}" ] && machine_args+=(-cpu "${cpu}")
+ram="$(kconf QEMU_RAM_SIZE)"; [ -n "${ram}" ] && machine_args+=(-m "${ram}B")
 rm -f "${mon}"
 if [ -n "${SHOTS:-}${KEYS:-}" ]; then
   python3 "${here}/qemu-monitor.py" "${mon}" "${out}" "${SHOTS:-}" "${KEYS:-}" &
@@ -39,7 +48,7 @@ set +e
 timeout --foreground "${secs}" qemu-pebble \
   -rtc base=localtime -monitor unix:"${mon}",server=on,wait=off ${display} \
   -serial file:"${out}/uart1.log" -serial file:"${out}/uart2.log" -serial "${console}" \
-  -machine pebble-emery,audiodev=snd0 -audiodev none,id=snd0 \
+  "${machine_args[@]}" \
   -kernel "${build}/pebbleos.elf" \
   -drive if=mtd,format=raw,file="${build}/qemu_spi_flash.bin" </dev/null &
 qpid=$!

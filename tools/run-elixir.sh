@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build an Elixir mix project into the firmware and run it on qemu_emery,
+# Build an Elixir mix project into the firmware and run it on qemu_pebble/m33,
 # headless, printing the console.
 #
 #   tools/run-elixir.sh START_MODULE MIX_PROJECT_DIR [SECONDS] [-- pbl configure args]
@@ -11,10 +11,10 @@ here="$(cd "$(dirname "$0")" && pwd)"
 start="$1"; proj="$2"; secs="${3:-20}"; shift 2; [ $# -gt 0 ] && shift
 [ "${1:-}" = "--" ] && shift
 name="$(basename "${proj}")"
-build="${PEBBLE_ATOMVM_ROOT}/build/qemu_emery_${name}"
+build="${PEBBLE_ATOMVM_ROOT}/build/qemu_${name}"
 "${here}/build-avm.sh" "${name}" "${start}" "${proj}" >/dev/null
 log="$(mktemp)"
-if ! (cd "${PEBBLEOS_BASE}" && pbl configure -b "${build}" --board qemu_emery "${PEBBLE_ATOMVM_ROOT}/firmware" \
+if ! (cd "${PEBBLEOS_BASE}" && pbl configure -b "${build}" --board qemu_pebble/m33 "${PEBBLE_ATOMVM_ROOT}/firmware" \
         -DPOS_AVM="${PEBBLE_ATOMVM_ROOT}/build/avm/${name}.avm" "$@" \
       && pbl build -b "${build}") >"${log}" 2>&1; then
   grep -aE "error|Error|ld:" "${log}" | grep -v "^/.*-c /" | head -20 >&2

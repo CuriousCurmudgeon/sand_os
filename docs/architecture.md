@@ -109,10 +109,10 @@ packs load again at boot. A loaded pack currently lives in the VM heap.
 | Command | Checks |
 |---|---|
 | `(cd elixir/pos && mix test)` | Pure modules on the host BEAM: codecs (against libpebble2 vectors), menu, battery curve, time |
-| `tools/run-erlang-tests.sh` | AtomVM's own erlang_tests on `qemu_emery`, with a VM heap leak check per test |
+| `tools/run-erlang-tests.sh` | AtomVM's own erlang_tests on `qemu_pebble/m33`, with a VM heap leak check per test |
 | `tools/run-elixir.sh PlatformCheck elixir/examples/platform_check 60` | Timers, cross-thread ticks, 10,000 processes back to the heap baseline, event queue |
 | `tools/run-elixir.sh Watch elixir/watch 10` | The watch, headless. `SHOTS="3 5"` screenshots, `KEYS="4:select"` presses buttons, `KEEP_FLASH=1` keeps settings. |
-| `CONSOLE_PORT=23456 tools/qemu-headless.sh build/qemu_emery_watch 30 &` then `tools/pp-check.py` | Plays the phone with libpebble2 over the console: ping, versions, time, a notification |
+| `CONSOLE_PORT=23456 tools/qemu-headless.sh build/qemu_watch 30 &` then `tools/pp-check.py` | Plays the phone with libpebble2 over the console: ping, versions, time, a notification |
 | Same, then `tools/jira-phone.py` | Plays the Jira app's phone side over AppMessage with a made-up sprint (`elixir/apps/jira`, a port of jira_pebble's watch app) |
 | Same, then `tools/pp-reset.py` | The phone's "reset into recovery" sets the bootloader's FORCE_PRF bit across a reboot |
 | `tools/pos-app.sh DIR Module` then `tools/pos-install.py build/apps/Elixir.Module.avm` | Builds and installs an app over Put Bytes |

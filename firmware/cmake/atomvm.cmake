@@ -64,7 +64,7 @@ add_library(libAtomVMpebbleos STATIC
   ${CMAKE_CURRENT_LIST_DIR}/../bindings/pos_power.c
   $<$<BOOL:${CONFIG_SETTINGS}>:${CMAKE_CURRENT_LIST_DIR}/../bindings/pos_storage.c>
   $<$<BOOL:${CONFIG_SETTINGS}>:${CMAKE_CURRENT_LIST_DIR}/../bindings/pos_storage_flash.c>
-  $<$<BOOL:${CONFIG_ACCEL}>:${CMAKE_CURRENT_LIST_DIR}/../bindings/pos_accel.c>
+  $<$<BOOL:${CONFIG_SENSOR_ACCEL}>:${CMAKE_CURRENT_LIST_DIR}/../bindings/pos_accel.c>
   $<$<BOOL:${CONFIG_PP}>:${CMAKE_CURRENT_LIST_DIR}/../bindings/pos_pp.c>
   $<$<BOOL:${CONFIG_PP}>:${CMAKE_CURRENT_LIST_DIR}/../bindings/pos_pp_link.c>
 )
@@ -145,7 +145,7 @@ set(fonts_inc "")
 set(fonts_asm "    .section .rodata.pos_fonts, \"a\"\n")
 set(fonts_deps "")
 foreach(f ${POS_FONTS})
-  set(path ${PBL_BASE}/resources/${f})
+  set(path ${PBL_BASE}/pebble/resources/${f})
   get_filename_component(stem ${f} NAME_WE)
   string(TOLOWER ${stem} sym)
   string(LENGTH ${sym} len)

@@ -24,18 +24,21 @@
 #include <pbl/kernel/work.h>
 #include <pbl/logging/backend.h>
 
-#if defined(CONFIG_SOC_SF32LB52)
-#include <pbl/system/rtc_registers.h>
+#if defined(CONFIG_POS_BOOT_BITS)
+// One word in the board's retained memory (RTC backup registers on the
+// SF32LB52 and in QEMU), where the bootloader keeps it.
+#include <pbl/drivers/nvmem.h>
 #define HAVE_BOOT_BITS 1
-static uint32_t rd(void) { return retained_read(RTC_BKP_BOOTBIT_DR); }
-static void wr(uint32_t v) { retained_write(RTC_BKP_BOOTBIT_DR, v); }
-#elif defined(CONFIG_QEMU)
-#define HAVE_BOOT_BITS 1
-// The QEMU RTC driver's backup registers; register 0 holds the boot bits.
-extern void RTC_WriteBackupRegister(uint32_t reg_id, uint32_t value);
-extern uint32_t RTC_ReadBackupRegister(uint32_t reg_id);
-static uint32_t rd(void) { return RTC_ReadBackupRegister(0); }
-static void wr(uint32_t v) { RTC_WriteBackupRegister(0, v); }
+static uint32_t rd(void)
+{
+    uint32_t v = 0;
+    (void) pbl_nvmem_device_read(RETAINED, CONFIG_POS_BOOT_BITS_OFFSET, sizeof(v), &v);
+    return v;
+}
+static void wr(uint32_t v)
+{
+    (void) pbl_nvmem_device_write(RETAINED, CONFIG_POS_BOOT_BITS_OFFSET, sizeof(v), &v);
+}
 #else
 #define HAVE_BOOT_BITS 0
 static uint32_t rd(void) { return 0; }

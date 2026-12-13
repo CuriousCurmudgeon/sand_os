@@ -562,8 +562,8 @@ void pos_display_init(GlobalContext *glb)
     }
 
     s_props = pbl_display_get_props(DISPLAY);
-    if (s_props->format != PBL_DISPLAY_FORMAT_ARGB2222) {
-        printf("pos_display: only ARGB2222 displays are supported\n");
+    if (s_props->format != PBL_DISPLAY_FORMAT_XRGB2222) {
+        printf("pos_display: only XRGB2222 displays are supported\n");
         return;
     }
     s_w = s_props->width;

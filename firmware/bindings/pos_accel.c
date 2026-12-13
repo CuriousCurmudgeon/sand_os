@@ -13,7 +13,7 @@
 
 #include <string.h>
 
-#include <pbl/drivers/accel.h>
+#include <pbl/drivers/sensor.h>
 
 #include <context.h>
 #include <defaultatoms.h>
@@ -30,19 +30,20 @@ static int32_t s_pid;
 static struct EventListener s_listener;
 
 // Driver context: only post.
-static void accel_event(const struct pbl_accel *accel, const struct pbl_accel_event *event, void *user_data)
+static void accel_event(const struct pbl_sensor *sensor, const struct pbl_sensor_event *event, void *user_data)
 {
-    UNUSED(accel);
+    UNUSED(sensor);
     UNUSED(user_data);
     struct pos_event ev = {
         .listener = &s_listener,
-        .a = ((uint32_t) event->type << 8) | (uint32_t) event->axis,
+        // Axis modifiers run X, Y, Z from PBL_SENSOR_MOD_X: 0..2 here.
+        .a = ((uint32_t) event->type << 8) | (uint32_t) (event->mod - PBL_SENSOR_MOD_X),
         .b = (uint32_t) event->direction,
     };
     sys_post_event(s_glb, &ev);
 }
 
-static const struct pbl_accel_listener s_accel_listener = { .event = accel_event };
+static const struct pbl_sensor_listener s_accel_listener = { .event = accel_event };
 
 static EventListener *accel_handler(GlobalContext *glb, EventListener *listener)
 {
@@ -57,7 +58,7 @@ static EventListener *accel_handler(GlobalContext *glb, EventListener *listener)
 
     BEGIN_WITH_STACK_HEAP(TUPLE_SIZE(3) + TUPLE_SIZE(2), heap);
     term inner = term_alloc_tuple(3, &heap);
-    term_put_tuple_element(inner, 0, type == PBL_ACCEL_EVENT_SHAKE
+    term_put_tuple_element(inner, 0, type == PBL_SENSOR_EVENT_SHAKE
             ? globalcontext_make_atom(glb, ATOM_STR("\x5", "shake"))
             : globalcontext_make_atom(glb, ATOM_STR("\xa", "double_tap")));
     term_put_tuple_element(inner, 1, globalcontext_make_atom(glb, axes[axis < 3 ? axis : 2]));
@@ -75,12 +76,12 @@ static term nif_subscribe(Context *ctx, int argc, term argv[])
     UNUSED(argc);
     UNUSED(argv);
     s_pid = ctx->process_id;
-    int ret = pbl_accel_set_listener(ACCEL, &s_accel_listener);
+    int ret = pbl_sensor_set_listener(ACCEL, &s_accel_listener);
     if (ret == 0) {
-        ret = pbl_accel_set_shake_detection(ACCEL, true);
+        ret = pbl_sensor_set_event(ACCEL, PBL_SENSOR_EVENT_SHAKE, true);
     }
     if (ret == 0) {
-        ret = pbl_accel_set_double_tap_detection(ACCEL, true);
+        ret = pbl_sensor_set_event(ACCEL, PBL_SENSOR_EVENT_DOUBLE_TAP, true);
     }
     if (ret == 0) {
         return OK_ATOM;

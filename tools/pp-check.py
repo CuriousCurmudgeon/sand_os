@@ -2,7 +2,7 @@
 """Talk to the watch as the phone would, over the emulator's console:
 ping, read the watch's versions, set and read its time.
 
-    CONSOLE_PORT=23456 tools/qemu-headless.sh build/qemu_emery_watch 40 &
+    CONSOLE_PORT=23456 tools/qemu-headless.sh build/qemu_watch 40 &
     tools/pp-check.py localhost:23456
 
 Run with PebbleOS's venv (tools/env.sh): libpebble2 and pbl-console.

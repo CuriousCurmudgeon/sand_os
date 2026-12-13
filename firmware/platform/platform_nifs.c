@@ -49,7 +49,7 @@ static uint32_t random_word(void)
 {
 #ifdef CONFIG_RNG
     uint32_t r;
-    if (rng_rand(&r) == 0) {
+    if (pbl_rng_read(RNG, &r, sizeof(r)) == 0) {
         return r;
     }
 #endif
@@ -130,16 +130,17 @@ static term nif_heap_trace_dump(Context *ctx, int argc, term argv[])
 }
 
 // pos_sys:board() -> binary(): the PebbleOS board this firmware was built
-// for, e.g. <<"qemu_emery">> or <<"obelix@pvt">>.
+// for, with its revision and core: e.g. <<"qemu_pebble/m33">> or
+// <<"obelix@pvt">>.
 static term nif_board(Context *ctx, int argc, term argv[])
 {
     UNUSED(argc);
     UNUSED(argv);
-    size_t len = strlen(CONFIG_BOARD);
+    size_t len = strlen(CONFIG_BOARD_TARGET);
     if (UNLIKELY(memory_ensure_free(ctx, term_binary_heap_size(len)) != MEMORY_GC_OK)) {
         RAISE_ERROR(OUT_OF_MEMORY_ATOM);
     }
-    return term_from_literal_binary(CONFIG_BOARD, len, &ctx->heap, ctx->global);
+    return term_from_literal_binary(CONFIG_BOARD_TARGET, len, &ctx->heap, ctx->global);
 }
 
 // pos_sys:os_version() -> {{Major, Minor, Patch}, Commit, Timestamp}: the

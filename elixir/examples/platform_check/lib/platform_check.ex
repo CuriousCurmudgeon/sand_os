@@ -40,44 +40,55 @@ defmodule PlatformCheck do
 
   # 50 timers with shuffled delays fire in the order of their deadlines
   # (the time each was set plus its delay), and never early.
+  #
+  # send_after reads the clock itself, a moment after we do: when a
+  # millisecond ticks over in between, its deadline is 1 ms past ours. So a
+  # deadline is known as a window, from the clock before the call to the
+  # clock after it, and two timers are out of order only when the windows
+  # say so for certain.
   defp timers do
     t0 = now()
     delays = for i <- 1..50, do: rem(i * 37, 50) * 4 + 10
 
-    deadlines =
-      for d <- delays do
-        deadline = now() - t0 + d
-        :erlang.send_after(d, self(), {:timer, deadline})
-        deadline
+    windows =
+      for {d, i} <- Enum.with_index(delays) do
+        before = now() - t0
+        :erlang.send_after(d, self(), {:timer, i})
+        {before + d, now() - t0 + d}
+      end
+      |> :erlang.list_to_tuple()
+
+    fired =
+      for _ <- delays do
+        {i, at} = receive_timer(t0)
+        {lo, hi} = elem(windows, i)
+        {lo, hi, at}
       end
 
-    fired = for _ <- deadlines, do: receive_timer(t0)
-    in_order? = fired == :lists.keysort(1, fired)
-    early = Enum.filter(fired, fn {deadline, at} -> at < deadline end)
-
-    cond do
-      not in_order? -> {:error, {:out_of_order, inversions(fired)}}
-      early != [] -> {:error, {:early, early}}
-      true -> {:ok, "50 timers in deadline order, worst lateness #{worst_lateness(fired)} ms"}
+    case {inversions(fired), Enum.filter(fired, fn {lo, _hi, at} -> at < lo end)} do
+      {[_ | _] = out_of_order, _} -> {:error, {:out_of_order, out_of_order}}
+      {[], [_ | _] = early} -> {:error, {:early, early}}
+      {[], []} -> {:ok, "50 timers in deadline order, worst lateness #{worst_lateness(fired)} ms"}
     end
   end
 
-  # Neighbours that arrived in the wrong order, with their arrival times.
-  defp inversions([{d1, a1}, {d2, a2} | rest]) when d1 > d2,
-    do: [{{d1, a1}, {d2, a2}} | inversions([{d2, a2} | rest])]
+  # Neighbours that arrived in the wrong order for certain: the first's
+  # deadline is later than the latest the second's can be.
+  defp inversions([{lo1, _, _} = t1, {_, hi2, _} = t2 | rest]) when lo1 > hi2,
+    do: [{t1, t2} | inversions([t2 | rest])]
 
   defp inversions([_ | rest]), do: inversions(rest)
   defp inversions([]), do: []
 
   defp receive_timer(t0) do
     receive do
-      {:timer, deadline} -> {deadline, now() - t0}
+      {:timer, i} -> {i, now() - t0}
     after
       2000 -> throw(:timer_missing)
     end
   end
 
-  defp worst_lateness(fired), do: fired |> Enum.map(fn {d, at} -> at - d end) |> Enum.max()
+  defp worst_lateness(fired), do: fired |> Enum.map(fn {lo, _hi, at} -> at - lo end) |> Enum.max()
 
   # Seconds ticks come from pbl_wallclock_work on the system work queue,
   # through the scheduler's event queue.

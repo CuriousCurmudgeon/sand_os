@@ -48,7 +48,9 @@ git -C ../atomvm fetch --unshallow
 
 ## 4. PebbleOS SDK (ARM toolchain, QEMU, sftool)
 
-Installs into `~/pebbleos-sdk-<version>` (0.1.17 at M0), no sudo:
+Installs into `~/pebbleos-sdk-<version>` (0.1.17 at M0), no sudo. PebbleOS
+from `2ec5be2a3` on (the `qemu_pebble` board) needs 0.1.19 or later, whose QEMU
+has the `pebble` machine; `tools/env.sh` uses the newest SDK installed:
 
 ```shell
 curl -LsSf -o /tmp/pebbleos-sdk-installer.sh \
@@ -82,9 +84,9 @@ exports `PEBBLEOS_BASE` and `ATOMVM_BASE`.
 From `../pebbleos`, each with its own build directory:
 
 ```shell
-pbl configure -b build-hello  --board qemu_emery   samples/hello_world && pbl build -b build-hello
-pbl configure -b build-lvgl   --board qemu_emery   samples/third_party/lvgl/hello_world && pbl build -b build-lvgl
-pbl configure -b build-ppgatt --board qemu_emery   samples/subsys/pp/gatt && pbl build -b build-ppgatt
+pbl configure -b build-hello  --board qemu_pebble/m33 samples/hello_world && pbl build -b build-hello
+pbl configure -b build-lvgl   --board qemu_pebble/m33 samples/third_party/lvgl/hello_world && pbl build -b build-lvgl
+pbl configure -b build-ppgatt --board qemu_pebble/m33 samples/subsys/pp/gatt && pbl build -b build-ppgatt
 pbl configure -b build-native --board native_emery samples/hello_world && pbl build -b build-native
 ```
 
@@ -125,10 +127,10 @@ Build the system pack from Elixir, then the firmware, then run it:
 . tools/env.sh
 tools/build-avm.sh hello Hello elixir/examples/hello      # -> build/avm/hello.avm
 cd $PEBBLEOS_BASE
-pbl configure -b $PEBBLE_ATOMVM_ROOT/build/qemu_emery --board qemu_emery $PEBBLE_ATOMVM_ROOT/firmware
-pbl build -b $PEBBLE_ATOMVM_ROOT/build/qemu_emery
+pbl configure -b $PEBBLE_ATOMVM_ROOT/build/qemu --board qemu_pebble/m33 $PEBBLE_ATOMVM_ROOT/firmware
+pbl build -b $PEBBLE_ATOMVM_ROOT/build/qemu
 cd $PEBBLE_ATOMVM_ROOT
-tools/qemu-headless.sh build/qemu_emery 5                 # or: pbl run -b build/qemu_emery
+tools/qemu-headless.sh build/qemu 5                 # or: pbl run -b build/qemu
 ```
 
 `-DPOS_AVM=<path>` on `pbl configure` embeds another pack. For the Pebble Time 2, configure

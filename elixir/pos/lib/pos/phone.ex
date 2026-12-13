@@ -260,7 +260,8 @@ defmodule Pos.Phone do
   end
 
   # PebbleOS's FirmwareMetadataPlatform numbers.
-  defp hw_platform("qemu_emery"), do: 0xF5
+  # qemu_pebble/m33 builds Emery: it reports the Emery emulator.
+  defp hw_platform("qemu_pebble/m33"), do: 0xF5
   defp hw_platform("obelix@dvt"), do: 17
   defp hw_platform("obelix@pvt"), do: 18
   defp hw_platform(_), do: 0

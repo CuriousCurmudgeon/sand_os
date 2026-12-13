@@ -21,8 +21,13 @@ it has to stay that way (see [Hazards](#hazards)).
 
 `firmware/boards/obelix.conf` and `obelix.overlay` make the build match how
 PebbleOS's own firmware is built for this watch: the stock 32 MiB layout,
-`CONFIG_PBLBOOT`, the watchdog, touch. `firmware/Kconfig` links for a slot
-the way `pebble/Kconfig` does.
+PBLBOOT, the watchdog, touch. PebbleOS left the bootloader to the application
+(`CONFIG_BOOT_PBLBOOT` in `pebble/subsys/boot`), so ours is
+`CONFIG_POS_PBLBOOT`: `firmware/Kconfig` links for a slot after the 4 KiB
+header the way `pebble/Kconfig` does, and `firmware/CMakeLists.txt` adds the
+header (`pbl_app_image`) to `pebbleos.raw.bin` without building the
+bootloader image. The boot bits are a word of the retained memory, at byte 8
+(BKP2R) as PBLBOOT keeps them.
 
 ## Does it fit?
 
@@ -49,7 +54,7 @@ There is room. Two caveats:
 - **External RAM.** The SF32LB52 on obelix has HyperRAM (PSRAM), which
   PebbleOS exposes as the `EXTRAM` device (`pbl/drivers/ram.h`). The kernel
   only uses it for its scratch heap when `CONFIG_SCRATCH_HEAP_SHARED=n`; by
-  default it stays off. `qemu_emery` has a 16 MiB one too. Moving the VM heap
+  default it stays off. `qemu_pebble/m33` has a 16 MiB one too. Moving the VM heap
   there would give Erlang processes megabytes instead of 320 KiB, and give
   SRAM back to the kernel and Bluetooth. The cost is power: the memory has to
   stay powered (in its retention state during deep sleep) for as long as the
@@ -143,7 +148,7 @@ emulator has no bootloader, so the firmware boots again and reports the bit as
 it found it.
 
 ```shell
-CONSOLE_PORT=23456 tools/qemu-headless.sh build/qemu_emery_watch 45 &
+CONSOLE_PORT=23456 tools/qemu-headless.sh build/qemu_watch 45 &
 tools/pp-reset.py        # PASS: FORCE_PRF set across the reboot
 ```
 
