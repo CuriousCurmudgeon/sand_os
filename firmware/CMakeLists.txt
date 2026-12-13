@@ -48,6 +48,11 @@ target_sources(app PRIVATE
   src/boot_bits.c
   src/avm_blob.S
 )
+# Back+Select (+Up) held 5 s reboots (into PRF): the way out that needs
+# neither the VM nor Bluetooth.
+if(CONFIG_INPUT)
+  target_sources(app PRIVATE src/reset_keys.c)
+endif()
 if(POS_MAIN STREQUAL "test_runner")
   include(cmake/erlang_tests.cmake)
 endif()

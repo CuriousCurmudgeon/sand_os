@@ -38,4 +38,11 @@ void pos_boot_bits_failure(void);
 /** Reboot. With `recovery`, have the bootloader start the recovery firmware. */
 [[noreturn]] void pos_boot_bits_reboot(bool recovery);
 
+/**
+ * Reboot at once, with no orderly shutdown, from any context (ISRs included):
+ * the reset keys' back door (src/reset_keys.c). With `recovery`, have the
+ * bootloader start the recovery firmware. Not counted as a failure.
+ */
+[[noreturn]] void pos_boot_bits_reboot_emergency(bool recovery);
+
 #endif

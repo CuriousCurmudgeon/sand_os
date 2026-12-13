@@ -5,7 +5,8 @@
 #
 # SHOTS="2 5" takes screenshots that many seconds after boot, into
 # BUILD_DIR/qemu-out/shot-<s>.png. KEYS="3:up 4:select" presses buttons
-# (up, down, select, back) at those seconds. KEEP_FLASH=1 keeps the SPI
+# (up, down, select, back) at those seconds; "3:back+select@6000" holds
+# two together for 6 s. KEEP_FLASH=1 keeps the SPI
 # flash image of the previous run. UNTIL=regex stops when the console
 # matches it.
 set -euo pipefail
@@ -28,7 +29,6 @@ console="file:${out}/uart3.log"
 # left is back), for playing with the watch while tools talk to it.
 display="-nographic -display none"
 [ -n "${WINDOW:-}" ] && display="-display sdl"
-mon="${out}/mon.sock"
 # The machine, CPU and RAM come from the build's Kconfig, as pbl run does.
 kconf() { sed -n "s/^set(CONFIG_$1 \"\(.*\)\")$/\1/p" "${build}/config.cmake"; }
 machine="$(kconf QEMU_MACHINE)"
@@ -38,6 +38,7 @@ if [ "$(kconf DT_HAS_QEMU_PEBBLE_AUDIO_ENABLED)" = y ]; then
 fi
 cpu="$(kconf QEMU_CPU)"; [ -n "${cpu}" ] && machine_args+=(-cpu "${cpu}")
 ram="$(kconf QEMU_RAM_SIZE)"; [ -n "${ram}" ] && machine_args+=(-m "${ram}B")
+mon="${out}/mon.sock"
 rm -f "${mon}"
 if [ -n "${SHOTS:-}${KEYS:-}" ]; then
   python3 "${here}/qemu-monitor.py" "${mon}" "${out}" "${SHOTS:-}" "${KEYS:-}" &

@@ -9,6 +9,7 @@
 #ifdef CONFIG_RNG
 #include <pbl/drivers/rng.h>
 #endif
+#include <pbl/input/input.h>
 #include <pbl/kernel/time.h>
 #include <pbl/crc/crc.h>
 #include <pbl/version.h>
@@ -211,6 +212,39 @@ static term nif_reboot(Context *ctx, int argc, term argv[])
     RAISE_ERROR(BADARG_ATOM);
 }
 
+#ifdef CONFIG_SOC_QEMU_PEBBLE
+// pos_debug:button(back | select | up | down, Pressed :: boolean()) -> ok:
+// report a button press or release as the button driver does, to every input
+// listener (pos_input, the reset keys). Emulator builds only: QEMU reports a
+// key as a press and release at once, so a button cannot be held from outside
+// (tools/reset-keys-check.sh needs holds).
+static term nif_debug_button(Context *ctx, int argc, term argv[])
+{
+    UNUSED(argc);
+    static const struct {
+        const char *atom;
+        uint16_t code;
+    } buttons[] = {
+        { ATOM_STR("\x4", "back"), PBL_INPUT_KEY_BACK },
+        { ATOM_STR("\x6", "select"), PBL_INPUT_KEY_SELECT },
+        { ATOM_STR("\x2", "up"), PBL_INPUT_KEY_UP },
+        { ATOM_STR("\x4", "down"), PBL_INPUT_KEY_DOWN },
+    };
+    if (argv[1] != TRUE_ATOM && argv[1] != FALSE_ATOM) {
+        RAISE_ERROR(BADARG_ATOM);
+    }
+    for (size_t i = 0; i < sizeof(buttons) / sizeof(buttons[0]); i++) {
+        if (argv[0] == globalcontext_make_atom(ctx->global, buttons[i].atom)) {
+            pbl_input_report(PBL_INPUT_EV_KEY, buttons[i].code, argv[1] == TRUE_ATOM, true);
+            return OK_ATOM;
+        }
+    }
+    RAISE_ERROR(BADARG_ATOM);
+}
+
+static const struct Nif debug_button_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_debug_button };
+#endif
+
 static const struct Nif boot_bits_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_boot_bits };
 static const struct Nif reboot_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_reboot };
 static const struct Nif crc32_legacy_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_crc32_legacy };
@@ -242,6 +276,11 @@ const struct Nif *platform_nifs_get_nif(const char *nifname)
     if (strcmp("pos_debug:heap_trace_dump/1", nifname) == 0) {
         return &heap_trace_dump_nif;
     }
+#ifdef CONFIG_SOC_QEMU_PEBBLE
+    if (strcmp("pos_debug:button/2", nifname) == 0) {
+        return &debug_button_nif;
+    }
+#endif
     if (strcmp("atomvm:platform/0", nifname) == 0) {
         return &atomvm_platform_nif;
     }

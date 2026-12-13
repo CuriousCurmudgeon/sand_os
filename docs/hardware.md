@@ -142,6 +142,10 @@ The bootloader is [pblboot](https://github.com/coredevices/pblboot) v0.9.21
   calls it when the phone sends Reset with the PRF command (endpoint 2003,
   `0xFF`), which is how the phone app gets a watch into PRF before installing
   a firmware. `pos_sys:reboot(:normal)` serves the plain Reset command.
+- The reset keys, as in stock firmware but below the VM (`src/reset_keys.c`,
+  in the button and tick ISRs): Back+Select held 5 s reboots, with Up held
+  too it sets `FORCE_PRF` first. They work however wedged Erlang is, and
+  need no Bluetooth. `tools/reset-keys-check.sh` checks them in the emulator.
 
 `tools/pp-reset.py` checks the PRF request end to end in the emulator: the
 emulator has no bootloader, so the firmware boots again and reports the bit as
@@ -154,36 +158,23 @@ tools/pp-reset.py        # PASS: FORCE_PRF set across the reboot
 
 ## Flashing a dev watch
 
-Two ways, from `pbl run` (PebbleOS `docs/pbl/run.md`):
+The procedure, the tools (`tools/pt2/`) and the rehearsal to do on stock
+firmware before the first flash are in [flashing.md](flashing.md). In short:
+through the Pebble app's Developer Connection, as a bundle for slot 0 that
+PRF writes, guarded by checks on the bundle and on the watch's identity.
 
-1. **Through the phone (`-r phone`).** No hardware needed. The Pebble app's
-   Developer Connection installs a firmware bundle over Bluetooth the way it
-   installs any update. To write slot 0, it first reboots the watch into PRF,
-   and PRF writes slot 0. From stock firmware this works as-is. From our
-   firmware it works only once we have Bluetooth (M3); until then, enter PRF
-   with the button combo.
-2. **With a programmer (`-r sftool`).** This needs the
-   pblprog_sifli programmer (PebbleOS `docs/programmers/pblprog_sifli.md`) on
-   the B2B connector of the watch mainboard, which means opening the watch. Use
-   `pbl run --image app` so that only the app image is written.
-
-Recommended first flash, once the dev watch arrives:
-
-1. Leave the dev watch on stock firmware, update it, and pair it with the
-   phone. Confirm Back+Up+Select at boot gets to PRF, and that the phone app
-   can install stock firmware from PRF. That's the way back, so test it
-   before anything else.
-2. Flash our build through the phone, as a bundle for slot 0.
-3. To go back: hold Back+Up+Select through a reboot until PRF shows, then
-   install stock firmware from the phone app.
+A programmer (pblprog_sifli on the mainboard's B2B connector, PebbleOS
+`docs/programmers/pblprog_sifli.md`) would be the fallback if PRF itself
+ever broke. It means opening the watch, and `pbl run` with it writes every
+image of the build: use `--image app` only.
 
 ## Getting back to stock
 
 | Situation | Way back |
 |---|---|
-| Our firmware runs | Phone app "reset into recovery" (once we have Bluetooth), or Back+Up+Select at reboot. PRF, then install stock from the phone. |
+| Our firmware runs, or hangs with the buttons alive | Back+Select+Up held 5 s (our reset keys) reboots into PRF. Then `tools/pt2/restore-stock.py`. |
 | Our firmware crash-loops | After 4 failed starts, the bootloader starts PRF by itself. |
-| Our firmware hangs without crashing | The hardware watchdog resets it; repeated resets are crashes. How to force a reset by hand isn't confirmed for obelix (PMIC long press?). Find out on stock firmware first. |
+| Our firmware hangs without crashing | The hardware watchdog resets it; hold Back+Up+Select while it boots for PRF. Holding Back ~10 s has the PMIC shut the watch down (PebbleOS's `reset_keys.c`); confirm on stock first. |
 | Bootloader panic screen (reset-loop limit) | Any button reboots. Then Back+Up+Select for PRF. |
 | PRF itself broken | Programmer only. We never write `safe-firmware`, so this shouldn't happen. |
 
@@ -196,8 +187,8 @@ Recommended first flash, once the dev watch arrives:
   pblboot, and with it slot choice, PRF, the button combo and phone updates.
   It's also written into `ptable`, which holds factory calibration data.
   `firmware/boards/obelix.conf` sets `CONFIG_SF32LB_FTAB=n`, so the build
-  doesn't produce it. Check `build/obelix_watch/images.yaml` lists only
-  `pebbleos.hex` before any flash.
+  doesn't produce it, and `tools/pt2/make-bundle.py` refuses a build that
+  does, or whose `images.yaml` lists more than `pebbleos.hex`.
 - **Never write `bootloader`, `safe-firmware`, `ptable`, `mfg-*`,
   `shared-prf-storage`.** Plain `pbl run` for stock firmware also writes the
   bootloader. For ours, use `--image app`, or the phone.

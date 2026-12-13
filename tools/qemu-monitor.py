@@ -3,6 +3,9 @@
 button presses at given times after start. Used by qemu-headless.sh.
 
     qemu-monitor.py SOCKET OUTDIR "2 5" "3:up 4:select"
+
+A key can be several buttons pressed together, joined with +, and held for a
+time in milliseconds after @: "3:back+select+up@6000".
 """
 import os
 import socket
@@ -62,4 +65,6 @@ for t, kind, arg in events:
         except Exception as e:  # keep the PPM if Pillow is missing
             print(f"qemu-monitor: {e}", file=sys.stderr)
     else:
-        cmd(f"sendkey {KEYMAP.get(arg, arg)}")
+        names, _, hold = arg.partition("@")
+        combo = "-".join(KEYMAP.get(n, n) for n in names.split("+"))
+        cmd(f"sendkey {combo} {hold}".rstrip())

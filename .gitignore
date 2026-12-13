@@ -4,3 +4,4 @@ _build/
 *.avm
 _build/
 deps/
+__pycache__/

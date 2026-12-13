@@ -102,6 +102,14 @@ void pos_boot_bits_reboot(bool recovery)
     pbl_reboot();
 }
 
+[[noreturn]] void pos_boot_bits_reboot_emergency(bool recovery)
+{
+    if (recovery) {
+        wr(rd() | POS_BOOT_BIT_FORCE_PRF);
+    }
+    pbl_reboot_emergency();
+}
+
 // Every fatal error and CPU fault counts as a firmware failure.
 [[noreturn]] void pbl_fatal_error_handler(uintptr_t lr)
 {

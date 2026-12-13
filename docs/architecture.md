@@ -115,4 +115,7 @@ packs load again at boot. A loaded pack currently lives in the VM heap.
 | `CONSOLE_PORT=23456 tools/qemu-headless.sh build/qemu_watch 30 &` then `tools/pp-check.py` | Plays the phone with libpebble2 over the console: ping, versions, time, a notification |
 | Same, then `tools/jira-phone.py` | Plays the Jira app's phone side over AppMessage with a made-up sprint (`elixir/apps/jira`, a port of jira_pebble's watch app) |
 | Same, then `tools/pp-reset.py` | The phone's "reset into recovery" sets the bootloader's FORCE_PRF bit across a reboot |
+| `tools/reset-keys-check.sh` | The reset keys: Back+Select held 3 s does nothing, 6 s reboots, with Up into recovery (held from inside with `pos_debug:button/2`) |
+| `tools/pt2/flash-atomvm.sh --build-only` | Builds the Pebble Time 2 firmware and bundle, and runs every check `tools/pt2` does before a flash (docs/flashing.md) |
+| `tools/pt2/fake-phone.py` | Plays the Pebble app's Developer Connection in front of the emulator, to test the `tools/pt2` scripts |
 | `tools/pos-app.sh DIR Module` then `tools/pos-install.py build/apps/Elixir.Module.avm` | Builds and installs an app over Put Bytes |

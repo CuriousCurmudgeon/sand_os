@@ -1,0 +1,299 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Shared pieces of the Pebble Time 2 (obelix) flashing tools: bundle checks,
+the dev watch's identity, and the Pebble app's Developer Connection.
+
+Nothing in this module writes to a watch except install_bundle(), and the
+tools only call it after check_bundle() and check_identity() both pass and
+the user has typed the confirmation. See docs/flashing.md.
+"""
+
+import json
+import os
+import queue
+import struct
+import sys
+import threading
+import time
+import zipfile
+import zlib
+
+# --- What a bundle for the dev watch must look like -------------------------
+
+# The stock bootloader's image header (pebble/tools/pblboot.py).
+PBLBOOT_MAGIC = 0x96F3B83D
+PBLBOOT_HEADER = struct.Struct("<LLQLLL")  # magic, header len, priority, offset, len, crc
+PBLBOOT_HEADER_LEN = 28
+FIRMWARE_OFFSET = 4096
+
+# Slot 0 of the stock 32 MiB layout (firmware/boards/obelix.overlay): what PRF
+# writes, and the only slot our firmware may ever go to.
+FLASH_BASE = 0x12000000
+SLOT0_OFFSET = 0x20000
+SLOT_SIZE = 0x300000
+SLOT0_CODE = FLASH_BASE + SLOT0_OFFSET + FIRMWARE_OFFSET  # 0x12021000
+
+SRAM_BASE = 0x20000000
+SRAM_END = 0x20080000
+
+PRIORITY_BANDS = {0x01: "release", 0x80: "dev"}
+
+DEV_CONNECTION_PORT = 9000
+INSTALL_FIRMWARE = 0x0D  # Developer Connection: install a firmware bundle
+INSTALL_TIMEOUT = 15 * 60
+RECONNECT_INTERVAL = 3
+
+# PT2_IDENTITY points the tools at another file, for testing them (fake-phone.py).
+IDENTITY_PATH = os.environ.get(
+    "PT2_IDENTITY", os.path.expanduser("~/.config/pebble_atomvm/dev-watch.json"))
+
+
+class Refused(Exception):
+    """A check failed: nothing was sent to the watch."""
+
+
+def check_bundle(path, expect_hwrev=None):
+    """Read a .pbz and check it is a slot 0 firmware for the watch.
+
+    Returns (summary, problems). An empty problems list means the bundle is
+    what the stock bootloader and PRF expect: a normal firmware for slot 0,
+    with system resources, a valid PBLBOOT header and CRC, and code linked to
+    run from slot 0.
+    """
+    problems = []
+    summary = {"path": path}
+    try:
+        z = zipfile.ZipFile(path)
+        manifest = json.loads(z.read("manifest.json"))
+    except (OSError, KeyError, ValueError, zipfile.BadZipFile) as e:
+        return summary, [f"not a firmware bundle: {e}"]
+
+    fw = manifest.get("firmware")
+    if not fw:
+        return summary, ["the bundle has no firmware"]
+    summary.update(
+        type=fw.get("type"),
+        hwrev=fw.get("hwrev"),
+        slot=fw.get("slot"),
+        version=fw.get("versionTag"),
+        commit=fw.get("commit"),
+    )
+    if fw.get("type") != "normal":
+        problems.append(f"firmware type is {fw.get('type')!r}, not 'normal'")
+    if fw.get("slot") != 0:
+        problems.append(f"firmware slot is {fw.get('slot')!r}, not 0 (PRF writes slot 0)")
+    if expect_hwrev and fw.get("hwrev") != expect_hwrev:
+        problems.append(f"hwrev is {fw.get('hwrev')!r}, not {expect_hwrev!r}")
+
+    res = manifest.get("resources")
+    summary["resources"] = res.get("size") if res else None
+    if not res:
+        problems.append("the bundle has no system resources: PRF only completes an "
+                        "update with both the firmware and the resources")
+    elif res.get("name") not in z.namelist():
+        problems.append(f"resources file {res.get('name')!r} is missing")
+
+    try:
+        image = z.read(fw["name"])
+    except KeyError:
+        return summary, problems + [f"firmware file {fw.get('name')!r} is missing"]
+    if len(image) != fw.get("size"):
+        problems.append(f"firmware is {len(image)} bytes, the manifest says {fw.get('size')}")
+    summary["image_size"] = len(image)
+    problems += check_image(image, summary)
+    return summary, problems
+
+
+def check_image(image, summary):
+    """Check a slot image as pblboot does, and that its code runs from slot 0."""
+    problems = []
+    if len(image) < FIRMWARE_OFFSET + 8:
+        return ["image too short for a PBLBOOT header and a vector table"]
+    if len(image) > SLOT_SIZE:
+        problems.append(f"image is {len(image)} bytes, larger than the slot ({SLOT_SIZE})")
+    magic, hlen, priority, offset, length, crc = PBLBOOT_HEADER.unpack_from(image, 0)
+    summary["priority"] = PRIORITY_BANDS.get(priority >> 56, f"band 0x{priority >> 56:02x}")
+    if magic != PBLBOOT_MAGIC:
+        return problems + [f"no PBLBOOT header (magic 0x{magic:08x})"]
+    if hlen != PBLBOOT_HEADER_LEN:
+        problems.append(f"header length {hlen}, not {PBLBOOT_HEADER_LEN}")
+    if offset != FIRMWARE_OFFSET:
+        problems.append(f"header offset {offset}, not {FIRMWARE_OFFSET}")
+    content = image[offset:offset + length]
+    if offset + length != len(image):
+        problems.append(f"header says {offset + length} bytes, the image has {len(image)}")
+    if zlib.crc32(content) != crc:
+        problems.append("image CRC does not match the header: the bootloader would skip it")
+    sp, reset = struct.unpack_from("<LL", image, offset)
+    summary["reset_vector"] = f"0x{reset:08x}"
+    if not SRAM_BASE < sp <= SRAM_END:
+        problems.append(f"initial stack pointer 0x{sp:08x} is not in SRAM")
+    if not (reset & 1 and SLOT0_CODE <= reset < SLOT0_CODE + length):
+        problems.append(f"reset vector 0x{reset:08x} is not Thumb code in slot 0 "
+                        f"(0x{SLOT0_CODE:08x}..): linked for another slot or board")
+    return problems
+
+
+def print_bundle(summary):
+    for key in ("path", "type", "hwrev", "slot", "version", "commit", "priority",
+                "image_size", "reset_vector", "resources"):
+        if key in summary:
+            print(f"  {key + ':':14} {summary[key]}")
+
+
+# --- The dev watch ---------------------------------------------------------
+
+def load_identity():
+    try:
+        with open(IDENTITY_PATH) as f:
+            return json.load(f)
+    except FileNotFoundError:
+        raise Refused(f"no dev watch recorded in {IDENTITY_PATH}: "
+                      "run tools/pt2/identify.py --save first") from None
+
+
+def save_identity(info):
+    os.makedirs(os.path.dirname(IDENTITY_PATH), exist_ok=True)
+    keep = {k: info[k] for k in ("serial", "bt_address", "board")}
+    keep["recorded"] = time.strftime("%Y-%m-%d %H:%M:%S")
+    with open(IDENTITY_PATH, "w") as f:
+        json.dump(keep, f, indent=2)
+        f.write("\n")
+
+
+def check_identity(info, identity):
+    """The watch the phone is connected to must be the recorded dev watch."""
+    problems = []
+    for key in ("serial", "bt_address"):
+        if info.get(key) != identity.get(key):
+            problems.append(f"{key} is {info.get(key)!r}, the dev watch's is {identity.get(key)!r}")
+    return problems
+
+
+# --- The Pebble app's Developer Connection ----------------------------------
+
+def connect(address):
+    """Connect to the Developer Connection at address, and ask the watch the
+    phone is connected to for its version. Returns (connection, info)."""
+    from libpebble2.communication import PebbleConnection
+    from libpebble2.communication.transports.websocket import WebsocketTransport
+
+    pebble = PebbleConnection(WebsocketTransport(f"ws://{address}:{DEV_CONNECTION_PORT}/"))
+    pebble.connect()
+    pebble.run_async()  # fetches the watch's version
+    return pebble, watch_info(pebble)
+
+
+def watch_info(pebble):
+    v = pebble.watch_info
+    bt = v.bt_address
+    bt = ":".join(f"{b:02X}" for b in reversed(bt)) if isinstance(bt, (bytes, bytearray)) else str(bt)
+    run, rec = v.running, v.recovery
+    return {
+        "serial": v.serial,
+        "bt_address": bt,
+        "board": v.board,
+        "running": run.version_tag,
+        "running_commit": run.git_hash,
+        "in_recovery": bool(run.is_recovery),
+        "dual_slot": bool(run.is_dual_slot),
+        "slot": (0 if run.is_slot_0 else 1) if run.is_dual_slot else None,
+        "recovery": rec.version_tag,
+        "bootloader": v.bootloader_timestamp,
+        "hardware_platform": run.hardware_platform,
+    }
+
+
+def print_watch(info):
+    for key in ("serial", "bt_address", "board", "running", "running_commit", "in_recovery",
+                "slot", "recovery", "bootloader", "hardware_platform"):
+        print(f"  {key + ':':18} {info.get(key)}")
+
+
+def confirm(serial, action):
+    """Have the user type the last four characters of the serial."""
+    tail = serial[-4:]
+    print(f"\nAbout to {action}.")
+    answer = input("Type the last 4 characters of the dev watch's serial to go on: ")
+    if answer.strip().upper() != tail.upper():
+        raise Refused("confirmation did not match: nothing was sent")
+
+
+def install_bundle(address, path, identity):
+    """Have the Pebble app install the bundle, then follow it to the end.
+
+    The watch the phone is connected to is checked against the dev watch
+    right before sending. The app then reboots the watch into PRF when needed
+    and installs over Bluetooth. The connection may drop while the watch
+    reboots; the tool reconnects to the app only to hear the result (our
+    firmware has no Bluetooth, so the watch is not asked again).
+    """
+    from libpebble2.communication.transports.websocket import MessageTargetPhone
+    from libpebble2.communication.transports.websocket.protocol import (
+        WebSocketInstallStatus,
+        WebSocketPhoneAppLog,
+    )
+
+    with open(path, "rb") as f:
+        data = f.read()
+    pebble, info = connect(address)
+    problems = check_identity(info, identity)
+    if problems:
+        raise Refused("; ".join(problems))
+
+    events = queue.Queue()
+
+    def listen(conn):
+        return [
+            conn.register_transport_endpoint(
+                MessageTargetPhone, WebSocketPhoneAppLog,
+                lambda m: events.put(("log", m.payload))),
+            conn.register_transport_endpoint(
+                MessageTargetPhone, WebSocketInstallStatus,
+                lambda m: events.put(("status", m.status))),
+        ]
+
+    listen(pebble)
+    print(f"Sending {os.path.basename(path)} ({len(data)} bytes) to the Pebble app")
+    pebble.transport.ws.send_binary(bytes([INSTALL_FIRMWARE]) + data)
+
+    deadline = time.monotonic() + INSTALL_TIMEOUT
+    while time.monotonic() < deadline:
+        try:
+            kind, value = events.get(timeout=1)
+        except queue.Empty:
+            if not pebble.transport.connected:
+                print("The phone closed the connection (the watch is rebooting); reconnecting")
+                pebble = _reconnect(address, deadline)
+                listen(pebble)
+            continue
+        if kind == "status":
+            if value != WebSocketInstallStatus.StatusCode.Success:
+                raise RuntimeError(f"the Pebble app reports the install failed ({value})")
+            print("The Pebble app reports the install succeeded")
+            return
+        if value == "Unknown operation.":
+            raise RuntimeError("this Pebble app cannot install firmware: update it")
+        print(f"  app: {value}")
+    raise RuntimeError(f"no result from the Pebble app in {INSTALL_TIMEOUT // 60} minutes: "
+                       "look at the watch and the app")
+
+
+def _reconnect(address, deadline):
+    from libpebble2.communication import PebbleConnection
+    from libpebble2.communication.transports.websocket import WebsocketTransport
+
+    while time.monotonic() < deadline:
+        time.sleep(RECONNECT_INTERVAL)
+        try:
+            pebble = PebbleConnection(WebsocketTransport(f"ws://{address}:{DEV_CONNECTION_PORT}/"))
+            pebble.connect()
+            threading.Thread(target=pebble.run_sync, daemon=True).start()
+            return pebble
+        except Exception:
+            continue
+    raise RuntimeError("could not reconnect to the phone")
+
+
+def fail(msg):
+    print(f"REFUSED: {msg}", file=sys.stderr)
+    sys.exit(2)

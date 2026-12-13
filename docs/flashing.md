@@ -1,0 +1,160 @@
+# Flashing the dev Pebble Time 2
+
+How to put our firmware on the dev watch and take it off again, without a
+programmer, through the Pebble app on the iPhone. Background (flash layout,
+bootloader, hazards) is in [hardware.md](hardware.md). Nothing here has run
+on a watch yet: the first session is the rehearsal in [Before the first
+flash](#before-the-first-flash).
+
+**Never on the primary watch.** It is paired with the same iPhone. Turn its
+Bluetooth off (Airplane Mode on the watch) for every session below, and the
+tools refuse any watch but the recorded dev watch anyway.
+
+## How it works
+
+A firmware goes on the watch the way the Pebble app installs any update.
+The tools send it a bundle (`.pbz`, firmware and system resources) over the
+app's Developer Connection, a websocket on the phone's port 9000 that also
+reaches the watch. The app reboots the watch into the recovery firmware
+(PRF), which writes slot 0, then the watch boots the newest image. Our
+firmware always goes to slot 0. `pbl run` is not used: it refuses a
+firmware without its own resource pack, and with a programmer it would also
+write the bootloader.
+
+| Tool | Writes the watch? | Does |
+|---|---|---|
+| `tools/pt2/identify.py` | no | Shows the watch the app is connected to; `--save` records it as the dev watch (`~/.config/pebble_atomvm/dev-watch.json`) |
+| `tools/pt2/check-bundle.py` | no | Checks a `.pbz` the way the bootloader and PRF will see it |
+| `tools/pt2/flash-atomvm.sh` | yes, at the end | Builds our firmware, bundles it, checks it, installs it |
+| `tools/pt2/restore-stock.py` | through the app | Takes the watch back to stock firmware from PRF |
+| `tools/pt2/install.py` | yes | The guarded install the two above use |
+| `tools/pt2/fake-phone.py` | no | Stands in for the app in front of the emulator, to test the tools |
+
+Before anything is sent, `install.py` checks that:
+
+- the bundle is a normal firmware for slot 0 and `obelix_pvt`, with system
+  resources (PRF completes an update only with both);
+- the image has a valid PBLBOOT header and CRC (magic `0x96F3B83D`, image at
+  4096) and its reset vector is Thumb code in slot 0 (from `0x12021000`), so
+  it is not linked for slot 1 or another board;
+- the watch the app is connected to has the recorded serial and Bluetooth
+  address;
+- you type the last 4 characters of that serial.
+
+`make-bundle.py`, run by `flash-atomvm.sh`, also refuses a firmware build
+that isn't configured for slot 0 (`CONFIG_POS_PBLBOOT`, slot 0, header at
+4096), has the boot ROM flash table on, lists more than our image in
+`images.yaml`, keeps the boot bits anywhere but BKP2R, or lacks the
+watchdog, reboot on VM exit or the reset keys.
+
+## Ways out of our firmware
+
+Our firmware has no Bluetooth yet, so the phone cannot reach it. Every way
+out starts on the watch:
+
+| Situation | Way out |
+|---|---|
+| Runs, or hangs with the buttons alive | **Back + Select + Up held 5 s**: reboot into PRF (our reset keys, `firmware/src/reset_keys.c`, below the VM). Back + Select alone: plain reboot. |
+| Crashes at boot | After 4 failed starts the bootloader starts PRF by itself |
+| Hangs | The hardware watchdog resets it; then hold **Back + Up + Select** while it boots, 5 s, for PRF (the bootloader's, firmware-independent) |
+| Anything else | **Hold Back ~10 s**: the PMIC shuts the watch down. Power it on again and use the bootloader combination |
+| PRF on screen | `tools/pt2/restore-stock.py`: the app installs official firmware |
+
+The reset keys are checked in the emulator by `tools/reset-keys-check.sh`.
+QEMU cannot hold buttons, so the check holds them from inside with
+`pos_debug:button/2`.
+
+## Before the first flash
+
+Do these once, on stock firmware, before our firmware goes near the watch.
+They prove the way back, and they test the tools on a firmware that the
+app can still talk to.
+
+1. **Charge** the dev watch fully. The bootloader won't boot below 3.3 V.
+2. **Primary watch**: turn on Airplane Mode on it.
+3. **Pair the dev watch** with the Pebble app and let the app update it to
+   the latest official firmware. Update the app itself too.
+4. **Developer Connection**: turn it on in the app. It shows the phone's
+   address, `PHONE_IP` below. Keep the app in the foreground while tools
+   run, with the laptop on the same Wi-Fi.
+5. **Record the dev watch**:
+
+   ```shell
+   . tools/env.sh
+   tools/pt2/identify.py --address PHONE_IP --save
+   ```
+
+   Note what it shows: the stock version, the recovery firmware's version,
+   which slot it runs from.
+6. **Rehearse the escapes on stock** (stock has the same reset keys):
+   - Back + Select held 5 s: it reboots.
+   - While it boots, hold Back + Up + Select 5 s: PRF shows.
+   - Back held ~10 s: does it power off, and how does it come back (button
+     press, charger)? Write down what happened in hardware.md.
+7. **Rehearse the way back**, from PRF:
+
+   ```shell
+   tools/pt2/restore-stock.py --address PHONE_IP
+   ```
+
+   Hold Back + Select + Up 5 s when it asks. It waits for the dev watch in
+   PRF, then for the app's update to finish. This is exactly how you will
+   leave our firmware. If the app does not offer an update to a watch in
+   PRF, stop here: we need another way back first.
+8. **Rehearse the install path** with a firmware that has Bluetooth: stock
+   PebbleOS built from source, the same build our bundle takes its
+   resources from (`flash-atomvm.sh --build-only` makes it):
+
+   ```shell
+   tools/pt2/install.py --address PHONE_IP build/obelix_stock/normal_obelix_pvt_*_slot0.pbz
+   ```
+
+   This proves the app installs bundles from the Developer Connection on
+   iOS, and goes through PRF to slot 0. That build has a dev boot priority,
+   so afterwards **do step 7 again** to put an official release back:
+   otherwise later official updates would not boot.
+
+## Flashing our firmware
+
+```shell
+. tools/env.sh
+tools/pt2/flash-atomvm.sh --address PHONE_IP --dry-run   # everything but sending
+tools/pt2/flash-atomvm.sh --address PHONE_IP
+```
+
+It builds the system pack and the firmware for `obelix@pvt`, builds stock
+PebbleOS of the same commit for the resources, bundles and checks, asks the
+watch who it is, and has you confirm. The app then reboots the watch into
+PRF and installs. Once our firmware runs, the app cannot reach the watch
+again, so it may not report a result. Look at the watch: it should show the
+watchface. Log output goes nowhere without a programmer.
+
+`flash-atomvm.sh --build-only` stops after the checked bundle, with no
+phone needed.
+
+## Going back to stock
+
+```shell
+tools/pt2/restore-stock.py --address PHONE_IP
+```
+
+Hold Back + Select + Up for 5 s when it asks. With an official bundle file
+instead of the app's update: `--bundle FILE`. It refuses dev builds, which
+get a boot priority above every release (see step 8).
+
+Our settings and installed packs stay on the watch's filesystem (PFS),
+which stock shares. A factory reset from stock settings clears them.
+
+## Testing the tools without a watch
+
+`fake-phone.py` plays the app's Developer Connection in front of the
+emulator. It relays the Pebble protocol and acknowledges installs without
+doing anything:
+
+```shell
+export PT2_IDENTITY=/tmp/dev-watch.json        # keep the real record out of it
+CONSOLE_PORT=23456 tools/qemu-headless.sh build/qemu_watch 120 &
+tools/pt2/fake-phone.py localhost:23456 &
+tools/pt2/identify.py --address localhost --save
+tools/pt2/install.py --address localhost --dry-run build/obelix_watch/normal_obelix_pvt_atomvm-*_slot0.pbz
+```
