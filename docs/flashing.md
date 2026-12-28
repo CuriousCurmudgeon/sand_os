@@ -17,7 +17,9 @@ The tools send it a bundle (`.pbz`, firmware and system resources) over the
 app's Developer Connection, a websocket on the phone's port 9000 that also
 reaches the watch. The app reboots the watch into the recovery firmware
 (PRF), which writes slot 0, then the watch boots the newest image. Our
-firmware always goes to slot 0. `pbl run` is not used: it refuses a
+firmware always goes to slot 0. PRF erases both slots as it starts, so from
+then on the watch has no other firmware until an install finishes: a reboot
+just comes back to PRF. `pbl run` is not used: it refuses a
 firmware without its own resource pack, and with a programmer it would also
 write the bootloader.
 
@@ -62,8 +64,8 @@ out starts on the watch:
 | Runs, or hangs with the buttons alive | **Back + Select + Up held 5 s**: reboot into PRF (our reset keys, `firmware/src/reset_keys.c`, below the VM). Back + Select alone: plain reboot. |
 | Crashes at boot | After 4 failed starts the bootloader starts PRF by itself |
 | Hangs | The hardware watchdog resets it; then hold **Back + Up + Select** while it boots, 5 s, for PRF (the bootloader's, firmware-independent) |
-| Anything else | **Hold Back ~10 s**: the PMIC shuts the watch down. Power it on again and use the bootloader combination |
-| PRF on screen | `tools/pt2/restore-stock.py`: the app installs official firmware |
+| Anything else | **Hold Back ~10 s**: the watch restarts, with no help from the firmware as far as we know. Let go, then at once use the bootloader combination |
+| PRF on screen (a QR code) | `tools/pt2/restore-stock.py`: the app installs official firmware |
 
 The reset keys are checked in the emulator by `tools/reset-keys-check.sh`.
 QEMU cannot hold buttons, so the check holds them from inside with
@@ -91,21 +93,36 @@ app can still talk to.
 
    Note what it shows: the stock version, the recovery firmware's version,
    which slot it runs from.
-6. **Rehearse the escapes on stock** (stock has the same reset keys):
-   - Back + Select held 5 s: it reboots.
-   - While it boots, hold Back + Up + Select 5 s: PRF shows.
-   - Back held ~10 s: does it power off, and how does it come back (button
-     press, charger)? Write down what happened in hardware.md.
+6. **Rehearse the escapes on stock** (stock has the same reset keys).
+   **Every start of PRF erases the installed firmware**, both slots, so the
+   ones that end in PRF come last, and each needs a reinstall (step 7):
+   - Back + Select (no Up) held 5 s: a plain reboot. Stock comes back to the
+     app list, not the watchface: it always starts there.
+   - Back held ~10 s: it restarts by itself, like Back + Select.
+   - **With the watch on, Back + Select + Up held 5 s: it reboots into PRF**,
+     which shows a QR code and the watch's name. Let go when the screen goes
+     blank. This is the main way out, and our firmware has the same keys.
+     Do step 7 now.
+   - The bootloader's own way into PRF, the backup for a firmware that hangs:
+     reboot with Back + Select, let go when the screen goes blank, then at
+     once hold Back + Up + Select 5 s. If stock starts instead, you were too
+     late: try again. Letting go in between matters, since Back held ~10 s in
+     all restarts the watch again. Then step 7 again.
+
+   In PRF, don't hold Down: for 5 s it is a factory reset, which also erases
+   settings, apps and pairings. Select for 5 s only switches between the
+   watch's name and PRF's version.
 7. **Rehearse the way back**, from PRF:
 
    ```shell
    tools/pt2/restore-stock.py --address PHONE_IP
    ```
 
-   Hold Back + Select + Up 5 s when it asks. It waits for the dev watch in
-   PRF, then for the app's update to finish. This is exactly how you will
-   leave our firmware. If the app does not offer an update to a watch in
-   PRF, stop here: we need another way back first.
+   When it asks for Back + Select + Up, skip that if the QR code is already
+   showing. It waits for the dev watch in PRF, then for the app's update to
+   finish. This is exactly how you will leave our firmware. If the app does
+   not offer an update to a watch in PRF, stop here: we need another way back
+   first.
 8. **Rehearse the install path** with a firmware that has Bluetooth: stock
    PebbleOS built from source, the same build our bundle takes its
    resources from (`flash-atomvm.sh --build-only` makes it):

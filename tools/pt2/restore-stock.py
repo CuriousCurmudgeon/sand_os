@@ -81,7 +81,8 @@ def main():
             raise pt2lib.Refused("; ".join(problems))
 
     print("1. On the watch: hold Back + Select + Up for 5 seconds, until the recovery\n"
-          "   screen shows (or hold Back + Up + Select while it boots). Keep the\n"
+          "   screen, a QR code, shows (already there? leave it). If the firmware hangs,\n"
+          "   hold Back + Up + Select while the watch boots instead. Keep the\n"
           "   Pebble app open on the phone. Waiting for the watch in PRF...")
     info = poll(args.address, identity, lambda i: i["in_recovery"], "the watch in PRF")
     print("The dev watch is in PRF:")

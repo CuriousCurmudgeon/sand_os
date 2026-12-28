@@ -120,6 +120,11 @@ The bootloader is [pblboot](https://github.com/coredevices/pblboot) v0.9.21
     crash reset. Each one counts a strike, and the 4th starts PRF.
   - **`FW_STABLE` (bit 14).** Clears the strikes.
   - **`FORCE_PRF` (bit 17).** Starts PRF on the next boot.
+- **PRF erases the firmware.** Not the bootloader's doing, but it follows any
+  way into PRF: PRF invalidates both slots each time it starts
+  (`pebble/apps/common/core/init.c`), to force a reinstall. Rebooting out of
+  PRF comes back to PRF. The filesystem is left alone. Seen on the dev
+  watch: stock had to be reinstalled after Back+Select+Up.
 - **Buttons.** Holding **Back + Up + Select** (not Down) for **5 seconds** in
   the bootloader starts PRF. This doesn't depend on our firmware at all. In the
   bootloader's panic screen, any button reboots.
@@ -174,7 +179,7 @@ image of the build: use `--image app` only.
 |---|---|
 | Our firmware runs, or hangs with the buttons alive | Back+Select+Up held 5 s (our reset keys) reboots into PRF. Then `tools/pt2/restore-stock.py`. |
 | Our firmware crash-loops | After 4 failed starts, the bootloader starts PRF by itself. |
-| Our firmware hangs without crashing | The hardware watchdog resets it; hold Back+Up+Select while it boots for PRF. Holding Back ~10 s has the PMIC shut the watch down (PebbleOS's `reset_keys.c`); confirm on stock first. |
+| Our firmware hangs without crashing | The hardware watchdog resets it; hold Back+Up+Select while it boots for PRF. Or hold Back ~10 s to restart it. Seen on the dev watch with stock: it restarts by itself and does not stay off. PebbleOS's `reset_keys.c` puts this in the PMIC (~8-11 s), so it should work with the firmware hung; not tried that way. |
 | Bootloader panic screen (reset-loop limit) | Any button reboots. Then Back+Up+Select for PRF. |
 | PRF itself broken | Programmer only. We never write `safe-firmware`, so this shouldn't happen. |
 

@@ -9,7 +9,7 @@
  * It runs in the button ISR and the kernel's tick ISR, below the VM, so it
  * works however wedged Erlang is. It reboots with no orderly shutdown, and is
  * not counted as a firmware failure. 5 s stays well below the PMIC's own
- * long press on Back (~8-11 s), which shuts the watch down.
+ * long press on Back (~8-11 s), which restarts the watch.
  *
  * SPDX-License-Identifier: Apache-2.0
  */
