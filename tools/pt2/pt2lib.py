@@ -203,8 +203,36 @@ def connect(address):
 
     pebble = PebbleConnection(WebsocketTransport(f"ws://{address}:{DEV_CONNECTION_PORT}/"))
     pebble.connect()
-    pebble.run_async()  # fetches the watch's version
-    return pebble, watch_info(pebble)
+    pebble.run_sync = _quiet_reader(pebble)
+    try:
+        pebble.run_async()  # fetches the watch's version
+        return pebble, watch_info(pebble)
+    except Exception:
+        disconnect(pebble)
+        raise
+
+
+def _quiet_reader(pebble):
+    """The connection's reader thread, ending without a traceback when the
+    connection does: closed by us under it, or lost."""
+    from websocket import WebSocketException
+
+    run_sync = pebble.run_sync
+
+    def run():
+        try:
+            run_sync()
+        except (OSError, WebSocketException):
+            pebble.transport.ws.shutdown()  # no longer connected
+
+    return run
+
+
+def disconnect(pebble):
+    try:
+        pebble.transport.ws.close()
+    except Exception:
+        pass  # already gone
 
 
 def watch_info(pebble):
@@ -313,7 +341,7 @@ def _reconnect(address, deadline):
         try:
             pebble = PebbleConnection(WebsocketTransport(f"ws://{address}:{DEV_CONNECTION_PORT}/"))
             pebble.connect()
-            threading.Thread(target=pebble.run_sync, daemon=True).start()
+            threading.Thread(target=_quiet_reader(pebble), daemon=True).start()
             return pebble
         except Exception:
             continue

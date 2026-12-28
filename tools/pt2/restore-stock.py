@@ -42,7 +42,7 @@ def poll(address, identity, done, what):
     while time.monotonic() < deadline:
         try:
             pebble, info = pt2lib.connect(address)
-            pebble.transport.ws.close()
+            pt2lib.disconnect(pebble)
         except Exception:
             info = None
         state = None if info is None else (info["running"], info["in_recovery"])
