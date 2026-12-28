@@ -126,26 +126,26 @@ pbl_link_options(-DPICOLIBC_DOUBLE_PRINTF_SCANF)
 # Fonts: PebbleOS's own PBF system fonts, linked into flash and read in
 # place. Each is an atom named after its file, lower case (gothic_24_bold).
 set(POS_FONTS
-  common/base/pbf/GOTHIC_14.pbf
-  normal/base/pbf/GOTHIC_14_BOLD.pbf
-  normal/base/pbf/GOTHIC_18.pbf
-  common/base/pbf/GOTHIC_18_BOLD.pbf
-  common/base/pbf/GOTHIC_24.pbf
-  normal/base/pbf/GOTHIC_24_BOLD.pbf
-  normal/base/pbf/GOTHIC_28.pbf
-  normal/base/pbf/GOTHIC_28_BOLD.pbf
-  common/base/pbf/GOTHIC_36_BOLD.pbf
-  normal/base/pbf/BITHAM_42_BOLD.pbf
-  normal/base/pbf/BITHAM_42_LIGHT.pbf
-  normal/base/pbf/LECO_42_NUMBERS.pbf
-  normal/base/pbf/LECO_60_NUMBERS_AM_PM.pbf
+  GOTHIC_14.pbf
+  GOTHIC_14_BOLD.pbf
+  GOTHIC_18.pbf
+  GOTHIC_18_BOLD.pbf
+  GOTHIC_24.pbf
+  GOTHIC_24_BOLD.pbf
+  GOTHIC_28.pbf
+  GOTHIC_28_BOLD.pbf
+  GOTHIC_36_BOLD.pbf
+  BITHAM_42_BOLD.pbf
+  BITHAM_42_LIGHT.pbf
+  LECO_42_NUMBERS.pbf
+  LECO_60_NUMBERS_AM_PM.pbf
 )
 set(fonts_gen ${CMAKE_CURRENT_BINARY_DIR}/fonts)
 set(fonts_inc "")
 set(fonts_asm "    .section .rodata.pos_fonts, \"a\"\n")
 set(fonts_deps "")
 foreach(f ${POS_FONTS})
-  set(path ${PBL_BASE}/pebble/resources/${f})
+  set(path ${PBL_BASE}/pebble/apps/normal/resources/base/pbf/${f})
   get_filename_component(stem ${f} NAME_WE)
   string(TOLOWER ${stem} sym)
   string(LENGTH ${sym} len)

@@ -104,7 +104,7 @@ What we reuse, and the sample that shows each piece working:
 | Simulation | boards `native_emery`, `qemu_pebble/m33` | host-native and QEMU builds of the watch | CI |
 
 The Pebble protocol *endpoints* (version, time, BlobDB notifications, Put
-Bytes, app install) live in `pebble/services/` and `pebble/kernel/`. Those
+Bytes, app install) live in `pebble/apps/common/services/` and `pebble/apps/common/core/`. Those
 are what we reimplement in Elixir. The transport and session layers below
 them we reuse.
 
@@ -299,7 +299,7 @@ and revisit only if an app needs real widgets.
   4. Music control, AppMessage for app↔phone traffic.
 - The exact set the phone app needs before it treats the watch as
   connected is open question Q3. Read
-  `../pebbleos/pebble/services/*` and the open-source phone app to find it.
+  `../pebbleos/pebble/apps/common/services/*` and the open-source phone app to find it.
 
 ### 4.8 Power
 
@@ -459,7 +459,7 @@ Each milestone has an exit check that can be shown or demonstrated.
 
 | Risk | Impact | Mitigation |
 |---|---|---|
-| Rebuilding the phone protocol endpoints is large | Schedule | Strict order (§4.7). Reuse wire formats from `pebble/services` as reference. Binary pattern matching keeps codecs compact. |
+| Rebuilding the phone protocol endpoints is large | Schedule | Strict order (§4.7). Reuse wire formats from `pebble/apps/common/services` as reference. Binary pattern matching keeps codecs compact. |
 | Phone app refuses a non-stock firmware | No phone features | Find out at M6 (Q3). Fallback: our own small companion app over PPoGATT or plain GATT. |
 | Interpreted UI too slow or power-hungry | UX/battery | Drawing primitives in C NIFs. Elixir only decides what changes. Memory-in-pixel display redraws only dirty rows. Measure from M4. |
 | PebbleOS API churn (very active repo) | Rebase cost | Out-of-tree app. Pin a PebbleOS commit, bump on purpose. Small surface (public `include/pbl/` APIs only). |

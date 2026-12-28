@@ -24,7 +24,7 @@ PebbleOS's own firmware is built for this watch: the stock 32 MiB layout,
 PBLBOOT, the watchdog, touch. PebbleOS left the bootloader to the application
 (`CONFIG_BOOT_PBLBOOT` in `pebble/subsys/boot`), so ours is
 `CONFIG_POS_PBLBOOT`: `firmware/Kconfig` links for a slot after the 4 KiB
-header the way `pebble/Kconfig` does, and `firmware/CMakeLists.txt` adds the
+header the way `pebble/apps/common/Kconfig` does, and `firmware/CMakeLists.txt` adds the
 header (`pbl_app_image`) to `pebbleos.raw.bin` without building the
 bootloader image. The boot bits are a word of the retained memory, at byte 8
 (BKP2R) as PBLBOOT keeps them.
@@ -63,7 +63,7 @@ There is room. Two caveats:
 
 ## Flash layout (Q1)
 
-The stock layout (PebbleOS's `pebble/boards/flash-32m.dtsi`, copied into
+The stock layout (PebbleOS's `pebble/apps/normal/boards/flash-32m.dtsi`, copied into
 `firmware/boards/obelix.overlay`), with what each partition is to us:
 
 | Offset | Size | Partition | Use |

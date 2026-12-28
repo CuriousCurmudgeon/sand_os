@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 // Pebble Time 2: the stock 32 MiB layout, as PebbleOS's own firmware
-// uses it (pebble/boards/obelix.overlay): bootloader, two firmware slots,
+// uses it (pebble/apps/normal/boards/obelix.overlay): bootloader, two firmware slots,
 // two system-resource banks, recovery firmware, then "filesystem" (PFS),
 // which holds settings and installed app packs. Keeping the stock layout
 // means the stock bootloader and recovery firmware stay untouched and
@@ -11,7 +11,7 @@
 	partitions {
 		/delete-node/ partition@10000;
 
-		// Copied from ../pebbleos/pebble/boards/flash-32m.dtsi (not on
+		// Copied from ../pebbleos/pebble/apps/normal/boards/flash-32m.dtsi (not on
 		// an out-of-tree app's include path). Keep in sync.
 		partition@10000 {
 			label = "bootloader";

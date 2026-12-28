@@ -75,7 +75,7 @@ endmenu
 
 # Boards with PBLBOOT (obelix) have two firmware slots and no "code"
 # partition. Link for a slot as PebbleOS's own firmware does
-# (pebble/Kconfig), so the stock bootloader runs the image in place.
+# (pebble/apps/common/Kconfig), so the stock bootloader runs the image in place.
 config FLASH_OFFSET
     default $(dt_partition_offset,firmware-slot-1) if POS_PBLBOOT && FIRMWARE_SLOT = 1
     default $(dt_partition_offset,firmware-slot-0) if POS_PBLBOOT

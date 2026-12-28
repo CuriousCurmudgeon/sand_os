@@ -1,6 +1,6 @@
 /*
  * The reset keys: a way out of the firmware that needs neither the VM nor
- * Bluetooth, as in PebbleOS's own firmware (pebble/src/system/reset_keys.c,
+ * Bluetooth, as in PebbleOS's own firmware (pebble/apps/common/system/reset_keys.c,
  * which our firmware does not include).
  *
  *   Back + Select held 5 s         reboot

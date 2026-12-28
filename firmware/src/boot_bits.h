@@ -10,7 +10,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-/* As pblboot and PebbleOS's firmware (pebble/system/bootbits.h) number them. */
+/* As pblboot and PebbleOS's firmware (pebble/include/pebble/boot/bootbit.h) number them. */
 #define POS_BOOT_BIT_INITIALIZED (1u << 0)
 #define POS_BOOT_BIT_SOFTWARE_FAILURE_OCCURRED (1u << 9)
 #define POS_BOOT_BIT_RESET_LOOP_MASK (7u << 11)

@@ -2,7 +2,7 @@
  * pos_power: backlight, vibration motor, charger.
  *
  *   pos_power:backlight(Brightness) -> ok | {error, Errno}   0..100
- *   pos_power:vibe(Strength) -> ok | {error, Errno}          -100..100, 0 stops
+ *   pos_power:vibe(Strength) -> ok | {error, Errno}          0..100, 0 stops
  *   pos_power:battery() -> {MilliVolts, MicroAmps, MilliCelsius, Status, Plugged}
  *                        | {error, Errno}
  *       MicroAmps is positive while discharging. Status is unknown | full |
@@ -19,8 +19,8 @@
 #ifdef CONFIG_BACKLIGHT
 #include <pbl/drivers/backlight.h>
 #endif
-#ifdef CONFIG_VIBE
-#include <pbl/drivers/vibe.h>
+#ifdef CONFIG_HAPTICS
+#include <pbl/drivers/haptics.h>
 #endif
 #ifdef CONFIG_CHARGER
 #include <pbl/drivers/power/charger.h>
@@ -70,12 +70,12 @@ static term nif_backlight(Context *ctx, int argc, term argv[])
 static term nif_vibe(Context *ctx, int argc, term argv[])
 {
     UNUSED(argc);
-    if (!term_is_integer(argv[0]) || term_to_int(argv[0]) < -100 || term_to_int(argv[0]) > 100) {
+    if (!term_is_integer(argv[0]) || term_to_int(argv[0]) < 0 || term_to_int(argv[0]) > 100) {
         RAISE_ERROR(BADARG_ATOM);
     }
-#ifdef CONFIG_VIBE
-    int8_t strength = (int8_t) term_to_int(argv[0]);
-    return result(ctx, strength == 0 ? pbl_vibe_stop(VIBE) : pbl_vibe_start(VIBE, strength));
+#ifdef CONFIG_HAPTICS
+    uint8_t strength = (uint8_t) term_to_int(argv[0]);
+    return result(ctx, strength == 0 ? pbl_haptics_off(HAPTICS) : pbl_haptics_on(HAPTICS, strength));
 #else
     return result(ctx, -134);
 #endif

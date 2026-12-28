@@ -48,9 +48,11 @@ git -C ../atomvm fetch --unshallow
 
 ## 4. PebbleOS SDK (ARM toolchain, QEMU, sftool)
 
-Installs into `~/pebbleos-sdk-<version>` (0.1.17 at M0), no sudo. PebbleOS
-from `2ec5be2a3` on (the `qemu_pebble` board) needs 0.1.19 or later, whose QEMU
-has the `pebble` machine; `tools/env.sh` uses the newest SDK installed:
+Installs into `~/pebbleos-sdk-<version>`, no sudo. PebbleOS refuses an SDK
+older than its `SDK_VERSION` file says (0.1.21 at `70b6c051b`).
+`tools/env.sh` uses the newest SDK installed. A build directory remembers the
+SDK it was configured with: after installing a new one, open a new shell and
+start from new build directories.
 
 ```shell
 curl -LsSf -o /tmp/pebbleos-sdk-installer.sh \

@@ -36,9 +36,11 @@ if [ -z "${build_only}" ] && [ -z "${address}" ]; then
   echo "give --address PHONE_IP (the Developer Connection's), or --build-only" >&2
   exit 2
 fi
-case "${PEBBLEOS_SDK_ROOT:-}" in
-  *0.1.1[0-8]|*0.1.[0-9]) echo "SDK ${PEBBLEOS_SDK_ROOT} is too old: open a new shell" >&2; exit 2 ;;
-esac
+need="$(cat "${PEBBLEOS_BASE}/SDK_VERSION")"; have="${PEBBLEOS_SDK_ROOT##*-}"
+if [ "$(printf '%s\n' "${need}" "${have}" | sort -V | head -1)" != "${need}" ]; then
+  echo "SDK ${PEBBLEOS_SDK_ROOT} is older than ${need}: install it (docs/building.md), open a new shell" >&2
+  exit 2
+fi
 
 watch="${root}/build/obelix_watch"; stock="${root}/build/obelix_stock"
 log="${root}/build/flash-atomvm.log"; : > "${log}"
@@ -53,7 +55,7 @@ step "2/5 our firmware for obelix@pvt"
     -DPOS_AVM="${root}/build/avm/watch.avm" && run pbl build -b "${watch}")
 
 step "3/5 stock PebbleOS resources"
-(cd "${PEBBLEOS_BASE}" && run pbl configure -b "${stock}" --board obelix@pvt \
+(cd "${PEBBLEOS_BASE}" && run pbl configure -b "${stock}" --board obelix@pvt pebble/apps/normal \
     && run pbl build -b "${stock}" && run cmake --build "${stock}" --target bundle)
 
 step "4/5 bundle"
