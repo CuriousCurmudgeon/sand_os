@@ -37,6 +37,11 @@ SRAM_END = 0x20080000
 
 PRIORITY_BANDS = {0x01: "release", 0x80: "dev"}
 
+# hw_platform numbers of the Pebble Time 2's revisions, by the hwrev of their
+# bundles (pebble/include/pebble/system/firmware_metadata.h). pvt2 has another
+# display panel than pvt.
+HW_PLATFORMS = {"obelix_dvt": 17, "obelix_pvt": 18, "obelix_pvt2": 22}
+
 DEV_CONNECTION_PORT = 9000
 INSTALL_FIRMWARE = 0x0D  # Developer Connection: install a firmware bundle
 INSTALL_TIMEOUT = 15 * 60
@@ -169,6 +174,25 @@ def check_identity(info, identity):
     return problems
 
 
+def check_hardware(info, hwrev):
+    """The bundle must be for the watch's hardware revision.
+
+    The watch does not report its revision itself, only the one its running
+    and recovery firmware were built for: both must be the bundle's.
+    """
+    want = HW_PLATFORMS.get(hwrev)
+    if want is None:
+        return [f"the bundle is for {hwrev!r}, not a known Pebble Time 2 revision"]
+    names = {number: name for name, number in HW_PLATFORMS.items()}
+    problems = []
+    for key, what in (("hardware_platform", "running"), ("recovery_platform", "recovery")):
+        got = info.get(key)
+        if got != want:
+            problems.append(f"the watch's {what} firmware is for {names.get(got, 'platform')} "
+                            f"({got}), the bundle is for {hwrev} ({want})")
+    return problems
+
+
 # --- The Pebble app's Developer Connection ----------------------------------
 
 def connect(address):
@@ -199,13 +223,14 @@ def watch_info(pebble):
         "slot": (0 if run.is_slot_0 else 1) if run.is_dual_slot else None,
         "recovery": rec.version_tag,
         "bootloader": v.bootloader_timestamp,
-        "hardware_platform": run.hardware_platform,
+        "hardware_platform": int(run.hardware_platform),
+        "recovery_platform": int(rec.hardware_platform),
     }
 
 
 def print_watch(info):
     for key in ("serial", "bt_address", "board", "running", "running_commit", "in_recovery",
-                "slot", "recovery", "bootloader", "hardware_platform"):
+                "slot", "recovery", "bootloader", "hardware_platform", "recovery_platform"):
         print(f"  {key + ':':18} {info.get(key)}")
 
 
@@ -221,8 +246,8 @@ def confirm(serial, action):
 def install_bundle(address, path, identity):
     """Have the Pebble app install the bundle, then follow it to the end.
 
-    The watch the phone is connected to is checked against the dev watch
-    right before sending. The app then reboots the watch into PRF when needed
+    The watch the phone is connected to is checked against the dev watch and
+    the bundle's hardware revision right before sending. The app then reboots the watch into PRF when needed
     and installs over Bluetooth. The connection may drop while the watch
     reboots; the tool reconnects to the app only to hear the result (our
     firmware has no Bluetooth, so the watch is not asked again).
@@ -237,6 +262,7 @@ def install_bundle(address, path, identity):
         data = f.read()
     pebble, info = connect(address)
     problems = check_identity(info, identity)
+    problems += check_hardware(info, check_bundle(path)[0].get("hwrev"))
     if problems:
         raise Refused("; ".join(problems))
 

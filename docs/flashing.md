@@ -39,6 +39,11 @@ Before anything is sent, `install.py` checks that:
   it is not linked for slot 1 or another board;
 - the watch the app is connected to has the recorded serial and Bluetooth
   address;
+- its running and recovery firmware are for the bundle's hardware revision
+  (`hardware_platform` and `recovery_platform`: 18 is `obelix@pvt`, 22 is
+  `obelix@pvt2`, which has another display panel). The watch reports what its
+  firmware was built for, not what the hardware is: a pvt2 watch running a
+  pvt build would pass;
 - you type the last 4 characters of that serial.
 
 `make-bundle.py`, run by `flash-atomvm.sh`, also refuses a firmware build
@@ -158,3 +163,6 @@ tools/pt2/fake-phone.py localhost:23456 &
 tools/pt2/identify.py --address localhost --save
 tools/pt2/install.py --address localhost --dry-run build/obelix_watch/normal_obelix_pvt_atomvm-*_slot0.pbz
 ```
+
+It passes the emulator off as an `obelix@pvt`. With `FAKE_HW_PLATFORM=22` it
+is an `obelix@pvt2`, and `install.py` must refuse.

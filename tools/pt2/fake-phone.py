@@ -11,6 +11,10 @@ It relays Pebble protocol packets between the websocket and the emulated
 watch's console, as the app relays them over Bluetooth. An install request
 (a firmware bundle) is only acknowledged, never installed: it logs the
 bundle's size and answers success, or failure with FAKE_INSTALL=fail.
+
+The emulated watch is passed off as an obelix@pvt, the hardware our bundles
+are for. FAKE_HW_PLATFORM=22 makes it an obelix@pvt2, which install.py must
+refuse.
 """
 
 import asyncio
@@ -24,6 +28,21 @@ from pblconsole.link import ConsoleLink
 from pblconsole.protocol import FrameTransport
 
 RELAY_FROM_WATCH, RELAY_TO_WATCH, APP_LOG, INSTALL_STATUS, INSTALL_FIRMWARE = 0, 1, 2, 5, 0x0D
+
+# In a version response (endpoint 16, command 1), after the 4 byte packet
+# header: the hw_platform of the running and of the recovery firmware.
+VERSION_RESPONSE = b"\x00\x10\x01"
+HW_PLATFORM_OFFSETS = (4 + 46, 4 + 46 + 47)
+HW_PLATFORM = int(os.environ.get("FAKE_HW_PLATFORM", "18"))
+
+
+def as_watch(packet):
+    if packet[2:5] != VERSION_RESPONSE:
+        return packet
+    packet = bytearray(packet)
+    for offset in HW_PLATFORM_OFFSETS:
+        packet[offset] = HW_PLATFORM
+    return bytes(packet)
 
 
 def main():
@@ -45,7 +64,7 @@ def main():
         while True:
             _, packet = watch.read_packet()
             for ws in list(clients):
-                asyncio.run_coroutine_threadsafe(ws.send(bytes([RELAY_FROM_WATCH]) + packet), loop)
+                asyncio.run_coroutine_threadsafe(ws.send(bytes([RELAY_FROM_WATCH]) + as_watch(packet)), loop)
 
     async def serve(ws):
         clients.add(ws)

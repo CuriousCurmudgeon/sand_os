@@ -49,6 +49,10 @@ def main():
     if problems:
         raise pt2lib.Refused("the connected watch is not the dev watch: " + "; ".join(problems))
     print("It is the recorded dev watch.")
+    problems = pt2lib.check_hardware(info, summary.get("hwrev"))
+    if problems:
+        raise pt2lib.Refused("the bundle is for other hardware: " + "; ".join(problems))
+    print(f"The bundle is for its hardware revision, {summary['hwrev']}.")
 
     if args.dry_run:
         print("\nDry run: all checks passed, nothing sent.")
