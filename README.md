@@ -39,7 +39,7 @@ Quick start (after [docs/building.md](docs/building.md)):
 tools/run-elixir.sh Watch elixir/watch 10        # the watch, headless
 SHOTS=5 KEYS=3:select tools/run-elixir.sh Watch elixir/watch 6   # with a screenshot
 tools/run-erlang-tests.sh                        # AtomVM's test suite on the emulator
-(cd elixir/sandos && mix test)                      # host tests
+(cd elixir/sand_os && mix test)                      # host tests
 
 # Play the phone: ping, versions, time, a notification; then install an app
 CONSOLE_PORT=23456 tools/qemu-headless.sh build/qemu_watch 30 &
@@ -54,7 +54,7 @@ This repo expects its sibling checkouts:
 
 ```
 dev/
-├── sandos/          this repo (spec, firmware, Elixir system and apps, tools)
+├── sand_os/         this repo (spec, firmware, Elixir system and apps, tools)
 ├── pebbleos/        coredevices/PebbleOS
 └── atomvm/          atomvm/AtomVM
 ```

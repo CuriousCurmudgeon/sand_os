@@ -14,7 +14,7 @@ defmodule SandOS.Installer do
 
   @compile {:no_warn_undefined, [:sandos_storage, :atomvm]}
 
-  @key {:sandos, :installed}
+  @key {:sand_os, :installed}
 
   @doc "Installed pack names, e.g. [\"Elixir.MyFace.avm\"]."
   def installed, do: SandOS.Storage.get(@key, [])

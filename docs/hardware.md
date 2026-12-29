@@ -14,7 +14,7 @@ First flash, 2026-12-28, `main` without Bluetooth:
   framebuffer during a flush, while the display driver holds the pixels
   converted in place. Fixed, and gone on the watch. The emulator's
   display converts nothing, so it does not show this;
-  `elixir/sandos/test/display_test.exs` checks the rule instead.
+  `elixir/sand_os/test/display_test.exs` checks the rule instead.
 - **No touch**: nothing turned the touchscreen on (`pbl_touch_enable`). Fixed,
   and works on the watch.
 - **The clock showed UTC**: the RTC keeps UTC, and without the phone nothing

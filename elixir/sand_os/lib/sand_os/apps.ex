@@ -43,7 +43,7 @@ defmodule SandOS.Apps do
     installed = SandOS.Installer.load_installed()
     faces = Keyword.get(opts, :watchfaces, [Keyword.fetch!(opts, :watchface)])
     faces = faces ++ for(m <- installed, SandOS.App.type(m) == :watchface, do: m)
-    chosen = SandOS.Storage.get({:sandos, :watchface})
+    chosen = SandOS.Storage.get({:sand_os, :watchface})
     face = if chosen in faces, do: chosen, else: Keyword.fetch!(opts, :watchface)
 
     state = %{
@@ -78,7 +78,7 @@ defmodule SandOS.Apps do
   end
 
   def handle_cast({:set_watchface, module}, state) do
-    :ok = SandOS.Storage.put({:sandos, :watchface}, module)
+    :ok = SandOS.Storage.put({:sand_os, :watchface}, module)
     state = close_app(state)
     state = stop_face(state)
     {:noreply, start_face(%{state | watchface: module, face_restarts: []})}

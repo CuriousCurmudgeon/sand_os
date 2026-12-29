@@ -3,7 +3,7 @@ defmodule SandOS.MixProject do
 
   def project do
     [
-      app: :sandos,
+      app: :sand_os,
       version: "0.1.0",
       elixir: "~> 1.17",
       # AtomVM brings its own protocol implementations (exavmlib).

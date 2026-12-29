@@ -35,7 +35,7 @@ rebar 3.28.0
 
 ```
 dev/
-├── sandos/          this repo
+├── sand_os/         this repo
 ├── pebbleos/        https://github.com/coredevices/PebbleOS
 └── atomvm/          https://github.com/atomvm/AtomVM
 ```

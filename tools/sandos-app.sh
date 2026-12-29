@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build an installable app pack from a mix project that depends on sandos.
+# Build an installable app pack from a mix project that depends on sand_os.
 #
 #   tools/sandos-app.sh MIX_PROJECT_DIR ENTRY_MODULE
 #   tools/sandos-app.sh elixir/examples/big_seconds BigSeconds

@@ -8,7 +8,7 @@ reasons are in [SPEC.md](../SPEC.md). This page describes the code.
 │ watch/          the image: Watch.start/0 → SandOS.run(watchface:, apps: ...) │
 │ apps/           Clock.Digital, Clock.Analog, Stopwatch, SysInfo, CrashTest,  │
 │                 HardwareTest, Jira (AppMessage, a port of jira_pebble's app) │
-│ sandos/         the system library                                           │
+│ sand_os/        the system library                                           │
 │   SandOS.Supervisor ─┬─ SandOS.Time     wall clock, ticks, offset            │
 │                      ├─ SandOS.Power    backlight, vibration, battery        │
 │                      ├─ SandOS.Display  owns the canvas, paces flushes       │
@@ -121,7 +121,7 @@ packs load again at boot. A loaded pack currently lives in the VM heap.
 
 | Command | Checks |
 |---|---|
-| `(cd elixir/sandos && mix test)` | Pure modules on the host BEAM: codecs (against libpebble2 vectors), menu, battery curve, time; `SandOS.Display` never draws during a flush. `elixir/apps/devtools` has tests too |
+| `(cd elixir/sand_os && mix test)` | Pure modules on the host BEAM: codecs (against libpebble2 vectors), menu, battery curve, time; `SandOS.Display` never draws during a flush. `elixir/apps/devtools` has tests too |
 | `tools/run-erlang-tests.sh` | AtomVM's own erlang_tests on `qemu_pebble/m33`, with a VM heap leak check per test |
 | `tools/run-elixir.sh PlatformCheck elixir/examples/platform_check 60` | Timers, cross-thread ticks, 10,000 processes back to the heap baseline, event queue |
 | `tools/run-elixir.sh Watch elixir/watch 10` | The watch, headless. `SHOTS="3 5"` screenshots, `KEYS="4:select 5:touch=20,30"` presses buttons and touches, `KEEP_FLASH=1` keeps settings. |

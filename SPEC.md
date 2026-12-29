@@ -162,7 +162,7 @@ them we reuse.
 ### 4.1 Repo layout
 
 ```
-sandos/
+sand_os/
 ├── SPEC.md
 ├── firmware/              PebbleOS application (out of tree)
 │   ├── CMakeLists.txt     find_package(PebbleOS); builds libAtomVM from ../atomvm
@@ -172,8 +172,8 @@ sandos/
 │   ├── platform/          AtomVM platform "pebbleos" (upstreamable to AtomVM)
 │   └── bindings/          NIFs/ports
 ├── elixir/                mix projects
-│   ├── sandos/            the system: supervisors and services (SandOS.*)
-│   ├── sandos_ui/         drawing API, widgets, fonts (SandOS.UI.*)
+│   ├── sand_os/           the system: supervisors and services (SandOS.*)
+│   ├── sand_os_ui/        drawing API, widgets, fonts (SandOS.UI.*)
 │   ├── apps/              built-in launcher, watchfaces, settings app
 │   └── examples/          small programs used as tests (hello, …)
 ├── tools/                 env, emulator runner, AVM pack builder, app installer
@@ -189,8 +189,8 @@ them as a branch in `../atomvm` and keep them upstreamable.
 1. PebbleOS boots the kernel, drivers and logging, then calls our `main()`
    on the main thread.
 2. `main()` sets up the AtomVM `GlobalContext`. It registers the system
-   pack (`sandos.avm`: AtomVM's `estdlib`, `eavmlib` and `exavmlib`, then
-   `sandos`, `sandos_ui` and the built-in apps), memory-mapped from a flash
+   pack (`sand_os.avm`: AtomVM's `estdlib`, `eavmlib` and `exavmlib`, then
+   `sand_os`, `sand_os_ui` and the built-in apps), memory-mapped from a flash
    partition, so code costs no RAM. It then spawns `SandOS.start/0`.
 3. The main thread then runs the AtomVM scheduler for the rest of the
    watch's life.
@@ -376,7 +376,7 @@ Each milestone has an exit check that can be shown or demonstrated.
 
 **M9: Installable apps + developer tooling**
 - Put Bytes install into `apps` slots.
-- `mix sandos.install`: a mix project → installable app → pushed through the
+- `mix sand_os.install`: a mix project → installable app → pushed through the
   phone or the debug link.
 - *Exit:* someone new follows `README.md` and installs their own
   watchface.
@@ -449,7 +449,7 @@ Each milestone has an exit check that can be shown or demonstrated.
    exists (`drivers/hrm`) and what's nonfree?
 8. **Elixir on AtomVM.** Which `exavmlib` gaps (`String`, `Task`,
    `Registry`, …) do we hit first, and do we fill them in `exavmlib` or in
-   `sandos`? Does `mix` with ExAtomVM fit our build, or do we keep our own
+   `sand_os`? Does `mix` with ExAtomVM fit our build, or do we keep our own
    pack script?
 9. **Upstream relationship.** Tell Core Devices early. Small fixes we need
    in PebbleOS (driver APIs, out-of-tree board overlays) should go upstream
@@ -465,7 +465,7 @@ Each milestone has an exit check that can be shown or demonstrated.
 | PebbleOS API churn (very active repo) | Rebase cost | Out-of-tree app. Pin a PebbleOS commit, bump on purpose. Small surface (public `include/pbl/` APIs only). |
 | Bricking during flash | High | PRF + `sftool` restore documented and tested at M3 before any risky change. Never write the PRF slot. |
 | AtomVM gaps (OTP behaviours, stdlib coverage) | Dev cost | AtomVM ships `gen_server`, `supervisor`, `gen_statem`. Contribute missing pieces upstream. |
-| `exavmlib` is a partial Elixir stdlib | Dev cost, surprises at runtime | Run everything on host AtomVM before the emulator. Keep needed shims in `sandos` and send them upstream to `exavmlib`. |
+| `exavmlib` is a partial Elixir stdlib | Dev cost, surprises at runtime | Run everything on host AtomVM before the emulator. Keep needed shims in `sand_os` and send them upstream to `exavmlib`. |
 
 ## 9. References
 
