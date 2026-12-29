@@ -1,6 +1,11 @@
 /*
  * AtomVM platform for PebbleOS: the sys.h contract on the pbl kernel.
  *
+ * Parts adapted from AtomVM's rp2 and emscripten platforms and from its
+ * portnifloader.c:
+ * Copyright 2019-2022 Davide Bettio <davide@uninstall.it>
+ * Copyright 2022-2023 Paul Guyot <pguyot@kallisys.net>
+ *
  * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
  */
 

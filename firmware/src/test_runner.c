@@ -9,6 +9,9 @@
  * On top of upstream, every test is checked for VM heap leaks: the heap
  * must be back to where it was once the GlobalContext is destroyed.
  *
+ * Parts adapted from AtomVM's tests/test.c:
+ * Copyright 2017 Davide Bettio <davide@uninstall.it>
+ *
  * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
  */
 

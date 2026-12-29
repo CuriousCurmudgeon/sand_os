@@ -439,7 +439,8 @@ Each milestone has an exit check that can be shown or demonstrated.
    *Partly answered:* the canvas draws PebbleOS's PBF fonts (Gothic,
    Bitham, Leco) in place from flash. They sit in the Apache-2.0 main repo,
    not the nonfree submodule, with no license file of their own: confirm
-   with Core Devices before shipping.
+   with Core Devices before shipping. See
+   [docs/licensing.md](docs/licensing.md).
 6. **Code-size tuning.** Which AtomVM features (bigints, floats, maps
    size, `ets`, crypto) can we turn off to save flash and RAM?
    *At M8:* firmware ~1 MB of flash, of which the system pack is ~500 KB

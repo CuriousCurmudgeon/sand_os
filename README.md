@@ -5,6 +5,9 @@ running as the application on [PebbleOS](https://github.com/coredevices/PebbleOS
 kernel and drivers. Sand is what lies between a pebble and an atom. It replaces the stock watch firmware, with the UI,
 apps and services written in Elixir.
 
+Unofficial: not made or endorsed by Core Devices, the makers of the watch.
+Flashing it is at your own risk.
+
 Status: working in the emulator (`qemu_pebble/m33`); first boots on a watch
 ([what works there](docs/hardware.md#seen-on-the-dev-watch)). See
 [SPEC.md](SPEC.md) and [docs/building.md](docs/building.md).
@@ -58,3 +61,9 @@ dev/
 ├── pebbleos/        coredevices/PebbleOS
 └── atomvm/          atomvm/AtomVM
 ```
+
+## License
+
+Apache-2.0: see [LICENSE](LICENSE) and [NOTICE](NOTICE). Built firmware contains
+parts under other licences, and should not be published yet: see
+[docs/licensing.md](docs/licensing.md).

@@ -39,8 +39,9 @@ Done with its commit and date; what we learned goes on that day's page.
 - [ ] Run app packs from flash instead of loading them into RAM (SPEC Q1).
 - [ ] Send our AtomVM changes upstream
       ([atomvm-patches.md](../atomvm-patches.md)).
-- [ ] Before giving anyone a build: the licences of the fonts and of the
-      nonfree parts ([hardware.md](../hardware.md#hazards)).
+- [ ] Before giving anyone a build: replace the fonts with openly licensed
+      ones, also in the resource pack, or get a clear answer about them, and ship the notices
+      ([licensing.md](../licensing.md)).
 
 ## Parity with stock PebbleOS
 
@@ -150,13 +151,13 @@ again later.
 ## Done
 
 - [x] Pebble iOS app connects, sets the clock, and reconnects after the
-      phone's Bluetooth was off, out of range, and after a reboot (`626f715`,
+      phone's Bluetooth was off, out of range, and after a reboot (`6ce6248`,
       2026-12-29)
-- [x] Charge the battery (`5dbc5dd`, 2026-12-29)
-- [x] Hourly sleep log (`a8c8fbd`, 2026-12-29)
-- [x] Deep sleep (`72e9c93`, 2026-12-28)
-- [x] Shake threshold, time zone kept across reboots (`e986423`, 2026-12-28)
-- [x] Torn frames and touch; hardware test app (`45f78f7`, 2026-12-28)
+- [x] Charge the battery (`062003a`, 2026-12-29)
+- [x] Hourly sleep log (`0674e55`, 2026-12-29)
+- [x] Deep sleep (`4bcc750`, 2026-12-28)
+- [x] Shake threshold, time zone kept across reboots (`627892d`, 2026-12-28)
+- [x] Torn frames and touch; hardware test app (`3b36606`, 2026-12-28)
 - [x] First flash of the dev watch (2026-12-28)
 
 ## Details

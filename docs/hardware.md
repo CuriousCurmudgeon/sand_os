@@ -248,9 +248,6 @@ image of the build: use `--image app` only.
   running in slot 0. PRF always writes slot 0. Keep ours in slot 0.
 - **Low battery.** Below 3.3 V the bootloader won't boot. Charge before
   flashing.
-- **Licensing.** The obelix build includes the CST816 touch controller
-  firmware and Nordic's fuel gauge library with the battery's model, both from
-  PebbleOS's `third_party/nonfree`, as stock firmware does. Nordic's licence
-  allows use only with a Nordic chip (the watch's nPM1300), so the emulator
-  goes without, and wants its notice with binaries distributed other than for
-  one. Like the fonts (SPEC Q5), confirm before distributing images.
+- **Licensing.** Don't publish built images yet: see
+  [licensing.md](licensing.md). The emulator goes without Nordic's fuel gauge
+  library, whose licence allows use only with a Nordic chip.

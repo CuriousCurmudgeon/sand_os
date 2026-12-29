@@ -11,6 +11,8 @@
  * not counted as a firmware failure. 5 s stays well below the PMIC's own
  * long press on Back (~8-11 s), which restarts the watch.
  *
+ * Adapted from PebbleOS's:
+ * SPDX-FileCopyrightText: 2026 Core Devices LLC
  * SPDX-License-Identifier: Apache-2.0
  */
 

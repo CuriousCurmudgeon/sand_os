@@ -1,0 +1,24 @@
+SandOS
+Copyright 2026 Brian Meeker
+
+Licensed under the Apache License, Version 2.0 (see LICENSE), except where a
+file or directory says otherwise.
+
+This repository contains code adapted from:
+
+- AtomVM (https://github.com/atomvm/AtomVM)
+  Copyright 2017-2022 Davide Bettio
+  Copyright 2022-2023 Paul Guyot
+  Apache-2.0 OR LGPL-2.1-or-later, used here under Apache-2.0
+  In firmware/platform/sys.c and firmware/src/test_runner.c
+
+- PebbleOS (https://github.com/coredevices/PebbleOS)
+  Copyright 2026 Core Devices LLC
+  Apache-2.0
+  In firmware/src/reset_keys.c and firmware/boards/obelix.overlay
+
+and, unmodified:
+
+- TLSF (https://github.com/mattconte/tlsf)
+  Copyright (c) 2006-2016, Matthew Conte
+  BSD-3-Clause, see firmware/third_party/tlsf/tlsf.h
