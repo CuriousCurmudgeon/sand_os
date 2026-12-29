@@ -13,8 +13,8 @@ Done with its commit and date; what we learned goes on that day's page.
 - [ ] **Check the battery percentage** on the watch: that it falls evenly over
       a day. It reached 100 % on the charger, without jumping.
       [Details](#battery-percentage)
-- [ ] **Bluetooth on the watch's radio.** Branch `bluetooth` is rebased and
-      built: flash it, pair with the phone app. [Details](#bluetooth)
+- [ ] **An hour connected to the phone, then a night:** the Sleep log and the
+      battery's voltage. [Details](#bluetooth)
 - [ ] Look at the loading screen on the watch: colours, whether
       the sand runs smoothly, and how long it stays.
 
@@ -22,12 +22,11 @@ Done with its commit and date; what we learned goes on that day's page.
 
 - [ ] Install over Bluetooth from our own firmware, without going through the
       recovery firmware first.
-- [ ] Measure what Bluetooth costs in power.
-- [ ] Notifications from the phone, for a full day (M8).
+- [ ] Notifications from the phone, for a full day (M8). From an iPhone they
+      need ANCS, see [Parity](#phone-and-notifications).
 - [ ] Lower `CONFIG_SANDOS_IDLE_CURRENT_UA` once the drain is fixed.
 - [ ] Make the `tools/pt2` scripts give up with a message when the phone does
       not answer, instead of hanging.
-- [ ] Show the battery on the watchface (M5).
 - [ ] **Buttons go dead if `SandOS.Input` restarts**, and the screen freezes if
       `SandOS.Display` does. Found by reading, not reproduced yet.
       [Details](#focus-lost-on-restart)
@@ -38,16 +37,121 @@ Done with its commit and date; what we learned goes on that day's page.
 - [ ] Rehearse the bootloader's own way into recovery (Back + Up + Select while
       booting) on the watch.
 - [ ] Run app packs from flash instead of loading them into RAM (SPEC Q1).
-- [ ] Light sensor: backlight only when it is dark (M5).
-- [ ] Alarms, music control, quiet time (M10).
-- [ ] Battery life of at least 7 days (M10).
 - [ ] Send our AtomVM changes upstream
       ([atomvm-patches.md](../atomvm-patches.md)).
 - [ ] Before giving anyone a build: the licences of the fonts and of the
       nonfree parts ([hardware.md](../hardware.md#hazards)).
 
+## Parity with stock PebbleOS
+
+What stock has on a Pebble Time 2 and we don't, from its source at `70b6c051b`
+(its app registry, settings menus, services and `obelix.conf`) against ours on
+2026-12-29. Demo and factory apps are left out. Groups are in a suggested
+order: the first one is what most of the others need.
+
+### Groundwork
+
+- [ ] Draw bitmaps and icons; the canvas has only shapes and text.
+- [ ] Animations and transitions between screens.
+- [ ] The common UI parts: status bar, scrolling text, action menu, option
+      list, dialogs, number and time pickers, progress. We have a list menu.
+- [ ] Popups that queue by priority and return to what was open: calls, alarms,
+      reminders, notifications.
+- [ ] Wake up at a set time for alarms, reminders and apps, also after a
+      reboot.
+- [ ] Keep more data in flash: notifications, pins, alarms.
+- [ ] The rest of BlobDB: we take notifications only. Also pins, apps,
+      reminders, weather, iOS notification settings, preferences, contacts,
+      app glances and settings; and BlobDB2, by which the watch sends
+      its own changes to the phone.
+- [ ] Report the capabilities we have to the phone; we report none.
+- [ ] Emoji and non-Latin text, languages and language packs.
+
+### Phone and notifications
+
+- [ ] **iPhone notifications (ANCS).** PebbleOS has a client, off in our build.
+- [ ] Actions on a notification: dismiss on the phone too, reply, mute an app.
+      Needs the timeline action endpoint, and ANCS actions for an iPhone.
+- [ ] Canned, emoji and dictated replies.
+- [ ] Notifications as stock shows them: app icons and colours, images, time,
+      grouping by sender, timeout, kept across reboots, clear all.
+- [ ] Phone calls: who calls, accept, decline.
+- [ ] Hands-free calls over Bluetooth Classic, with sound on the watch, and the
+      phone's contacts.
+- [ ] Tell the phone our battery level (the Bluetooth battery service is off in
+      our build).
+- [ ] Vibrate when the phone disconnects.
+- [ ] Our own watchfaces and apps in the phone app: listing, ordering and
+      starting them.
+- [ ] Endpoints for the phone app's tools: screenshots, app and system logs,
+      getting files (core dumps), data logging, remote input.
+
+### Apps
+
+We have a launcher, notifications, Bluetooth, two watchfaces, and three apps
+that are not among stock's: stopwatch, system information, Jira.
+
+- [ ] **Settings.** Its parts are [below](#settings).
+- [ ] **Alarms:** once, weekdays, weekends, chosen days; snooze; smart alarm.
+- [ ] **Music:** what plays, play/pause, skip, volume. AMS for an iPhone (a
+      client is in PebbleOS), the music endpoint for the rest.
+- [ ] **Timeline,** future and past, with pins, reminders and a peek at what is
+      next on the watchface (Quick View).
+- [ ] **Weather,** from the phone.
+- [ ] **Watchfaces:** a chooser of its own; ours are at the end of the launcher.
+- [ ] **Send Text.**
+- [ ] Watchfaces like stock's TicToc and Kickstart, without the health data.
+- [ ] Battery on the watchface (M5).
+- [ ] Launcher: icons, app glances, the order chosen on the phone.
+- [ ] Quick launch: hold or tap a button on the watchface to open an app, with
+      its setup.
+- [ ] Toggles for quick launch: quiet time, airplane mode, backlight, wake on
+      motion, touch.
+
+### Settings
+
+- [ ] Date and time: 12/24 h, set by hand or by the phone, time zone. We keep
+      the zone's offset only, so summer time changes when the phone says so.
+- [ ] Notifications: which ones to allow, text size, timeout, style.
+- [ ] Sounds and vibrations: a pattern per kind, strength, speaker volume and
+      mute, hourly notice.
+- [ ] Quiet time: by hand, on a schedule, during calendar events.
+- [ ] Display: brightness, timeout, wake on motion and touch, text size,
+      orientation (left-handed), touch.
+- [ ] Themes: accent colour, dark mode and its schedule.
+- [ ] Quick launch and timeline.
+- [ ] System: information, motion sensitivity, stand-by, shut down, factory
+      reset, legal notices.
+
+### Hardware and system
+
+- [ ] Light sensor: backlight only when it is dark (M5), and brightness that
+      follows the light.
+- [ ] Speaker: alarm tones and notification sounds.
+- [ ] Microphone: dictation through the phone.
+- [ ] Vibration strength and stock's patterns.
+- [ ] Compass, with calibration.
+- [ ] Airplane mode.
+- [ ] Low battery: a warning, and at 4 % the bare low-power watchface.
+- [ ] Doing less while the watch lies still.
+- [ ] Crashes: core dumps kept and sent to the phone.
+- [ ] Touch throughout: scrolling, swipes and taps, with haptics.
+- [ ] Battery life of at least 7 days (M10).
+
+### Out of scope
+
+Decided on 2026-12-29, as [SPEC.md](../../SPEC.md#non-goals) has it. To look at
+again later.
+
+- Health: steps, sleep, heart rate, SpO2, workouts, and stock's Health and
+  Workout apps.
+- Running existing Pebble apps and watchfaces, C and JavaScript.
+
 ## Done
 
+- [x] Pebble iOS app connects, sets the clock, and reconnects after the
+      phone's Bluetooth was off, out of range, and after a reboot (`626f715`,
+      2026-12-29)
 - [x] Charge the battery (`5dbc5dd`, 2026-12-29)
 - [x] Hourly sleep log (`a8c8fbd`, 2026-12-29)
 - [x] Deep sleep (`72e9c93`, 2026-12-28)
@@ -85,8 +189,10 @@ It no longer jumps when the charger is connected.
 
 ### Bluetooth
 
-Works in the emulator; never tried on the watch's radio. Open: whether the
-official app accepts our firmware (SPEC Q3).
+Works on the watch with the Pebble iOS app, which accepts our firmware (SPEC
+Q3) once it gets the case's colour, the running app, the recovery firmware's
+version and our slot. Open: what it costs in power, and whether the app starts
+updates by itself with automatic updates on: it should not, by its source.
 
 ### Focus lost on restart
 
