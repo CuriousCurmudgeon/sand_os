@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><title>SandOS</title>
+<defs><clipPath id="g"><path d="M36 24 V34 C36 51 59.500 54 59.500 64 C59.500 74 36 77 36 94 V104 H92 V94 C92 77 68.500 74 68.500 64 C68.500 54 92 51 92 34 V24 Z"/></clipPath></defs>
+<rect width="128" height="128" rx="28" fill="#000055"/>
+<path d="M36 24 V34 C36 51 59.500 54 59.500 64 C59.500 74 36 77 36 94 V104 H92 V94 C92 77 68.500 74 68.500 64 C68.500 54 92 51 92 34 V24 Z" fill="#0055AA"/>
+<g clip-path="url(#g)" fill="#FFAA00"><path d="M30 43 Q64 51 98 43 V64 H30Z"/><rect x="62" y="60" width="4" height="44"/>
+<path d="M30 106 V97 C46 95 55 80 64 80 C73 80 82 95 98 97 V106Z"/></g>
+<path d="M36 24 V34 C36 51 59.500 54 59.500 64 C59.500 74 36 77 36 94 V104 H92 V94 C92 77 68.500 74 68.500 64 C68.500 54 92 51 92 34 V24 Z" fill="none" stroke="#AAFFFF" stroke-width="5"/>
+<path d="M44.500 33 C44.500 41 48 44.500 52 47.500 M44.500 95 C44.500 90 46 87 48 85" fill="none" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round"/>
+<g fill="#FFFFFF"><rect x="24" y="11" width="80" height="14" rx="7"/><rect x="24" y="103" width="80" height="14" rx="7"/></g>
+<path d="M31 21.500 H97 M31 113.500 H97" stroke="#AAAAAA" stroke-width="3" stroke-linecap="round"/>
+</svg>

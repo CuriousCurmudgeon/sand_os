@@ -14,6 +14,8 @@ Done with its commit and date; what we learned goes on that day's page.
       [Details](#battery-percentage)
 - [ ] **Bluetooth on the watch's radio.** Branch `bluetooth` is rebased and
       built: flash it, pair with the phone app. [Details](#bluetooth)
+- [ ] Look at the loading screen on the watch: colours, whether
+      the sand runs smoothly, and how long it stays.
 
 ## Next
 

@@ -39,6 +39,9 @@
 
 #include <pbl/drivers/display.h>
 #include <pbl/kernel/malloc.h>
+#include <pbl/kernel/thread.h>
+#include <pbl/kernel/time.h>
+#include <pbl/kernel/work.h>
 
 #include <context.h>
 #include <defaultatoms.h>
@@ -407,6 +410,127 @@ static bool render_one(GlobalContext *glb, term cmd)
     return false;
 }
 
+// ---- Loading screen ----------------------------------------------------------
+
+// An hourglass and the name, from start-up until the first drawing from
+// Elixir. The main thread is busy loading: the frames are drawn from the high
+// priority work queue. The picture and the sand's levels are made by
+// tools/make-splash.py.
+#define SPLASH_SIZE 120
+#define SPLASH_BACKGROUND 0xC1 // #000055, as the picture's
+#define SPLASH_INSIDE 0xC6 // the inside of the glass: where sand can be
+#define SPLASH_SAND 0xF8
+#define SPLASH_TEXT 0xFF
+#define SPLASH_FRAME_MS 66
+#define SPLASH_MAX_FRAMES 150 // 10 s: then hold still, so the SoC can sleep
+extern const uint8_t splash_start[];
+extern const uint8_t splash_end[];
+
+static void splash_work(struct pbl_work *work);
+static PBL_DELAYED_WORK_DEFINE(s_splash_work, splash_work);
+static bool s_splash;
+static int s_splash_x, s_splash_y;
+static unsigned s_splash_frame;
+
+static void splash_draw(void)
+{
+    size_t frames = (size_t) (splash_end - splash_start - SPLASH_SIZE * SPLASH_SIZE) / 2;
+    size_t f = s_splash_frame % frames;
+    const uint8_t *levels = &splash_start[SPLASH_SIZE * SPLASH_SIZE + 2 * f];
+    bool falling = f != frames - 1;
+    for (int y = 0; y < SPLASH_SIZE; y++) {
+        const uint8_t *src = &splash_start[y * SPLASH_SIZE];
+        uint8_t *dst = &s_fb.data[(s_splash_y + y) * s_fb.pitch + s_splash_x];
+        bool above = y < SPLASH_SIZE / 2;
+        for (int x = 0; x < SPLASH_SIZE; x++) {
+            uint8_t c = src[x];
+            if (c == SPLASH_INSIDE) {
+                int dx = abs(2 * x - (SPLASH_SIZE - 1));
+                bool sand = above ? 2 * y + dx / 4 >= levels[0] : 2 * y - dx / 2 >= levels[1];
+                // The stream: grains that move 3 rows a frame, 4 apart.
+                bool stream = !above && falling && dx <= 3 && (y + 4 * SPLASH_MAX_FRAMES - 3 * (int) s_splash_frame % 4) % 4 != 0;
+                if (sand || stream) {
+                    c = SPLASH_SAND;
+                }
+            }
+            dst[x] = c;
+        }
+    }
+}
+
+static void splash_updated(int status, void *arg)
+{
+    UNUSED(status);
+    UNUSED(arg);
+}
+
+static void splash_work(struct pbl_work *work)
+{
+    UNUSED(work);
+    // The display may be using the frame: leave it alone until it is done.
+    if (!pbl_display_update_in_progress(DISPLAY)) {
+        s_splash_frame++;
+        splash_draw();
+        (void) pbl_display_update(DISPLAY, &s_fb, (uint16_t) s_splash_y,
+            (uint16_t) (s_splash_y + SPLASH_SIZE - 1), splash_updated, NULL);
+    }
+    if (s_splash_frame < SPLASH_MAX_FRAMES) {
+        pbl_delayed_work_schedule_next(&s_splash_work, pbl_ms_to_ticks(SPLASH_FRAME_MS));
+    }
+}
+
+static void splash_start_showing(void)
+{
+    static const char name[] = "SandOS";
+    if (splash_end - splash_start <= SPLASH_SIZE * SPLASH_SIZE) {
+        return;
+    }
+    const struct pbf_font *font = NULL;
+    for (size_t i = 0; i < NUM_FONTS; i++) {
+        if (s_fonts[i].ok && s_fonts[i].start == font_bitham_42_bold_start) {
+            font = &s_fonts[i].font;
+        }
+    }
+    int text_h = font ? font->max_height : 0;
+    if (s_w < SPLASH_SIZE || s_h < SPLASH_SIZE + text_h) {
+        return;
+    }
+    for (int y = 0; y < s_h; y++) {
+        memset(&s_fb.data[y * s_fb.pitch], SPLASH_BACKGROUND, s_w);
+    }
+    s_splash_x = (s_w - SPLASH_SIZE) / 2;
+    s_splash_y = (s_h - SPLASH_SIZE - text_h) / 2;
+    splash_draw();
+    if (font) {
+        size_t len = sizeof(name) - 1;
+        int w = text_width(font, (const uint8_t *) name, len);
+        draw_text((s_w - w) / 2, s_splash_y + SPLASH_SIZE, font, (const uint8_t *) name, len, SPLASH_TEXT);
+    }
+    // On the panel already: what is dirty from here on is the apps'.
+    s_dirty_y0 = INT32_MAX;
+    s_dirty_y1 = -1;
+    int ret = pbl_display_update_sync(DISPLAY, &s_fb, 0, (uint16_t) (s_h - 1));
+    if (ret != 0) {
+        printf("sandos_display: cannot show the loading screen (%d)\n", ret);
+        return;
+    }
+    s_splash = true;
+    pbl_delayed_work_schedule(&pbl_sys_workq_high, &s_splash_work, PBL_MSEC(SPLASH_FRAME_MS));
+}
+
+// Gives the frame to the apps.
+static void splash_stop(void)
+{
+    if (!s_splash) {
+        return;
+    }
+    s_splash = false;
+    pbl_delayed_work_cancel_sync(&s_splash_work);
+    while (pbl_display_update_in_progress(DISPLAY)) {
+        pbl_thread_sleep(PBL_MSEC(1));
+    }
+}
+
 static term nif_render(Context *ctx, int argc, term argv[])
 {
     UNUSED(argc);
@@ -416,6 +540,7 @@ static term nif_render(Context *ctx, int argc, term argv[])
     if (s_flushing) {
         return globalcontext_make_atom(ctx->global, ATOM_STR("\x4", "busy"));
     }
+    splash_stop();
     term l = argv[0];
     while (term_is_nonempty_list(l)) {
         if (!render_one(ctx->global, term_get_list_head(l))) {
@@ -585,6 +710,7 @@ void sandos_display_init(GlobalContext *glb)
         }
     }
     reset_clip();
+    splash_start_showing();
     s_flush_listener.handler = flush_handler;
     s_flush_listener.key = &s_flush_listener;
     sys_register_static_listener(glb, &s_flush_listener);

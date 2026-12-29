@@ -1,4 +1,4 @@
-# SandOS
+# <img src="art/icon.png" width="48" alt=""> SandOS
 
 An Elixir watch OS for the Pebble Time 2: [AtomVM](https://github.com/atomvm/AtomVM)
 running as the application on [PebbleOS](https://github.com/coredevices/PebbleOS)'s
@@ -23,7 +23,7 @@ Status: working in the emulator (`qemu_pebble/m33`); first boots on a watch
 | M9 installable apps | in the emulator: `tools/sandos-app.sh` builds a pack, `tools/sandos-install.py` sends it over Put Bytes, it shows up in the launcher and survives reboots. Packs are loaded into RAM for now (PFS cannot map files; see docs/hardware.md). |
 | M10 daily driver | needs hardware |
 
-![Digital watchface](docs/images/watchface_digital.png) ![System app](docs/images/app_sysinfo.png) ![Notification](docs/images/notification.png)
+![Loading screen](docs/images/loading.gif) ![Digital watchface](docs/images/watchface_digital.png) ![System app](docs/images/app_sysinfo.png) ![Notification](docs/images/notification.png)
 
 ![Launcher, analog watchface, crash test](docs/images/m7_flow.png)
 

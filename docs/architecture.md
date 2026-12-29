@@ -31,6 +31,18 @@ reasons are in [SPEC.md](../SPEC.md). This page describes the code.
 └──────────────────────────────────────────────────────────────────────────────┘
 ```
 
+## The loading screen
+
+An hourglass with running sand, and the name. `sandos_display_init()` shows
+it before the VM starts; the high priority work queue draws the frames while
+the main thread loads; the first `sandos_display:render/1` stops it. If
+nothing draws, it holds still after 10 s, so that the watch can sleep.
+
+`tools/make-splash.py` draws the hourglass and makes from it the icon
+(`art/`) and `firmware/assets/splash.bin`: the empty glass and the sand's
+level in each frame. Change the drawing there and run it. The colours are the
+display's 64.
+
 ## The event path
 
 Everything that happens outside the VM's thread (interrupts, the system
