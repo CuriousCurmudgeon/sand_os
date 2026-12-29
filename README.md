@@ -28,6 +28,7 @@ Status: working in the emulator (`qemu_pebble/m33`); first boots on a watch
 ![Launcher, analog watchface, crash test](docs/images/m7_flow.png)
 
 How it fits together: [docs/architecture.md](docs/architecture.md).
+Work log and to-do list: [docs/notes](docs/notes/README.md).
 `../atomvm` must be on branch `pebble_atomvm`: see
 [docs/atomvm-patches.md](docs/atomvm-patches.md).
 
