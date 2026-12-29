@@ -16,7 +16,8 @@
  *       Time since boot, and in each idle state since then, lightest first.
  *   sandos_power:wakes() -> [{Cause, Count, Ms}]
  *       What woke the SoC from its deepest idle state since boot, how often,
- *       and the time until it was back in it. Cause is {pin, N} or {irq, N}.
+ *       and the time until it was back in it. Cause is {pin, N}, {irq, N},
+ *       or {aon, N}: an always-on block source with no interrupt pending.
  *   sandos_power:subscribe() -> ok
  *       The caller receives {sandos_power, {charger, plugged | unplugged}} when
  *       external power comes or goes.
@@ -260,6 +261,7 @@ static term nif_wakes(Context *ctx, int argc, term argv[])
     }
     term irq = globalcontext_make_atom(ctx->global, ATOM_STR("\x3", "irq"));
     term pin = globalcontext_make_atom(ctx->global, ATOM_STR("\x3", "pin"));
+    term aon = globalcontext_make_atom(ctx->global, ATOM_STR("\x3", "aon"));
     term list = term_nil();
     for (int i = 0; i < WAKES_NUM; i++) {
         const struct wake_cause *c = wakes_get(i);
@@ -267,8 +269,17 @@ static term nif_wakes(Context *ctx, int argc, term argv[])
             continue;
         }
         term cause = term_alloc_tuple(2, &ctx->heap);
-        term_put_tuple_element(cause, 0, i < WAKES_IRQS ? irq : pin);
-        term_put_tuple_element(cause, 1, term_from_int(i < WAKES_IRQS ? i : i - WAKES_IRQS));
+        term kind = irq;
+        int number = i;
+        if (i >= WAKES_IRQS + WAKES_PINS) {
+            kind = aon;
+            number = i - WAKES_IRQS - WAKES_PINS;
+        } else if (i >= WAKES_IRQS) {
+            kind = pin;
+            number = i - WAKES_IRQS;
+        }
+        term_put_tuple_element(cause, 0, kind);
+        term_put_tuple_element(cause, 1, term_from_int(number));
         term t = term_alloc_tuple(3, &ctx->heap);
         term_put_tuple_element(t, 0, cause);
         term_put_tuple_element(t, 1, term_make_maybe_boxed_int64(c->count, &ctx->heap));

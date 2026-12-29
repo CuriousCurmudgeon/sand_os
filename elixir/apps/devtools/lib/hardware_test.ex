@@ -286,6 +286,11 @@ defmodule Devtools.HardwareTest do
   def cause_text({:irq, 49}), do: "clock chip"
   def cause_text({:irq, 58}), do: "Bluetooth core"
   def cause_text({:irq, 59}), do: "console"
+  # The SoC's always-on block, with no interrupt pending: a source stuck on.
+  def cause_text({:aon, 1}), do: "stuck: pins"
+  def cause_text({:aon, 2}), do: "stuck: timer"
+  def cause_text({:aon, 6}), do: "stuck: BT req"
+  def cause_text({:aon, 7}), do: "stuck: BT irq"
   def cause_text({kind, n}), do: "#{kind} #{n}"
 
   defp thousandths(n), do: "#{div(n, 10)}.#{rem(n, 10)}"

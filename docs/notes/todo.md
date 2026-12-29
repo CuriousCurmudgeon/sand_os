@@ -6,8 +6,9 @@ Done with its commit and date; what we learned goes on that day's page.
 
 ## Now
 
-- [ ] **Find the battery drain.** Read the Sleep log (Hardware test app) after
-      some hours on the watchface, before flashing: a flash clears it.
+- [ ] **Confirm the battery drain is fixed.** 16 minutes at 99.5 % deep sleep;
+      wanted: a night on the desk, off the charger, and the voltage before and
+      after.
       [Details](#battery-drain)
 - [ ] **Check the battery percentage** on the watch: that it falls evenly over
       a day. It reached 100 % on the charger, without jumping.
@@ -66,6 +67,12 @@ deep sleep only about 92 % of that time.
   redrawing the screen, wearing the watch (it was on a desk). Touch and shake
   detection made no difference in the sleep test, which showed 99.8 % deep
   sleep: but that was 5 minutes on another page, not hours on the watchface.
+- The Sleep log: a wake-up source of the SoC's always-on block is stuck on, so
+  deep sleep ended as soon as it began: the Bluetooth core's wake-up request.
+  We now wait for it to end ([2026-12-29](2026-12-29.md)).
+- Not tried: a build without Bluetooth, whose halted Bluetooth core cannot end
+  a request. It may need clearing at boot.
+- To report to PebbleOS: it enters deep sleep with a wake-up source pending.
 - If deep sleep stays near 99 % and the voltage still falls fast, some part
   draws power while the watch sleeps.
 

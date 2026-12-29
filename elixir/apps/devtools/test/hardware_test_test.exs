@@ -28,6 +28,7 @@ defmodule Devtools.HardwareTestTest do
     assert cause_text({:pin, 27}) == "touch"
     assert cause_text({:pin, 35}) == "button"
     assert cause_text({:irq, 63}) == "irq 63"
+    assert cause_text({:aon, 7}) == "stuck: BT irq"
     assert asleep_text(973) == "asleep 97.3% since boot"
     assert current_text(12_345) == "using 12.3 mA"
     assert current_text(-50_000) == "charging at 50.0 mA"
