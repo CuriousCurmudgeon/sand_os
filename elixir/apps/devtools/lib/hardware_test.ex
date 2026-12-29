@@ -199,6 +199,11 @@ defmodule Devtools.HardwareTest do
     if ua < 0, do: "charging at " <> ma, else: "using " <> ma
   end
 
+  @doc "What the charger does. It reports nothing while it is off or unplugged."
+  def charge_text(:unknown), do: "not charging"
+  def charge_text(:full), do: "full"
+  def charge_text(_), do: "charging"
+
   @doc "The part of the time since boot in deep sleep, given in thousandths."
   def asleep_text(:undefined), do: "never asleep"
   def asleep_text(n), do: "asleep #{div(n, 10)}.#{rem(n, 10)}% since boot"
@@ -295,7 +300,7 @@ defmodule Devtools.HardwareTest do
     plug = if plugged, do: "plugged in", else: "on battery"
     detail = "#{mv} mV · #{div(mc, 1000)} °C"
 
-    value("Battery", "#{Pos.Power.Battery.percent(mv)}%", detail, "#{plug}, charger: #{status}", w) ++
+    value("Battery", "#{Pos.Power.Battery.percent(mv)}%", detail, "#{plug}, #{charge_text(status)}", w) ++
       [
         {:text, 0, 145, w, current_text(ua), :gothic_24_bold, Color.black(), :center},
         {:text, 0, 174, w, asleep_text(:pos_power.asleep()), :gothic_18, Color.black(), :center}

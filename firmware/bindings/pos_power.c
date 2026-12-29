@@ -16,6 +16,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+#include <stdio.h>
 #include <string.h>
 
 #ifdef CONFIG_CPU_IDLE
@@ -218,5 +219,12 @@ void pos_power_init(GlobalContext *glb)
     sys_register_static_listener(glb, &s_listener);
 #ifdef CONFIG_CHARGER
     pbl_charger_add_listener(CHARGER, &s_charger_listener);
+    // The driver starts with charging off, and leaves turning it on to the
+    // firmware. The charger does the rest: current, end of charge, and the
+    // battery's temperature limit.
+    int ret = pbl_charger_enable(CHARGER, true);
+    if (ret != 0) {
+        printf("pos_power: cannot turn charging on (%d)\n", ret);
+    }
 #endif
 }

@@ -35,6 +35,10 @@ Second flash, the same day, with the Hardware test app
   console's receiver would have kept it awake. Both changed, and the
   backlight lowered to stock's 45 %; not yet seen on the watch. The Hardware
   test app's Battery page shows the time asleep since boot.
+- **The watch never charged under our firmware**: the charger driver starts
+  with charging off, and the firmware has to turn it on
+  (`pbl_charger_enable`). `pos_power` now does at boot, and the watch
+  charges.
 
 ## Building for the watch
 
