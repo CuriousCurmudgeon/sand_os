@@ -199,6 +199,10 @@ defmodule Devtools.HardwareTest do
     if ua < 0, do: "charging at " <> ma, else: "using " <> ma
   end
 
+  @doc "The part of the time since boot in deep sleep, given in thousandths."
+  def asleep_text(:undefined), do: "never asleep"
+  def asleep_text(n), do: "asleep #{div(n, 10)}.#{rem(n, 10)}% since boot"
+
   @doc "Moves one field of a local time, which wraps around within its range."
   def adjust({date, {h, mi, _s}}, :hour, by), do: {date, {rem(h + by + 24, 24), mi, 0}}
   def adjust({date, {h, mi, _s}}, :minute, by), do: {date, {h, rem(mi + by + 60, 60), 0}}
@@ -292,7 +296,10 @@ defmodule Devtools.HardwareTest do
     detail = "#{mv} mV · #{div(mc, 1000)} °C"
 
     value("Battery", "#{Pos.Power.Battery.percent(mv)}%", detail, "#{plug}, charger: #{status}", w) ++
-      [{:text, 0, 145, w, current_text(ua), :gothic_24_bold, Color.black(), :center}]
+      [
+        {:text, 0, 145, w, current_text(ua), :gothic_24_bold, Color.black(), :center},
+        {:text, 0, 174, w, asleep_text(:pos_power.asleep()), :gothic_18, Color.black(), :center}
+      ]
   end
 
   defp page(:battery, %{battery: error}, {w, _}), do: value("Battery", "?", result(error), "", w)

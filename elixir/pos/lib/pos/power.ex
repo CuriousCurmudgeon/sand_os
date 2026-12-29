@@ -16,7 +16,8 @@ defmodule Pos.Power do
   @compile {:no_warn_undefined, :pos_power}
 
   @light_ms 3000
-  @brightness 60
+  # As PebbleOS's own firmware on the Pebble Time 2.
+  @brightness 45
   @patterns %{short: [100], long: [500], double: [100, 100, 100]}
 
   def start_link(_), do: GenServer.start_link(__MODULE__, [], name: __MODULE__)

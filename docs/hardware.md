@@ -31,6 +31,10 @@ Second flash, the same day, with the Hardware test app
 - Battery current, as the charger measures it: 0.2 to 7 mA with the watch
   idle, up to 98 mA with the backlight on (60 %). Measuring wakes the CPU, so
   a light load reads several mA high.
+- **The SoC never went into deep sleep**: `CONFIG_CPU_IDLE` was off, and the
+  console's receiver would have kept it awake. Both changed, and the
+  backlight lowered to stock's 45 %; not yet seen on the watch. The Hardware
+  test app's Battery page shows the time asleep since boot.
 
 ## Building for the watch
 

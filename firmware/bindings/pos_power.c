@@ -7,6 +7,8 @@
  *                        | {error, Errno}
  *       MicroAmps is positive while discharging. Status is unknown | full |
  *       trickle | constant_current | constant_voltage. Plugged is a boolean.
+ *   pos_power:asleep() -> 0..1000 | undefined
+ *       Time in the SoC's deepest idle state since boot, in thousandths.
  *   pos_power:subscribe() -> ok
  *       The caller receives {pos_power, {charger, plugged | unplugged}} when
  *       external power comes or goes.
@@ -16,6 +18,10 @@
 
 #include <string.h>
 
+#ifdef CONFIG_CPU_IDLE
+#include <pbl/kernel/idle.h>
+#include <pbl/kernel/time.h>
+#endif
 #ifdef CONFIG_BACKLIGHT
 #include <pbl/drivers/backlight.h>
 #endif
@@ -158,6 +164,23 @@ static term nif_subscribe(Context *ctx, int argc, term argv[])
     return OK_ATOM;
 }
 
+static term nif_asleep(Context *ctx, int argc, term argv[])
+{
+    UNUSED(ctx);
+    UNUSED(argc);
+    UNUSED(argv);
+#ifdef CONFIG_CPU_IDLE
+    uint64_t up_us = pbl_uptime_us();
+    uint64_t asleep_us = pbl_idle_residency_us((pbl_idle_state_id_t) (pbl_soc_num_idle_states - 1));
+    if (up_us > 0) {
+        uint64_t part = asleep_us * 1000U / up_us;
+        return term_from_int((int) (part > 1000U ? 1000U : part));
+    }
+#endif
+    return UNDEFINED_ATOM;
+}
+
+static const struct Nif asleep_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_asleep };
 static const struct Nif backlight_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_backlight };
 static const struct Nif vibe_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_vibe };
 static const struct Nif battery_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_battery };
@@ -177,6 +200,9 @@ const struct Nif *pos_power_get_nif(const char *name)
     }
     if (strcmp(name, "battery/0") == 0) {
         return &battery_nif;
+    }
+    if (strcmp(name, "asleep/0") == 0) {
+        return &asleep_nif;
     }
     if (strcmp(name, "subscribe/0") == 0) {
         return &subscribe_nif;

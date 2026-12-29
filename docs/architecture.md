@@ -41,7 +41,8 @@ work queue, the PP threads) reaches Elixir the same way:
    `sys_post_event()`, which never blocks and works from interrupts.
 2. The scheduler thread sleeps in `sys_poll_events()` on that queue, for at
    most the time to AtomVM's next timer. That's the idle path, so the SoC
-   sleeps.
+   sleeps (`CONFIG_CPU_IDLE`). A UART that receives keeps the watch's SoC out
+   of deep sleep, so only the emulator listens on the console.
 3. It wakes, finds the `EventListener` registered for the key, and the
    listener's handler builds the Erlang message on the scheduler thread.
 
@@ -77,7 +78,7 @@ Each binding is an Erlang module whose functions are NIFs, listed once in
 | `pos_time` | `start_ticks/1`, `stop_ticks/1` (wall-clock boundaries from `pbl_wallclock_work`), `utc_ms/0`, `set_utc/1` (also the RTC) |
 | `pos_display` | `render/1` (command list), `flush/0` (async, dirty rows), `info/0`, `text_width/2`, `font_height/1`. PebbleOS's PBF fonts, read in place. |
 | `pos_input` | buttons, touch, gestures → `{pos_input, ...}` |
-| `pos_power` | `backlight/1`, `vibe/1` (0..100), `battery/0`, charger plug events |
+| `pos_power` | `backlight/1`, `vibe/1` (0..100), `battery/0`, `asleep/0` (deep sleep since boot), charger plug events |
 | `pos_storage` | key-value settings on PFS, kept across reboots; whole files (`write_file/2`, `read_file/1`, `delete_file/1`) for app packs |
 | `pos_accel` | shake and double-tap detection |
 | `pos_pp` | Pebble protocol: forwarded endpoints → `{pos_pp, Endpoint, Payload}`, `send/2`, session open/close. Holds a backlog until `Pos.Phone` subscribes. |
