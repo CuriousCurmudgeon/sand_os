@@ -1,11 +1,12 @@
 defmodule Pos.Power.Battery do
   @moduledoc """
-  State of charge from the resting battery voltage, by interpolating an
-  open-circuit voltage curve.
+  State of charge from the battery voltage alone, by interpolating an
+  open-circuit voltage curve. Only for boards without a fuel gauge
+  (`:pos_power.charge/0`), such as the emulator: the voltage rises as soon as
+  a charger is connected, and sags under load.
 
-  The curve is a typical single-cell Li-po one. It has not been fitted to
-  the Pebble Time 2's cell yet (no board defines one in PebbleOS): to do at
-  M3 on hardware, or replace with PebbleOS's fuel gauge library.
+  The curve is a typical single-cell Li-po one, not the Pebble Time 2's,
+  whose battery charges to 4350 mV.
   """
 
   # {millivolts, percent}, from full to empty.

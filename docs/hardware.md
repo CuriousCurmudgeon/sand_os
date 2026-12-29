@@ -40,6 +40,14 @@ Second flash, the same day, with the Hardware test app
   with charging off, and the firmware has to turn it on
   (`pbl_charger_enable`). `pos_power` now does at boot, and the watch
   charges.
+- **The battery percentage was wrong**: it came from the voltage alone, with a
+  curve that ends at 4200 mV, while this battery charges to 4350. It fell too
+  fast, and jumped to 100 % when a charger was connected. It now comes from
+  the fuel gauge library PebbleOS's own firmware uses (`bindings/gauge.c`),
+  and no longer jumps on the watch.
+- A night on a desk took about 160 mV, by the battery's model some 16 % in
+  12 hours: roughly 2 mA, where stock expects 0.13. Not explained yet; the
+  Hardware test app's Sleep log is there to find out.
 - The battery voltage moves with the load: 4100 mV, later 4169 mV with no
   charge in between. Compare readings taken with the backlight off.
 
@@ -241,5 +249,8 @@ image of the build: use `--image app` only.
 - **Low battery.** Below 3.3 V the bootloader won't boot. Charge before
   flashing.
 - **Licensing.** The obelix build includes the CST816 touch controller
-  firmware from PebbleOS's `third_party/nonfree`, as stock firmware does. Like
-  the fonts (SPEC Q5), confirm before distributing images.
+  firmware and Nordic's fuel gauge library with the battery's model, both from
+  PebbleOS's `third_party/nonfree`, as stock firmware does. Nordic's licence
+  allows use only with a Nordic chip (the watch's nPM1300), so the emulator
+  goes without, and wants its notice with binaries distributed other than for
+  one. Like the fonts (SPEC Q5), confirm before distributing images.

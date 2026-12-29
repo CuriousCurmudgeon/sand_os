@@ -78,7 +78,7 @@ Each binding is an Erlang module whose functions are NIFs, listed once in
 | `pos_time` | `start_ticks/1`, `stop_ticks/1` (wall-clock boundaries from `pbl_wallclock_work`), `utc_ms/0`, `set_utc/1` (also the RTC) |
 | `pos_display` | `render/1` (command list), `flush/0` (async, dirty rows), `info/0`, `text_width/2`, `font_height/1`. PebbleOS's PBF fonts, read in place. |
 | `pos_input` | buttons, touch, gestures → `{pos_input, ...}` |
-| `pos_power` | `backlight/1`, `vibe/1` (0..100), `battery/0`, `asleep/0` (deep sleep since boot), `idle_times/0` (each idle state since boot), `wakes/0` (what ended deep sleep, how often and for how long), charger plug events |
+| `pos_power` | `backlight/1`, `vibe/1` (0..100), `battery/0`, `charge/0` (percent, from Nordic's fuel gauge library on the watch), `asleep/0` (deep sleep since boot), `idle_times/0` (each idle state since boot), `wakes/0` (what ended deep sleep, how often and for how long), charger plug events |
 | `pos_storage` | key-value settings on PFS, kept across reboots; whole files (`write_file/2`, `read_file/1`, `delete_file/1`) for app packs |
 | `pos_accel` | shake and double-tap detection |
 | `pos_pp` | Pebble protocol: forwarded endpoints → `{pos_pp, Endpoint, Payload}`, `send/2`, session open/close. Holds a backlog until `Pos.Phone` subscribes. |

@@ -71,6 +71,25 @@ config POS_BOOT_BITS_OFFSET
       Where the bootloader keeps them: BKP2R for PBLBOOT, as
       CONFIG_BOOT_BOOTBITS_OFFSET in pebble/subsys/boot.
 
+config POS_FUEL_GAUGE
+    bool "State of charge from the nRF Fuel Gauge library"
+    default y
+    depends on CHARGER_NPM1300 && BOARD_OBELIX
+    select NRF_FUEL_GAUGE
+    help
+      As PebbleOS's own firmware. The library is under Nordic's 5-clause
+      licence: only for use with a Nordic chip, here the nPM1300. Without
+      it the charge is looked up in a voltage curve (Pos.Power.Battery).
+
+config POS_IDLE_CURRENT_UA
+    int "Average current of the idle watch, in microamps"
+    depends on POS_FUEL_GAUGE
+    default 2000
+    help
+      What the fuel gauge assumes between measurements while the battery
+      supplies little. About what a night on a desk took (docs/hardware.md);
+      PebbleOS's own firmware has 130. Lower it with the drain.
+
 endmenu
 
 # Boards with PBLBOOT (obelix) have two firmware slots and no "code"

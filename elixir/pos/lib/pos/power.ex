@@ -93,11 +93,15 @@ defmodule Pos.Power do
     %{state | battery: battery}
   end
 
+  # The fuel gauge's, or without one a guess from the voltage.
+  defp percent(charge, _mv) when is_integer(charge), do: charge
+  defp percent(_, mv), do: Pos.Power.Battery.percent(mv)
+
   defp sample do
     case :pos_power.battery() do
       {mv, ua, mc, status, plugged} ->
         %{
-          percent: Pos.Power.Battery.percent(mv),
+          percent: percent(:pos_power.charge(), mv),
           millivolts: mv,
           current_ua: ua,
           temp_c: div(mc, 1000),

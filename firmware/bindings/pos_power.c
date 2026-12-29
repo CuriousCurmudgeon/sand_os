@@ -7,6 +7,9 @@
  *                        | {error, Errno}
  *       MicroAmps is positive while discharging. Status is unknown | full |
  *       trickle | constant_current | constant_voltage. Plugged is a boolean.
+ *   pos_power:charge() -> 0..100 | undefined | {error, Errno}
+ *       Percent, from a fuel gauge that takes in the last battery/0. Call it
+ *       after battery/0, about once a minute. undefined without a fuel gauge.
  *   pos_power:asleep() -> 0..1000 | undefined
  *       Time in the SoC's deepest idle state since boot, in thousandths.
  *   pos_power:idle_times() -> {UpMs, [Ms]} | undefined
@@ -48,6 +51,9 @@
 #include "bindings.h"
 #include "pebbleos_sys.h"
 #include "wakes.h"
+#ifdef CONFIG_POS_FUEL_GAUGE
+#include "gauge.h"
+#endif
 
 static GlobalContext *s_glb;
 static int32_t s_pid;
@@ -94,6 +100,13 @@ static term nif_vibe(Context *ctx, int argc, term argv[])
 #endif
 }
 
+#ifdef CONFIG_POS_FUEL_GAUGE
+// The last battery/0, for charge/0.
+static struct pbl_charger_measurements s_measured;
+static enum pbl_charger_status s_status;
+static bool s_online, s_have_measured;
+#endif
+
 static term nif_battery(Context *ctx, int argc, term argv[])
 {
     UNUSED(argc);
@@ -108,6 +121,12 @@ static term nif_battery(Context *ctx, int argc, term argv[])
     }
     (void) pbl_charger_get_status(CHARGER, &status);
     (void) pbl_charger_is_online(CHARGER, &online);
+#ifdef CONFIG_POS_FUEL_GAUGE
+    s_measured = m;
+    s_status = status;
+    s_online = online;
+    s_have_measured = true;
+#endif
 
     static const char *const statuses[] = {
         ATOM_STR("\x7", "unknown"), ATOM_STR("\x4", "full"), ATOM_STR("\x7", "trickle"),
@@ -127,6 +146,20 @@ static term nif_battery(Context *ctx, int argc, term argv[])
 #else
     return result(ctx, -134);
 #endif
+}
+
+static term nif_charge(Context *ctx, int argc, term argv[])
+{
+    UNUSED(ctx);
+    UNUSED(argc);
+    UNUSED(argv);
+#ifdef CONFIG_POS_FUEL_GAUGE
+    if (s_have_measured) {
+        int percent = gauge_update(&s_measured, s_status, s_online);
+        return percent >= 0 ? term_from_int(percent) : result(ctx, percent);
+    }
+#endif
+    return UNDEFINED_ATOM;
 }
 
 #ifdef CONFIG_CHARGER
@@ -252,6 +285,7 @@ static const struct Nif asleep_nif = { .base.type = NIFFunctionType, .nif_ptr = 
 static const struct Nif backlight_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_backlight };
 static const struct Nif vibe_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_vibe };
 static const struct Nif battery_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_battery };
+static const struct Nif charge_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_charge };
 static const struct Nif subscribe_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_subscribe };
 
 const struct Nif *pos_power_get_nif(const char *name)
@@ -268,6 +302,9 @@ const struct Nif *pos_power_get_nif(const char *name)
     }
     if (strcmp(name, "battery/0") == 0) {
         return &battery_nif;
+    }
+    if (strcmp(name, "charge/0") == 0) {
+        return &charge_nif;
     }
     if (strcmp(name, "idle_times/0") == 0) {
         return &idle_times_nif;

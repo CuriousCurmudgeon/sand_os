@@ -94,7 +94,7 @@ defmodule Devtools.HardwareTest do
 
   defp open(:battery) do
     :erlang.send_after(@battery_ms, self(), :battery)
-    %{battery: :pos_power.battery()}
+    %{battery: :pos_power.battery(), percent: Pos.Power.battery().percent}
   end
 
   defp open(:sleep), do: %{secs: 60, run: nil, results: [], from: nil, touch: true, shake: true}
@@ -192,7 +192,7 @@ defmodule Devtools.HardwareTest do
 
   def handle_info(:battery, %{page: :battery} = s) do
     :erlang.send_after(@battery_ms, self(), :battery)
-    {:ok, %{s | battery: :pos_power.battery()}}
+    {:ok, %{s | battery: :pos_power.battery(), percent: Pos.Power.battery().percent}}
   end
 
   def handle_info({:sleep_start, run}, %{page: :sleep, run: run} = s) do
@@ -378,11 +378,11 @@ defmodule Devtools.HardwareTest do
 
   defp page(:shake, s, {w, _}), do: value("Shake", "#{s.count}", "", "shake your wrist", w)
 
-  defp page(:battery, %{battery: {mv, ua, mc, status, plugged}}, {w, _}) do
+  defp page(:battery, %{battery: {mv, ua, mc, status, plugged}} = s, {w, _}) do
     plug = if plugged, do: "plugged in", else: "on battery"
     detail = "#{mv} mV · #{div(mc, 1000)} °C"
 
-    value("Battery", "#{Pos.Power.Battery.percent(mv)}%", detail, "#{plug}, #{charge_text(status)}", w) ++
+    value("Battery", "#{s.percent}%", detail, "#{plug}, #{charge_text(status)}", w) ++
       [
         {:text, 0, 145, w, current_text(ua), :gothic_24_bold, Color.black(), :center},
         {:text, 0, 174, w, asleep_text(:pos_power.asleep()), :gothic_18, Color.black(), :center}
