@@ -9,11 +9,11 @@ Done with its commit and date; what we learned goes on that day's page.
 - [ ] **Find the battery drain.** Read the Sleep log (Hardware test app) after
       some hours on the watchface, before flashing: a flash clears it.
       [Details](#battery-drain)
-- [ ] **Check the battery percentage** on the watch: that it reaches 100 % at
-      "full", stays there when unplugged, and falls evenly over a day.
+- [ ] **Check the battery percentage** on the watch: that it falls evenly over
+      a day. It reached 100 % on the charger, without jumping.
       [Details](#battery-percentage)
-- [ ] **Bluetooth on the watch's radio.** Bring `main` into branch `bluetooth`,
-      build it, flash it, pair with the phone app. [Details](#bluetooth)
+- [ ] **Bluetooth on the watch's radio.** Branch `bluetooth` is rebased and
+      built: flash it, pair with the phone app. [Details](#bluetooth)
 
 ## Next
 
