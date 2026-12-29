@@ -7,7 +7,8 @@ defmodule Pos.Time do
   clock work (`:pos_time` NIFs): the watch wakes once per boundary, never
   polls. Second ticks only run while someone wants them.
 
-  Local time is UTC plus an offset in seconds, which the phone sets.
+  Local time is UTC plus an offset in seconds, which the phone sets. It is
+  kept across reboots, as the RTC keeps UTC.
   """
   use GenServer
 
@@ -48,7 +49,7 @@ defmodule Pos.Time do
   @impl true
   def init(_) do
     :ok = :pos_time.start_ticks(@units.minute)
-    {:ok, %{offset: 0, subs: %{second: %{}, minute: %{}}}}
+    {:ok, %{offset: Pos.Storage.get(:utc_offset, 0), subs: %{second: %{}, minute: %{}}}}
   end
 
   @impl true
@@ -78,6 +79,7 @@ defmodule Pos.Time do
   def handle_call(:utc_offset, _from, state), do: {:reply, state.offset, state}
 
   def handle_call({:set_utc_offset, offset}, _from, state) do
+    if offset != state.offset, do: Pos.Storage.put(:utc_offset, offset)
     state = %{state | offset: offset}
     notify_minute(state)
     {:reply, :ok, state}

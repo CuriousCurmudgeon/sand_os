@@ -12,15 +12,25 @@ First flash, 2026-12-28, `main` without Bluetooth:
   open and close.
 - **Torn frames, black turning red** (stopwatch): `Pos.Display` drew into the
   framebuffer during a flush, while the display driver holds the pixels
-  converted in place. Fixed since, not yet seen on the watch. The emulator's
+  converted in place. Fixed, and gone on the watch. The emulator's
   display converts nothing, so it does not show this;
   `elixir/pos/test/display_test.exs` checks the rule instead.
-- **No touch**: nothing turned the touchscreen on (`pbl_touch_enable`). Fixed
-  since, not yet seen on the watch.
-- **The clock started at midnight**: cause unknown. The Hardware test app can
-  set it.
-- Backlight and vibration: not known yet. The Hardware test app
-  (`elixir/apps/devtools/lib/hardware_test.ex`) tries each part.
+- **No touch**: nothing turned the touchscreen on (`pbl_touch_enable`). Fixed,
+  and works on the watch.
+- **The clock showed UTC**: the RTC keeps UTC, and without the phone nothing
+  gave the time zone. The offset is now kept across reboots, and the Hardware
+  test app can set it.
+
+Second flash, the same day, with the Hardware test app
+(`elixir/apps/devtools/lib/hardware_test.ex`), which tries each part:
+
+- Backlight, vibration, touch and the battery readings work.
+- **Shakes counted up without end**, each lighting the backlight: the motion
+  sensor's threshold was left at 0. `firmware/boards/obelix.conf` now has
+  stock's default, and shakes work on the watch.
+- Battery current, as the charger measures it: 0.2 to 7 mA with the watch
+  idle, up to 98 mA with the backlight on (60 %). Measuring wakes the CPU, so
+  a light load reads several mA high.
 
 ## Building for the watch
 

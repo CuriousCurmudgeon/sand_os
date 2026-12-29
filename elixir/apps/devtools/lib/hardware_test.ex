@@ -26,10 +26,11 @@ defmodule Devtools.HardwareTest do
   ]
 
   @screens [:palette, :white, :black, :red, :green, :blue]
-  @fields [:hour, :minute, :day, :month, :year]
+  @fields [:zone, :hour, :minute, :day, :month, :year]
   @max_dots 40
   @frame_ms 50
   @light_ms 250
+  @battery_ms 1000
 
   def init(_), do: {:ok, menu(0)}
 
@@ -80,8 +81,8 @@ defmodule Devtools.HardwareTest do
   defp open(:shake), do: %{count: 0}
 
   defp open(:battery) do
-    :ok = Pos.Power.subscribe()
-    %{battery: Pos.Power.battery()}
+    :erlang.send_after(@battery_ms, self(), :battery)
+    %{battery: :pos_power.battery()}
   end
 
   defp open(:clock) do
@@ -125,9 +126,19 @@ defmodule Devtools.HardwareTest do
     do: %{s | field: rem(s.field + 1, length(@fields))}
 
   defp input(:clock, {:button, dir, :pressed}, s) when dir in [:up, :down] do
-    time = adjust(Pos.Time.now(), Enum.at(@fields, s.field), if(dir == :up, do: 1, else: -1))
-    :ok = Pos.Time.set_utc(epoch(time) - Pos.Time.utc_offset())
-    %{s | time: time}
+    by = if dir == :up, do: 1, else: -1
+
+    case Enum.at(@fields, s.field) do
+      # Another local time for the same moment.
+      :zone ->
+        :ok = Pos.Time.set_utc_offset(zone(Pos.Time.utc_offset(), by))
+
+      field ->
+        time = adjust(Pos.Time.now(), field, by)
+        :ok = Pos.Time.set_utc(epoch(time) - Pos.Time.utc_offset())
+    end
+
+    %{s | time: Pos.Time.now()}
   end
 
   defp input(_page, _event, s), do: s
@@ -152,8 +163,10 @@ defmodule Devtools.HardwareTest do
 
   def handle_info({:pos_time, :second, time}, %{page: :clock} = s), do: {:ok, %{s | time: time}}
 
-  def handle_info({:pos_power, :battery, battery}, %{page: :battery} = s),
-    do: {:ok, %{s | battery: battery}}
+  def handle_info(:battery, %{page: :battery} = s) do
+    :erlang.send_after(@battery_ms, self(), :battery)
+    {:ok, %{s | battery: :pos_power.battery()}}
+  end
 
   def handle_info(_, s), do: {:ok, s}
 
@@ -168,6 +181,23 @@ defmodule Devtools.HardwareTest do
   @doc false
   def percent(p, :up), do: min(100, p + 20)
   def percent(p, :down), do: max(0, p - 20)
+
+  @doc "Moves a UTC offset in seconds by half hours, from -12 to +14 hours."
+  def zone(offset, by), do: min(14 * 3600, max(-12 * 3600, offset + by * 1800))
+
+  @doc false
+  def zone_text(offset) do
+    minutes = div(abs(offset), 60)
+    sign = if offset < 0, do: "-", else: "+"
+    "UTC" <> sign <> UI.two_digits(div(minutes, 60)) <> ":" <> UI.two_digits(rem(minutes, 60))
+  end
+
+  @doc "A current in microamps, positive while the battery supplies it."
+  def current_text(ua) do
+    a = abs(ua)
+    ma = "#{div(a, 1000)}.#{div(rem(a, 1000), 100)} mA"
+    if ua < 0, do: "charging at " <> ma, else: "using " <> ma
+  end
 
   @doc "Moves one field of a local time, which wraps around within its range."
   def adjust({date, {h, mi, _s}}, :hour, by), do: {date, {rem(h + by + 24, 24), mi, 0}}
@@ -257,16 +287,15 @@ defmodule Devtools.HardwareTest do
 
   defp page(:shake, s, {w, _}), do: value("Shake", "#{s.count}", "", "shake your wrist", w)
 
-  defp page(:battery, %{battery: b}, {w, _}) do
-    if b.percent do
-      state = if b.charging, do: "charging", else: "not charging"
-      plug = if b.plugged, do: "plugged in", else: "on battery"
-      detail = "#{b.millivolts} mV · #{b.temp_c} °C"
-      value("Battery", "#{b.percent}%", detail, "#{plug}, #{state}", w)
-    else
-      value("Battery", "?", "cannot read it", "", w)
-    end
+  defp page(:battery, %{battery: {mv, ua, mc, status, plugged}}, {w, _}) do
+    plug = if plugged, do: "plugged in", else: "on battery"
+    detail = "#{mv} mV · #{div(mc, 1000)} °C"
+
+    value("Battery", "#{Pos.Power.Battery.percent(mv)}%", detail, "#{plug}, charger: #{status}", w) ++
+      [{:text, 0, 145, w, current_text(ua), :gothic_24_bold, Color.black(), :center}]
   end
+
+  defp page(:battery, %{battery: error}, {w, _}), do: value("Battery", "?", result(error), "", w)
 
   defp page(:clock, %{time: {{y, m, d}, {h, mi, s}}} = state, {w, _}) do
     field = Enum.at(@fields, state.field)
@@ -277,7 +306,7 @@ defmodule Devtools.HardwareTest do
       "#{d} #{Pos.Time.month_name(m)} #{y}",
       "SELECT: next · UP / DOWN: #{field}",
       w
-    )
+    ) ++ [{:text, 0, 145, w, zone_text(Pos.Time.utc_offset()), :gothic_18, Color.black(), :center}]
   end
 
   defp value(title, value, note, hint, w) do
