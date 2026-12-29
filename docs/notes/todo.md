@@ -27,6 +27,9 @@ Done with its commit and date; what we learned goes on that day's page.
 - [ ] Make the `tools/pt2` scripts give up with a message when the phone does
       not answer, instead of hanging.
 - [ ] Show the battery on the watchface (M5).
+- [ ] **Buttons go dead if `SandOS.Input` restarts**, and the screen freezes if
+      `SandOS.Display` does. Found by reading, not reproduced yet.
+      [Details](#focus-lost-on-restart)
 
 ## Later
 
@@ -77,3 +80,16 @@ It no longer jumps when the charger is connected.
 
 Works in the emulator; never tried on the watch's radio. Open: whether the
 official app accepts our firmware (SPEC Q3).
+
+### Focus lost on restart
+
+`SandOS.Supervisor` is `one_for_one`, so a crashed `SandOS.Input` restarts
+alone, with `focus: nil`. Only `to_front/2` in `SandOS.Apps` sets the focus,
+and nothing calls it then: buttons light the watch up and do nothing else.
+`SandOS.Display` restarts with `owner: nil` in the same way, and ignores the
+frames of the app in front.
+
+- It lasts until something else calls `to_front/2`, such as the app in front
+  crashing. Holding Back + Select still reboots (`firmware/src/reset_keys.c`).
+- To reproduce: kill `SandOS.Input` in the emulator with an app open, then
+  press Select. The same for `SandOS.Display`.
