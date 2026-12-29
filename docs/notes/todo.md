@@ -21,7 +21,7 @@ Done with its commit and date; what we learned goes on that day's page.
       recovery firmware first.
 - [ ] Measure what Bluetooth costs in power.
 - [ ] Notifications from the phone, for a full day (M8).
-- [ ] Lower `CONFIG_POS_IDLE_CURRENT_UA` once the drain is fixed.
+- [ ] Lower `CONFIG_SANDOS_IDLE_CURRENT_UA` once the drain is fixed.
 - [ ] Make the `tools/pt2` scripts give up with a message when the phone does
       not answer, instead of hanging.
 - [ ] Show the battery on the watchface (M5).

@@ -24,7 +24,7 @@
 #include <pbl/kernel/work.h>
 #include <pbl/logging/backend.h>
 
-#if defined(CONFIG_POS_BOOT_BITS)
+#if defined(CONFIG_SANDOS_BOOT_BITS)
 // One word in the board's retained memory (RTC backup registers on the
 // SF32LB52 and in QEMU), where the bootloader keeps it.
 #include <pbl/drivers/nvmem.h>
@@ -32,12 +32,12 @@
 static uint32_t rd(void)
 {
     uint32_t v = 0;
-    (void) pbl_nvmem_device_read(RETAINED, CONFIG_POS_BOOT_BITS_OFFSET, sizeof(v), &v);
+    (void) pbl_nvmem_device_read(RETAINED, CONFIG_SANDOS_BOOT_BITS_OFFSET, sizeof(v), &v);
     return v;
 }
 static void wr(uint32_t v)
 {
-    (void) pbl_nvmem_device_write(RETAINED, CONFIG_POS_BOOT_BITS_OFFSET, sizeof(v), &v);
+    (void) pbl_nvmem_device_write(RETAINED, CONFIG_SANDOS_BOOT_BITS_OFFSET, sizeof(v), &v);
 }
 #else
 #define HAVE_BOOT_BITS 0
@@ -49,17 +49,17 @@ static void wr(uint32_t v) { (void) v; }
 
 static uint32_t s_at_boot;
 
-bool pos_boot_bits_supported(void)
+bool sandos_boot_bits_supported(void)
 {
     return HAVE_BOOT_BITS;
 }
 
-uint32_t pos_boot_bits_at_boot(void)
+uint32_t sandos_boot_bits_at_boot(void)
 {
     return s_at_boot;
 }
 
-uint32_t pos_boot_bits(void)
+uint32_t sandos_boot_bits(void)
 {
     return rd();
 }
@@ -67,45 +67,45 @@ uint32_t pos_boot_bits(void)
 static void stable(struct pbl_work *work)
 {
     (void) work;
-    wr(rd() | POS_BOOT_BIT_FW_STABLE);
-    printf("pos: up %u minutes, firmware marked stable\n", STABLE_AFTER_MS / 60000u);
+    wr(rd() | SANDOS_BOOT_BIT_FW_STABLE);
+    printf("sandos: up %u minutes, firmware marked stable\n", STABLE_AFTER_MS / 60000u);
 }
 
 static PBL_DELAYED_WORK_DEFINE(s_stable_work, stable);
 
-void pos_boot_bits_boot(void)
+void sandos_boot_bits_boot(void)
 {
     if (!HAVE_BOOT_BITS) {
         return;
     }
     uint32_t bits = rd();
     s_at_boot = bits;
-    if (!(bits & POS_BOOT_BIT_INITIALIZED)) {
-        bits = POS_BOOT_BIT_INITIALIZED;
+    if (!(bits & SANDOS_BOOT_BIT_INITIALIZED)) {
+        bits = SANDOS_BOOT_BIT_INITIALIZED;
     }
-    wr(bits & ~POS_BOOT_BIT_RESET_LOOP_MASK);
-    printf("pos: boot bits 0x%08lx\n", (unsigned long) s_at_boot);
+    wr(bits & ~SANDOS_BOOT_BIT_RESET_LOOP_MASK);
+    printf("sandos: boot bits 0x%08lx\n", (unsigned long) s_at_boot);
     pbl_delayed_work_reschedule(&pbl_sys_workq, &s_stable_work, PBL_MSEC(STABLE_AFTER_MS));
 }
 
-void pos_boot_bits_failure(void)
+void sandos_boot_bits_failure(void)
 {
-    wr((rd() | POS_BOOT_BIT_SOFTWARE_FAILURE_OCCURRED) & ~POS_BOOT_BIT_FW_STABLE);
+    wr((rd() | SANDOS_BOOT_BIT_SOFTWARE_FAILURE_OCCURRED) & ~SANDOS_BOOT_BIT_FW_STABLE);
 }
 
-void pos_boot_bits_reboot(bool recovery)
+void sandos_boot_bits_reboot(bool recovery)
 {
     if (recovery) {
-        wr(rd() | POS_BOOT_BIT_FORCE_PRF);
+        wr(rd() | SANDOS_BOOT_BIT_FORCE_PRF);
     }
-    printf("pos: rebooting%s\n", recovery ? " into the recovery firmware" : "");
+    printf("sandos: rebooting%s\n", recovery ? " into the recovery firmware" : "");
     pbl_reboot();
 }
 
-[[noreturn]] void pos_boot_bits_reboot_emergency(bool recovery)
+[[noreturn]] void sandos_boot_bits_reboot_emergency(bool recovery)
 {
     if (recovery) {
-        wr(rd() | POS_BOOT_BIT_FORCE_PRF);
+        wr(rd() | SANDOS_BOOT_BIT_FORCE_PRF);
     }
     pbl_reboot_emergency();
 }
@@ -114,7 +114,7 @@ void pos_boot_bits_reboot(bool recovery)
 [[noreturn]] void pbl_fatal_error_handler(uintptr_t lr)
 {
     (void) lr;
-    pos_boot_bits_failure();
+    sandos_boot_bits_failure();
     pbl_log_panic();
     pbl_reboot_emergency();
 }
@@ -122,7 +122,7 @@ void pos_boot_bits_reboot(bool recovery)
 [[noreturn]] void pbl_fault_fatal_handler(const struct pbl_fault_info *info)
 {
     (void) info;
-    pos_boot_bits_failure();
+    sandos_boot_bits_failure();
     pbl_log_panic();
     pbl_reboot_emergency();
 }

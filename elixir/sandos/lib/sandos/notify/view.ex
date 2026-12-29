@@ -1,0 +1,45 @@
+defmodule SandOS.Notify.View do
+  @moduledoc "Draws one notification: a header, then wrapped text."
+
+  alias SandOS.UI.Color
+
+  def render(item, scroll, {w, h}) do
+    {title, subtitle, body} = SandOS.Notify.summary(item)
+
+    lines =
+      wrap(subtitle || "", :gothic_24_bold, w - 12) ++ wrap(body || "", :gothic_24, w - 12)
+
+    header = [
+      {:fill, Color.white()},
+      {:rect, 0, 0, w, 36, Color.orange()},
+      {:text, 6, 2, w - 12, title, :gothic_28_bold, Color.white(), :left}
+    ]
+
+    {body_cmds, _} =
+      Enum.reduce(Enum.slice(lines, scroll, 99), {[], 40}, fn {text, font}, {acc, y} ->
+        if y > h, do: {acc, y}, else: {[{:text, 6, y, text, font, Color.black()} | acc], y + 24}
+      end)
+
+    header ++ Enum.reverse(body_cmds)
+  end
+
+  @doc "Splits text into lines that fit `width` pixels in `font`, at spaces."
+  def wrap("", _font, _width), do: []
+
+  def wrap(text, font, width) do
+    words = :binary.split(text, [" ", "\n"], [:global])
+
+    {lines, current} =
+      Enum.reduce(words, {[], ""}, fn word, {lines, current} ->
+        candidate = if current == "", do: word, else: current <> " " <> word
+
+        cond do
+          current == "" -> {lines, word}
+          SandOS.Display.text_width(candidate, font) <= width -> {lines, candidate}
+          true -> {[current | lines], word}
+        end
+      end)
+
+    for line <- Enum.reverse([current | lines]), do: {line, font}
+  end
+end

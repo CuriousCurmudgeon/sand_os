@@ -1,5 +1,5 @@
 /*
- * pebble_atomvm: boot AtomVM as the PebbleOS application.
+ * SandOS: boot AtomVM as the PebbleOS application.
  *
  * SPDX-License-Identifier: Apache-2.0
  */
@@ -25,15 +25,15 @@
 #include "pebbleos_sys.h"
 #include "vm_heap.h"
 
-extern const uint8_t pos_avm_start[];
-extern const uint8_t pos_avm_end[];
+extern const uint8_t sandos_avm_start[];
+extern const uint8_t sandos_avm_end[];
 
 static void print_heap(const char *when)
 {
     struct pbl_heap *heap = pbl_malloc_heap();
-    struct pos_vm_heap_stats vm;
-    pos_vm_heap_stats(&vm);
-    printf("pos: %s: kernel heap %u/%u used; VM heap %u/%u used, peak %u, %lu allocs\n", when,
+    struct sandos_vm_heap_stats vm;
+    sandos_vm_heap_stats(&vm);
+    printf("sandos: %s: kernel heap %u/%u used; VM heap %u/%u used, peak %u, %lu allocs\n", when,
         (unsigned) pbl_heap_used(heap), (unsigned) pbl_heap_size(heap),
         (unsigned) vm.used, (unsigned) vm.size, (unsigned) vm.high_water,
         (unsigned long) vm.allocs);
@@ -42,23 +42,23 @@ static void print_heap(const char *when)
 int main(void)
 {
     setvbuf(stdout, NULL, _IONBF, 0);
-    pos_vm_heap_init();
-    pos_boot_clock();
-    pos_boot_console();
-    pos_boot_bits_boot();
-    printf("pos: AtomVM %s on PebbleOS %s\n", ATOMVM_VERSION, CONFIG_BOARD);
+    sandos_vm_heap_init();
+    sandos_boot_clock();
+    sandos_boot_console();
+    sandos_boot_bits_boot();
+    printf("sandos: AtomVM %s on PebbleOS %s\n", ATOMVM_VERSION, CONFIG_BOARD);
     print_heap("at boot");
 
-    const void *avm = pos_avm_start;
-    uint32_t avm_size = (uint32_t) (pos_avm_end - pos_avm_start);
+    const void *avm = sandos_avm_start;
+    uint32_t avm_size = (uint32_t) (sandos_avm_end - sandos_avm_start);
 
     GlobalContext *glb = globalcontext_new();
     if (IS_NULL_PTR(glb)) {
-        printf("pos: cannot allocate the global context\n");
+        printf("sandos: cannot allocate the global context\n");
         abort();
     }
 
-    pos_bindings_init(glb);
+    sandos_bindings_init(glb);
     port_driver_init_all(glb);
     nif_collection_init_all(glb);
 
@@ -68,12 +68,12 @@ int main(void)
     if (!avmpack_is_valid(avm, avm_size)
         || !avmpack_find_section_by_flag(avm, BEAM_START_FLAG, BEAM_START_FLAG,
             &startup_beam, &startup_beam_size, &startup_module_name)) {
-        printf("pos: invalid system pack at %p (%lu bytes)\n", avm, (unsigned long) avm_size);
+        printf("sandos: invalid system pack at %p (%lu bytes)\n", avm, (unsigned long) avm_size);
         abort();
     }
 
     // Freed by globalcontext_destroy(), on the VM heap.
-    struct ConstAVMPack *pack = pos_malloc(sizeof(struct ConstAVMPack));
+    struct ConstAVMPack *pack = sandos_malloc(sizeof(struct ConstAVMPack));
     if (IS_NULL_PTR(pack)) {
         abort();
     }
@@ -84,32 +84,32 @@ int main(void)
 
     Module *mod = module_new_from_iff_binary(glb, startup_beam, startup_beam_size);
     if (IS_NULL_PTR(mod)) {
-        printf("pos: cannot load %s\n", startup_module_name);
+        printf("sandos: cannot load %s\n", startup_module_name);
         abort();
     }
     globalcontext_insert_module(glb, mod);
 
-    printf("pos: system pack %lu bytes, starting %s\n", (unsigned long) avm_size, startup_module_name);
+    printf("sandos: system pack %lu bytes, starting %s\n", (unsigned long) avm_size, startup_module_name);
     print_heap("before start");
     uint64_t t0 = pbl_uptime_ms();
 
     run_result_t result = globalcontext_run(glb, mod, stdout, 0, NULL);
 
-    printf("pos: VM exited (%d) after %lu ms\n", (int) result,
+    printf("sandos: VM exited (%d) after %lu ms\n", (int) result,
         (unsigned long) (pbl_uptime_ms() - t0));
     print_heap("at exit");
     if (result != RUN_SUCCESS) {
-        pos_boot_bits_failure();
+        sandos_boot_bits_failure();
     }
     sys_forget_static_listeners(glb);
     nif_collection_destroy_all(glb);
     port_driver_destroy_all(glb);
     globalcontext_destroy(glb);
     print_heap("after destroy");
-#ifdef CONFIG_POS_ON_EXIT_REBOOT
-    pos_boot_bits_reboot(false);
+#ifdef CONFIG_SANDOS_ON_EXIT_REBOOT
+    sandos_boot_bits_reboot(false);
 #else
-    printf("pos: halted\n");
+    printf("sandos: halted\n");
     return 0;
 #endif
 }

@@ -7,7 +7,7 @@
 
 PHONE_IP is the address the Pebble app shows when its Developer Connection
 is on. --save writes the serial and Bluetooth address to
-~/.config/pebble_atomvm/dev-watch.json, outside the repository; install.py
+~/.config/sandos/dev-watch.json, outside the repository; install.py
 refuses any other watch. Save only with the primary watch out of reach of the
 phone (its Bluetooth off), so the connected watch can only be the dev watch.
 """

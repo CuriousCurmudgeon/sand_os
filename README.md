@@ -1,8 +1,8 @@
-# pebble_atomvm
+# SandOS
 
 An Elixir watch OS for the Pebble Time 2: [AtomVM](https://github.com/atomvm/AtomVM)
 running as the application on [PebbleOS](https://github.com/coredevices/PebbleOS)'s
-kernel and drivers. It replaces the stock watch firmware, with the UI,
+kernel and drivers. Sand is what lies between a pebble and an atom. It replaces the stock watch firmware, with the UI,
 apps and services written in Elixir.
 
 Status: working in the emulator (`qemu_pebble/m33`); first boots on a watch
@@ -20,7 +20,7 @@ Status: working in the emulator (`qemu_pebble/m33`); first boots on a watch
 | M6 phone link | in the emulator over console frames, checked with libpebble2: ping, versions, time |
 | M7 app model | in the emulator: launcher, 2 watchfaces, 3 apps, crash isolation, per-app heap limit |
 | M8 notifications | in the emulator: BlobDB notifications, popup, list, dismiss |
-| M9 installable apps | in the emulator: `tools/pos-app.sh` builds a pack, `tools/pos-install.py` sends it over Put Bytes, it shows up in the launcher and survives reboots. Packs are loaded into RAM for now (PFS cannot map files; see docs/hardware.md). |
+| M9 installable apps | in the emulator: `tools/sandos-app.sh` builds a pack, `tools/sandos-install.py` sends it over Put Bytes, it shows up in the launcher and survives reboots. Packs are loaded into RAM for now (PFS cannot map files; see docs/hardware.md). |
 | M10 daily driver | needs hardware |
 
 ![Digital watchface](docs/images/watchface_digital.png) ![System app](docs/images/app_sysinfo.png) ![Notification](docs/images/notification.png)
@@ -39,13 +39,13 @@ Quick start (after [docs/building.md](docs/building.md)):
 tools/run-elixir.sh Watch elixir/watch 10        # the watch, headless
 SHOTS=5 KEYS=3:select tools/run-elixir.sh Watch elixir/watch 6   # with a screenshot
 tools/run-erlang-tests.sh                        # AtomVM's test suite on the emulator
-(cd elixir/pos && mix test)                      # host tests
+(cd elixir/sandos && mix test)                      # host tests
 
 # Play the phone: ping, versions, time, a notification; then install an app
 CONSOLE_PORT=23456 tools/qemu-headless.sh build/qemu_watch 30 &
 tools/pp-check.py localhost:23456
-tools/pos-app.sh elixir/examples/big_seconds BigSeconds
-tools/pos-install.py build/apps/Elixir.BigSeconds.avm localhost:23456
+tools/sandos-app.sh elixir/examples/big_seconds BigSeconds
+tools/sandos-install.py build/apps/Elixir.BigSeconds.avm localhost:23456
 ```
 
 ## Layout
@@ -54,7 +54,7 @@ This repo expects its sibling checkouts:
 
 ```
 dev/
-├── pebble_atomvm/   this repo (spec, firmware, Elixir system and apps, tools)
+├── sandos/          this repo (spec, firmware, Elixir system and apps, tools)
 ├── pebbleos/        coredevices/PebbleOS
 └── atomvm/          atomvm/AtomVM
 ```

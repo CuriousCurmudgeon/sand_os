@@ -2,7 +2,7 @@
 #
 # AtomVM's erlang_tests table, extracted from ../atomvm/tests/test.c, for
 # src/test_runner.c. The pack of test beams comes from
-# tools/build-erlang-tests.sh (POS_AVM).
+# tools/build-erlang-tests.sh (SANDOS_AVM).
 
 set(test_c ${ATOMVM_BASE}/tests/test.c)
 file(READ ${test_c} test_c_text)

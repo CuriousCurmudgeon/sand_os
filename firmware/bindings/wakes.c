@@ -90,11 +90,11 @@ static void idle_exit(pbl_idle_state_id_t state, void *arg)
     }
 }
 
-PBL_IDLE_HOOK_DEFINE(pos_wakes, idle_enter, idle_exit, NULL);
+PBL_IDLE_HOOK_DEFINE(sandos_wakes, idle_enter, idle_exit, NULL);
 
 void wakes_init(void)
 {
-    pbl_idle_hook_set_times(PBL_IDLE_HOOK(pos_wakes), 1, 0);
+    pbl_idle_hook_set_times(PBL_IDLE_HOOK(sandos_wakes), 1, 0);
 }
 
 #else

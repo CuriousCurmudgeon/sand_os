@@ -49,7 +49,7 @@ RECONNECT_INTERVAL = 3
 
 # PT2_IDENTITY points the tools at another file, for testing them (fake-phone.py).
 IDENTITY_PATH = os.environ.get(
-    "PT2_IDENTITY", os.path.expanduser("~/.config/pebble_atomvm/dev-watch.json"))
+    "PT2_IDENTITY", os.path.expanduser("~/.config/sandos/dev-watch.json"))
 
 
 class Refused(Exception):

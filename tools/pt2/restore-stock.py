@@ -35,6 +35,11 @@ POLL = 10
 TIMEOUT = 30 * 60
 
 
+def is_ours(version):
+    """SandOS ends its version in -sandos; until 2026-12-29 it was -pos."""
+    return (version or "").endswith(("-sandos", "-pos"))
+
+
 def poll(address, identity, done, what):
     """Ask the connected watch who and what it is until done(info)."""
     deadline = time.monotonic() + TIMEOUT
@@ -97,7 +102,7 @@ def main():
               "   watch to run stock firmware...")
 
     info = poll(args.address, identity,
-                lambda i: not i["in_recovery"] and "pos" not in (i["running"] or ""),
+                lambda i: not i["in_recovery"] and not is_ours(i["running"]),
                 "the watch on stock firmware")
     print("The dev watch runs stock firmware again:")
     pt2lib.print_watch(info)

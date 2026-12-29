@@ -40,7 +40,7 @@ static void held(struct pbl_timer *timer)
     (void) timer;
     pbl_irq_lock();
     // Up held as well forces PRF.
-    pos_boot_bits_reboot_emergency((s_held & KEY_UP) != 0U);
+    sandos_boot_bits_reboot_emergency((s_held & KEY_UP) != 0U);
 }
 
 static struct pbl_timer s_timer = PBL_TIMER_INITIALIZER(held);
@@ -59,7 +59,7 @@ static uint8_t key_of(uint16_t code)
     }
 }
 
-// Button ISR: called for every input event, next to pos_input's listener.
+// Button ISR: called for every input event, next to sandos_input's listener.
 static void input_cb(const struct pbl_input_event *evt, void *user_data)
 {
     (void) user_data;

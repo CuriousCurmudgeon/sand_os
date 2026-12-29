@@ -11,22 +11,22 @@
     const struct Nif *name##_get_nif(const char *nif); \
     void name##_init(GlobalContext *glb);
 
-BINDING(pos_time)
+BINDING(sandos_time)
 #ifdef CONFIG_DISPLAY
-BINDING(pos_display)
+BINDING(sandos_display)
 #endif
 #ifdef CONFIG_INPUT
-BINDING(pos_input)
+BINDING(sandos_input)
 #endif
-BINDING(pos_power)
+BINDING(sandos_power)
 #ifdef CONFIG_SETTINGS
-BINDING(pos_storage)
+BINDING(sandos_storage)
 #endif
 #ifdef CONFIG_SENSOR_ACCEL
-BINDING(pos_accel)
+BINDING(sandos_accel)
 #endif
 #ifdef CONFIG_PP
-BINDING(pos_pp)
+BINDING(sandos_pp)
 #endif
 #undef BINDING
 
@@ -38,36 +38,36 @@ struct binding
 
 #define BINDING(name) { name##_get_nif, name##_init },
 static const struct binding s_bindings[] = {
-    BINDING(pos_time)
+    BINDING(sandos_time)
 #ifdef CONFIG_DISPLAY
-    BINDING(pos_display)
+    BINDING(sandos_display)
 #endif
 #ifdef CONFIG_INPUT
-    BINDING(pos_input)
+    BINDING(sandos_input)
 #endif
-    BINDING(pos_power)
+    BINDING(sandos_power)
 #ifdef CONFIG_SETTINGS
-    BINDING(pos_storage)
+    BINDING(sandos_storage)
 #endif
 #ifdef CONFIG_SENSOR_ACCEL
-    BINDING(pos_accel)
+    BINDING(sandos_accel)
 #endif
 #ifdef CONFIG_PP
-    BINDING(pos_pp)
+    BINDING(sandos_pp)
 #endif
 };
 #undef BINDING
 
 #define NUM_BINDINGS (sizeof(s_bindings) / sizeof(s_bindings[0]))
 
-void pos_bindings_init(GlobalContext *glb)
+void sandos_bindings_init(GlobalContext *glb)
 {
     for (size_t i = 0; i < NUM_BINDINGS; i++) {
         s_bindings[i].init(glb);
     }
 }
 
-const struct Nif *pos_bindings_get_nif(const char *name)
+const struct Nif *sandos_bindings_get_nif(const char *name)
 {
     for (size_t i = 0; i < NUM_BINDINGS; i++) {
         const struct Nif *nif = s_bindings[i].get_nif(name);

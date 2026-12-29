@@ -43,7 +43,7 @@ def wait_for(pattern, start=0, timeout=20):
     return None, None
 
 
-up, _ = wait_for("pos: system up")
+up, _ = wait_for("sandos: system up")
 if up is None:
     print("pp-reset: FAILED, the watch did not come up")
     sys.exit(1)
@@ -56,7 +56,7 @@ ok = True
 i, _ = wait_for("rebooting into the recovery firmware", up)
 print(f"reboot into recovery requested: {'ok' if i is not None else 'FAILED'}")
 ok &= i is not None
-i, m = wait_for(r"pos: boot bits 0x([0-9a-f]+)", (i or up) + 1)
+i, m = wait_for(r"sandos: boot bits 0x([0-9a-f]+)", (i or up) + 1)
 bits = int(m.group(1), 16) if m else None
 good = bits is not None and bits & FORCE_PRF
 print(f"FORCE_PRF set across the reboot: {'ok' if good else 'FAILED'} "

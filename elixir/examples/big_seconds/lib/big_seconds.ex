@@ -1,21 +1,21 @@
 defmodule BigSeconds do
   @moduledoc "A watchface with ticking seconds, installed over the phone link."
-  use Pos.App, type: :watchface, name: "Big Seconds"
+  use SandOS.App, type: :watchface, name: "Big Seconds"
 
-  alias Pos.UI.Color
+  alias SandOS.UI.Color
 
   def init(_) do
-    :ok = Pos.Time.subscribe(:second)
-    {:ok, Pos.Time.now()}
+    :ok = SandOS.Time.subscribe(:second)
+    {:ok, SandOS.Time.now()}
   end
 
-  def handle_info({:pos_time, :second, now}, _), do: {:ok, now}
+  def handle_info({:sandos_time, :second, now}, _), do: {:ok, now}
   def handle_info(_, now), do: {:ok, now}
 
   def render({date, {h, m, s}}) do
-    {w, _} = Pos.Display.size()
+    {w, _} = SandOS.Display.size()
     hm = Enum.map_join([h, m], ":", &pad/1)
-    weekday = date |> Pos.Time.day_name() |> String.upcase() |> String.slice(0, 3)
+    weekday = date |> SandOS.Time.day_name() |> String.upcase() |> String.slice(0, 3)
 
     [
       {:fill, Color.islamic_green()},

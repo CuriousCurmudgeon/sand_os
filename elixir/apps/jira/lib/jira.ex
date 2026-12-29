@@ -12,16 +12,16 @@ defmodule Jira do
   Screens: home (the columns), list (one column's issues), issue. Up and
   Down move or scroll, Select opens, Back goes up a screen.
   """
-  use Pos.App, name: "Jira", heap_kib: 96
+  use SandOS.App, name: "Jira", heap_kib: 96
 
-  @compile {:no_warn_undefined, :pos_display}
+  @compile {:no_warn_undefined, :sandos_display}
 
   import Jira.Keys, only: [key: 1]
 
-  alias Pos.UI
-  alias Pos.UI.Color
+  alias SandOS.UI
+  alias SandOS.UI.Color
 
-  @uuid Pos.Phone.AppMessage.uuid("250203db-957c-4b1f-9116-075ea289d4c5")
+  @uuid SandOS.Phone.AppMessage.uuid("250203db-957c-4b1f-9116-075ea289d4c5")
 
   @max_issues 50
   @max_columns 12
@@ -43,11 +43,11 @@ defmodule Jira do
   def uuid, do: @uuid
 
   def init(_) do
-    :ok = Pos.Phone.app_subscribe(@uuid)
+    :ok = SandOS.Phone.app_subscribe(@uuid)
     # Told again whenever the phone connects: a phone that comes later
     # would otherwise never send the sprint.
-    :ok = Pos.Phone.subscribe()
-    Pos.Phone.app_started(@uuid)
+    :ok = SandOS.Phone.subscribe()
+    SandOS.Phone.app_started(@uuid)
 
     {:ok,
      %{
@@ -65,10 +65,10 @@ defmodule Jira do
 
   # ---- Messages from the phone (inbox_received_handler) --------------------
 
-  def handle_info({:pos_app_message, dict}, s), do: {:ok, receive_message(Jira.Keys.named(dict), s)}
+  def handle_info({:sandos_app_message, dict}, s), do: {:ok, receive_message(Jira.Keys.named(dict), s)}
 
-  def handle_info({:pos_phone, :connected}, s) do
-    Pos.Phone.app_started(@uuid)
+  def handle_info({:sandos_phone, :connected}, s) do
+    SandOS.Phone.app_started(@uuid)
     {:ok, s}
   end
 
@@ -143,7 +143,7 @@ defmodule Jira do
   # The menu takes no clicks while a message hides it.
   defp press(:select, %{screen: :home, sprint: sprint} = s) when sprint != nil do
     if Map.has_key?(s.columns, s.home_sel) do
-      Pos.Phone.app_send(@uuid, %{key(:RequestColumn) => s.home_sel})
+      SandOS.Phone.app_send(@uuid, %{key(:RequestColumn) => s.home_sel})
       %{s | screen: :list, list: %{column: s.home_sel, total: -1, issues: %{}}, list_sel: 0}
     else
       s
@@ -164,9 +164,9 @@ defmodule Jira do
 
   # ---- Drawing ---------------------------------------------------------------
 
-  def render(%{screen: :home} = s), do: render_home(s, Pos.Display.size())
-  def render(%{screen: :list} = s), do: render_list(s, Pos.Display.size())
-  def render(%{screen: :issue} = s), do: render_issue(s, Pos.Display.size())
+  def render(%{screen: :home} = s), do: render_home(s, SandOS.Display.size())
+  def render(%{screen: :list} = s), do: render_list(s, SandOS.Display.size())
+  def render(%{screen: :issue} = s), do: render_issue(s, SandOS.Display.size())
 
   # Home: a colored bar with the sprint's points (or its name) and the days
   # left, then the board's columns.
@@ -332,7 +332,7 @@ defmodule Jira do
         acc
 
       {lines, font, color, gap}, {out, y} ->
-        line_h = :pos_display.font_height(font) + 2
+        line_h = :sandos_display.font_height(font) + 2
         y = y + gap
         texts = lines |> Enum.with_index() |> Enum.map(fn {l, i} -> {@margin, y + i * line_h, l, font, color} end)
         {out ++ texts, y + length(lines) * line_h}

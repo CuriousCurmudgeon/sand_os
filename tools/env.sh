@@ -1,7 +1,7 @@
 # Source from bash: . tools/env.sh
 # Sets up the PebbleOS SDK, the pbl venv and PEBBLEOS_BASE / ATOMVM_BASE.
 _pa_root="$(cd "$(dirname -- "${BASH_SOURCE:-$0}")/.." && pwd)"
-export PEBBLE_ATOMVM_ROOT="${_pa_root}"
+export SANDOS_ROOT="${_pa_root}"
 export PEBBLEOS_BASE="${PEBBLEOS_BASE:-$(cd "${_pa_root}/../pebbleos" && pwd)}"
 export ATOMVM_BASE="${ATOMVM_BASE:-$(cd "${_pa_root}/../atomvm" && pwd)}"
 if [ -z "${PEBBLEOS_SDK_ROOT:-}" ]; then

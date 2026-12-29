@@ -1,4 +1,4 @@
-# pebble_atomvm: an Elixir watch OS for the Pebble Time 2
+# SandOS: an Elixir watch OS for the Pebble Time 2
 
 Status: draft · Started 2026-11-27 · M0–M2 done; M4–M8 working in the
 emulator (see README.md and docs/architecture.md); M3 waits for a dev watch
@@ -136,19 +136,19 @@ them we reuse.
 
 ```
 ┌──────────────────── Elixir (AtomVM) ─────────────────────┐
-│ Pos.Supervisor (one_for_one)                             │
-│  ├─ Pos.Display   framebuffer/LVGL owner, render pacing  │
-│  ├─ Pos.Input     buttons, touch → focused app           │
-│  ├─ Pos.Time      RTC, tick subscriptions, timezone      │
-│  ├─ Pos.Power     battery, charger, backlight, vibe      │
-│  ├─ Pos.Storage   settings + files                       │
-│  ├─ Pos.Phone     Pebble protocol endpoints (sup)        │
+│ SandOS.Supervisor (one_for_one)                          │
+│  ├─ SandOS.Display   canvas owner, render pacing         │
+│  ├─ SandOS.Input     buttons, touch → focused app        │
+│  ├─ SandOS.Time      RTC, tick subscriptions, timezone   │
+│  ├─ SandOS.Power     battery, charger, backlight, vibe   │
+│  ├─ SandOS.Storage   settings + files                    │
+│  ├─ SandOS.Phone     Pebble protocol endpoints (sup)     │
 │  │    ├─ Endpoint.Version, .Time, .Ping, .BlobDB, …      │
-│  ├─ Pos.Notify    notification store + UI                │
-│  └─ Pos.Apps      app manager (sup): launcher,           │
+│  ├─ SandOS.Notify    notification store + UI             │
+│  └─ SandOS.Apps      app manager (sup): launcher,        │
 │       watchface, one foreground app, background apps     │
-├──────────────────── C: pebble_atomvm application ────────┤
-│ main.c        boot AtomVM, mount code, start pos         │
+├──────────────────── C: SandOS application ───────────────┤
+│ main.c        boot AtomVM, mount code, start sandos      │
 │ platform/     AtomVM "pebbleos" platform: sys.c on the   │
 │               pbl kernel; atomics; NIF/port registry     │
 │ bindings/     NIFs and ports onto drivers + subsystems   │
@@ -162,7 +162,7 @@ them we reuse.
 ### 4.1 Repo layout
 
 ```
-pebble_atomvm/
+sandos/
 ├── SPEC.md
 ├── firmware/              PebbleOS application (out of tree)
 │   ├── CMakeLists.txt     find_package(PebbleOS); builds libAtomVM from ../atomvm
@@ -172,8 +172,8 @@ pebble_atomvm/
 │   ├── platform/          AtomVM platform "pebbleos" (upstreamable to AtomVM)
 │   └── bindings/          NIFs/ports
 ├── elixir/                mix projects
-│   ├── pos/               the system: supervisors and services (Pos.*)
-│   ├── pos_ui/            drawing API, widgets, fonts (Pos.UI.*)
+│   ├── sandos/            the system: supervisors and services (SandOS.*)
+│   ├── sandos_ui/         drawing API, widgets, fonts (SandOS.UI.*)
 │   ├── apps/              built-in launcher, watchfaces, settings app
 │   └── examples/          small programs used as tests (hello, …)
 ├── tools/                 env, emulator runner, AVM pack builder, app installer
@@ -189,9 +189,9 @@ them as a branch in `../atomvm` and keep them upstreamable.
 1. PebbleOS boots the kernel, drivers and logging, then calls our `main()`
    on the main thread.
 2. `main()` sets up the AtomVM `GlobalContext`. It registers the system
-   pack (`pos.avm`: AtomVM's `estdlib`, `eavmlib` and `exavmlib`, then
-   `pos`, `pos_ui` and the built-in apps), memory-mapped from a flash
-   partition, so code costs no RAM. It then spawns `Pos.start/0`.
+   pack (`sandos.avm`: AtomVM's `estdlib`, `eavmlib` and `exavmlib`, then
+   `sandos`, `sandos_ui` and the built-in apps), memory-mapped from a flash
+   partition, so code costs no RAM. It then spawns `SandOS.start/0`.
 3. The main thread then runs the AtomVM scheduler for the rest of the
    watch's life.
 4. If the VM dies, `main()` logs a coredump and reboots. The supervision
@@ -221,7 +221,7 @@ them as a branch in `../atomvm` and keep them upstreamable.
 | Region | Use |
 |---|---|
 | Flash `code` partition (XIP) | PebbleOS + drivers + libAtomVM + bindings (C) |
-| Flash `pos` partition (XIP, memory-mapped) | system AVM pack: AtomVM stdlibs + pos + built-in apps |
+| Flash `sandos` partition (XIP, memory-mapped) | system AVM pack: AtomVM stdlibs + sandos + built-in apps |
 | Flash `apps` partition (XIP, memory-mapped) | installed user app AVM packs, one slot each, used in place |
 | Flash rest | PFS filesystem: settings, notifications, app data |
 | SRAM 512 KiB | kernel + driver state, BT host buffers, framebuffer, **AtomVM heap (the rest)** |
@@ -229,7 +229,7 @@ them as a branch in `../atomvm` and keep them upstreamable.
 
 AtomVM allocates from a dedicated heap region, so VM growth can never
 starve drivers (done at M1). `firmware/linker/vm_ram.ld` reserves
-`CONFIG_POS_VM_HEAP_SIZE` bytes at the end of SRAM and `platform/vm_heap.c`
+`CONFIG_SANDOS_VM_HEAP_SIZE` bytes at the end of SRAM and `platform/vm_heap.c`
 runs TLSF over it. libAtomVM's `malloc` family is renamed to it in the
 archive. The kernel heap could not have held the VM anyway: PebbleOS's heap
 tops out at 128 KiB (15-bit block sizes).
@@ -254,7 +254,7 @@ inside a render callback.
 
 1. **Canvas (M4, required):** NIFs that draw on a framebuffer: fill/rect,
    line, circle/arc, blit bitmap, text. Text uses bitmap fonts packed in
-   the system AVM pack or a resource region. `pos_display` batches draw
+   the system AVM pack or a resource region. `sandos_display` batches draw
    commands per frame and flushes the dirty regions to the memory-in-pixel
    display through `drivers/display`. Watchfaces use this.
 2. **Widgets (M7, optional):** LVGL is already ported
@@ -267,7 +267,7 @@ Decision point at M4: prototype both for a list menu, compare RAM, code
 size and redraw cost, then pick.
 
 *Status (2026-11-28):* the canvas alone covers everything so far (menus,
-text wrapping, two watchfaces), with `Pos.UI.Menu` as an Elixir widget on
+text wrapping, two watchfaces), with `SandOS.UI.Menu` as an Elixir widget on
 it. LVGL has not been needed. The recommendation is to stay with the canvas
 and revisit only if an app needs real widgets.
 
@@ -275,7 +275,7 @@ and revisit only if an app needs real widgets.
 
 - An app is a `mix` project, built into an AVM pack plus a manifest
   (`uuid`, name, `watchface | app`, entry module, icon, permissions).
-- `Pos.Apps` starts each app as its own supervised process tree, with a
+- `SandOS.Apps` starts each app as its own supervised process tree, with a
   heap limit per process (`max_heap_size`). A crashing app is restarted or
   closed. It cannot crash the system.
 - The foreground app gets input focus and the display. Watchfaces get no
@@ -287,7 +287,7 @@ and revisit only if an app needs real widgets.
 ### 4.7 Phone link
 
 - Reuse `subsys/bluetooth` and `subsys/pp`. Register PP endpoints from C
-  that forward raw payloads to `Pos.Phone`, which runs one GenServer per
+  that forward raw payloads to `SandOS.Phone`, which runs one GenServer per
   endpoint and encodes and decodes with Elixir binary pattern matching.
   The codecs are pure modules, so they also run under `mix test` on the
   host BEAM.
@@ -345,15 +345,15 @@ Each milestone has an exit check that can be shown or demonstrated.
   measured and within noise of a C `hello_world` that idles.
 
 **M4: Display, input, time: first watchface**
-- Canvas NIFs, `pos_display`, `pos_input` (buttons, then touch),
-  `pos_time` (RTC, ticks), bitmap fonts.
+- Canvas NIFs, `sandos_display`, `sandos_input` (buttons, then touch),
+  `sandos_time` (RTC, ticks), bitmap fonts.
 - Make the graphics decision (§4.5).
 - *Exit:* an Elixir digital clock watchface runs on the watch for 24 h,
   updating every minute. Buttons show a second screen. Idle current is
   recorded.
 
 **M5: System services**
-- `pos_power` (battery %, charging, backlight, vibe), `pos_storage`
+- `sandos_power` (battery %, charging, backlight, vibe), `sandos_storage`
   (settings + PFS), IMU (wrist-flick backlight), light sensor.
 - *Exit:* battery indicator, backlight on button/flick, settings kept
   across reboot.
@@ -364,7 +364,7 @@ Each milestone has an exit check that can be shown or demonstrated.
   watch's time.
 
 **M7: App model + launcher**
-- `pos_apps`, manifests, the `apps` partition, launcher UI, watchface
+- `sandos_apps`, manifests, the `apps` partition, launcher UI, watchface
   switching, crash isolation (a deliberately crashing app recovers).
 - *Exit:* three built-in apps plus two watchfaces, switchable on the
   watch. A crashing app never resets the watch.
@@ -376,7 +376,7 @@ Each milestone has an exit check that can be shown or demonstrated.
 
 **M9: Installable apps + developer tooling**
 - Put Bytes install into `apps` slots.
-- `mix pos.install`: a mix project → installable app → pushed through the
+- `mix sandos.install`: a mix project → installable app → pushed through the
   phone or the debug link.
 - *Exit:* someone new follows `README.md` and installs their own
   watchface.
@@ -391,7 +391,7 @@ Each milestone has an exit check that can be shown or demonstrated.
 - **Host BEAM:** `mix test` (ExUnit) for pure modules: protocol
   encode/decode against captured PP traffic, layout, state machines. Fast,
   but it runs Elixir's real stdlib, not `exavmlib`.
-- **Host AtomVM:** `generic_unix` for `Pos` services with fake bindings,
+- **Host AtomVM:** `generic_unix` for `SandOS` services with fake bindings,
   which also catches code that uses Elixir features `exavmlib` lacks.
 - **`native_emery`:** PebbleOS's host build, with an SDL display and
   keyboard/mouse input. The fastest loop for UI work, if the
@@ -405,7 +405,7 @@ Each milestone has an exit check that can be shown or demonstrated.
 
 ## 7. Open questions
 
-1. **Flash layout.** Can we add memory-mapped `pos` and `apps` partitions
+1. **Flash layout.** Can we add memory-mapped `sandos` and `apps` partitions
    in our application's devicetree overlay without touching the board
    files? How does the PRF slot sit in flash, so we never overwrite it?
    *Found (2026-11-28):* yes, the overlay can lay out flash, and ours
@@ -427,7 +427,7 @@ Each milestone has an exit check that can be shown or demonstrated.
    *Found so far (2026-11-28):* phone software chooses protocols by the
    firmware's major version (libpebble2 sends legacy pre-3.0 notifications
    below 3), so we report the PebbleOS version we are built on, as
-   `v4.47.0-pos`. With libpebble2 over the console transport, ping,
+   `v4.47.0-sandos`. With libpebble2 over the console transport, ping,
    versions, time and BlobDB notifications work. Still to check with the
    official app over BLE.
 4. **Getting back to stock.** Confirm the path from our firmware to PRF to
@@ -449,7 +449,7 @@ Each milestone has an exit check that can be shown or demonstrated.
    exists (`drivers/hrm`) and what's nonfree?
 8. **Elixir on AtomVM.** Which `exavmlib` gaps (`String`, `Task`,
    `Registry`, …) do we hit first, and do we fill them in `exavmlib` or in
-   `pos`? Does `mix` with ExAtomVM fit our build, or do we keep our own
+   `sandos`? Does `mix` with ExAtomVM fit our build, or do we keep our own
    pack script?
 9. **Upstream relationship.** Tell Core Devices early. Small fixes we need
    in PebbleOS (driver APIs, out-of-tree board overlays) should go upstream
@@ -465,7 +465,7 @@ Each milestone has an exit check that can be shown or demonstrated.
 | PebbleOS API churn (very active repo) | Rebase cost | Out-of-tree app. Pin a PebbleOS commit, bump on purpose. Small surface (public `include/pbl/` APIs only). |
 | Bricking during flash | High | PRF + `sftool` restore documented and tested at M3 before any risky change. Never write the PRF slot. |
 | AtomVM gaps (OTP behaviours, stdlib coverage) | Dev cost | AtomVM ships `gen_server`, `supervisor`, `gen_statem`. Contribute missing pieces upstream. |
-| `exavmlib` is a partial Elixir stdlib | Dev cost, surprises at runtime | Run everything on host AtomVM before the emulator. Keep needed shims in `pos` and send them upstream to `exavmlib`. |
+| `exavmlib` is a partial Elixir stdlib | Dev cost, surprises at runtime | Run everything on host AtomVM before the emulator. Keep needed shims in `sandos` and send them upstream to `exavmlib`. |
 
 ## 9. References
 

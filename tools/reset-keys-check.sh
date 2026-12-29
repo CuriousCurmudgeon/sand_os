@@ -9,7 +9,7 @@
 #   Back+Select+Up held 6 s      reboot with FORCE_PRF set (into recovery)
 #
 # QEMU cannot hold a button from outside, so the check app
-# (elixir/examples/reset_keys_check) holds them with pos_debug:button/2,
+# (elixir/examples/reset_keys_check) holds them with sandos_debug:button/2,
 # which reports them to the input listeners as the button driver does.
 #
 #   tools/reset-keys-check.sh

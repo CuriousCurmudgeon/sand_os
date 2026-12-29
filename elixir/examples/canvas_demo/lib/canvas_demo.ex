@@ -1,17 +1,17 @@
 defmodule CanvasDemo do
   @moduledoc "Draws every canvas primitive once, for a screenshot."
 
-  @compile {:no_warn_undefined, :pos_display}
+  @compile {:no_warn_undefined, :sandos_display}
 
   # ARGB2222, opaque
   defp rgb(r, g, b), do: 0xC0 + r * 16 + g * 4 + b
 
   def start do
-    {w, h} = :pos_display.info()
+    {w, h} = :sandos_display.info()
     IO.puts("display #{w}x#{h}")
 
     :ok =
-      :pos_display.render([
+      :sandos_display.render([
         {:fill, rgb(0, 0, 1)},
         {:rect, 10, 10, 60, 30, rgb(3, 0, 0)},
         {:frame, 80, 10, 60, 30, rgb(3, 3, 0)},
@@ -28,15 +28,15 @@ defmodule CanvasDemo do
         {:text, 0, 200, w, "right", :gothic_24, rgb(3, 3, 3), :right}
       ])
 
-    :ok = :pos_display.flush()
+    :ok = :sandos_display.flush()
 
     receive do
-      {:pos_display, :flushed} -> IO.puts("flushed")
+      {:sandos_display, :flushed} -> IO.puts("flushed")
     after
       2000 -> IO.puts("flush timed out")
     end
 
-    IO.puts("text_width(\"12:34\", leco_42) = #{:pos_display.text_width("12:34", :leco_42_numbers)}")
+    IO.puts("text_width(\"12:34\", leco_42) = #{:sandos_display.text_width("12:34", :leco_42_numbers)}")
     Process.sleep(60_000)
   end
 end

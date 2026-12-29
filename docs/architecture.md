@@ -4,30 +4,30 @@ What exists, how the pieces connect, and where to look. The design and its
 reasons are in [SPEC.md](../SPEC.md). This page describes the code.
 
 ```
-┌─────────────────────────── Elixir (elixir/) ───────────────────────────────┐
-│ watch/          the image: Watch.start/0 → Pos.run(watchface:, apps: ...)   │
-│ apps/           Clock.Digital, Clock.Analog, Stopwatch, SysInfo, CrashTest, │
-│                 HardwareTest, Jira (AppMessage, a port of jira_pebble's app)│
-│ pos/            the system library                                          │
-│   Pos.Supervisor ─┬─ Pos.Time     wall clock, minute/second ticks, offset   │
-│                   ├─ Pos.Power    backlight timeout, vibration, battery     │
-│                   ├─ Pos.Display  owns the canvas, paces flushes            │
-│                   ├─ Pos.Input    buttons/touch → focus; shake → light      │
-│                   ├─ Pos.Notify   notifications, popup                      │
-│                   ├─ Pos.Phone    Pebble protocol endpoints (+ Codec)       │
-│                   └─ Pos.Apps     watchface + one app in front, launcher    │
-├──────────────────── NIFs: Erlang modules implemented in C ─────────────────┤
-│ firmware/bindings/  pos_time  pos_display  pos_input  pos_power             │
-│                     pos_storage  pos_accel  pos_pp     (+ pos_sys, pos_debug│
-│                     in platform/platform_nifs.c)                            │
-├──────────────────── AtomVM "pebbleos" platform (firmware/platform/) ───────┤
-│ sys.c        sys_poll_events on a kernel msgq; sys_signal; time; NIF lookup │
-│ vm_heap.c    TLSF over RAM reserved at the end of SRAM (linker/vm_ram.ld)   │
-│ main.c       boot: VM heap, RTC → wall clock, console input, bindings, run  │
-│ boot_bits.c  handshake with the stock bootloader (docs/hardware.md)         │
-├──────────────────── PebbleOS (../pebbleos, unmodified) ─────────────────────┤
-│ kernel, drivers (display, input, rtc, rng, backlight, vibe, charger, accel),│
-│ subsys (pp + console transport, fs/PFS, settings, console)                  │
+┌─────────────────────────── Elixir (elixir/) ─────────────────────────────────┐
+│ watch/          the image: Watch.start/0 → SandOS.run(watchface:, apps: ...) │
+│ apps/           Clock.Digital, Clock.Analog, Stopwatch, SysInfo, CrashTest,  │
+│                 HardwareTest, Jira (AppMessage, a port of jira_pebble's app) │
+│ sandos/         the system library                                           │
+│   SandOS.Supervisor ─┬─ SandOS.Time     wall clock, ticks, offset            │
+│                      ├─ SandOS.Power    backlight, vibration, battery        │
+│                      ├─ SandOS.Display  owns the canvas, paces flushes       │
+│                      ├─ SandOS.Input    buttons/touch → focus; shake → light │
+│                      ├─ SandOS.Notify   notifications, popup                 │
+│                      ├─ SandOS.Phone    Pebble protocol endpoints (+ Codec)  │
+│                      └─ SandOS.Apps     watchface, one app in front, launcher│
+├──────────────────── NIFs: Erlang modules implemented in C ───────────────────┤
+│ firmware/bindings/  sandos_time  sandos_display  sandos_input  sandos_power  │
+│                     sandos_storage  sandos_accel  sandos_pp                  │
+│                     (+ sandos_sys, sandos_debug in platform/platform_nifs.c) │
+├──────────────────── AtomVM "pebbleos" platform (firmware/platform/) ─────────┤
+│ sys.c        sys_poll_events on a kernel msgq; sys_signal; time; NIF lookup  │
+│ vm_heap.c    TLSF over RAM reserved at the end of SRAM (linker/vm_ram.ld)    │
+│ main.c       boot: VM heap, RTC → wall clock, console input, bindings, run   │
+│ boot_bits.c  handshake with the stock bootloader (docs/hardware.md)          │
+├──────────────────── PebbleOS (../pebbleos, unmodified) ──────────────────────┤
+│ kernel, drivers (display, input, rtc, rng, backlight, vibe, charger, accel), │
+│ subsys (pp + console transport, fs/PFS, settings, console)                   │
 └──────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -36,7 +36,7 @@ reasons are in [SPEC.md](../SPEC.md). This page describes the code.
 Everything that happens outside the VM's thread (interrupts, the system
 work queue, the PP threads) reaches Elixir the same way:
 
-1. The callback fills a `struct pos_event` (`platform/pebbleos_sys.h`):
+1. The callback fills a `struct sandos_event` (`platform/pebbleos_sys.h`):
    a listener key, two words and a pointer. It posts it with
    `sys_post_event()`, which never blocks and works from interrupts.
 2. The scheduler thread sleeps in `sys_poll_events()` on that queue, for at
@@ -56,15 +56,15 @@ wakeup and skipped on the scheduler's own thread.
 | | |
 |---|---|
 | Kernel heap | PebbleOS's, at most 128 KiB (15-bit block sizes). Drivers, the framebuffer (45.6 KB), PP buffers. |
-| VM heap | `CONFIG_POS_VM_HEAP_SIZE` (320 KiB) at the end of SRAM, TLSF. All of libAtomVM's allocations: their `malloc` family and `strdup` are renamed to `pos_*` in the archives with objcopy (`cmake/atomvm.cmake`). |
+| VM heap | `CONFIG_SANDOS_VM_HEAP_SIZE` (320 KiB) at the end of SRAM, TLSF. All of libAtomVM's allocations: their `malloc` family and `strdup` are renamed to `sandos_*` in the archives with objcopy (`cmake/atomvm.cmake`). |
 | Code | Firmware, libAtomVM and the system AVM pack in flash; the pack is used in place (`src/avm_blob.S`). |
 
-`erlang:system_info(pos_vm_heap | pos_kernel_heap | pos_events)` reports
-usage. `CONFIG_POS_VM_HEAP_TRACE=y` records each allocation's caller, and
-`pos_debug:heap_trace_dump/1` lists the live ones. That found the libAtomVM
+`erlang:system_info(sandos_vm_heap | sandos_kernel_heap | sandos_events)` reports
+usage. `CONFIG_SANDOS_VM_HEAP_TRACE=y` records each allocation's caller, and
+`sandos_debug:heap_trace_dump/1` lists the live ones. That found the libAtomVM
 leaks fixed on `../atomvm` branch `pebble_atomvm`.
 
-Each app process gets a heap limit (`use Pos.App, heap_kib: 64`). An app
+Each app process gets a heap limit (`use SandOS.App, heap_kib: 64`). An app
 that exceeds it dies of `out_of_memory`; the watch goes back to the
 watchface.
 
@@ -75,14 +75,14 @@ Each binding is an Erlang module whose functions are NIFs, listed once in
 
 | Module | What |
 |---|---|
-| `pos_time` | `start_ticks/1`, `stop_ticks/1` (wall-clock boundaries from `pbl_wallclock_work`), `utc_ms/0`, `set_utc/1` (also the RTC) |
-| `pos_display` | `render/1` (command list), `flush/0` (async, dirty rows), `info/0`, `text_width/2`, `font_height/1`. PebbleOS's PBF fonts, read in place. |
-| `pos_input` | buttons, touch, gestures → `{pos_input, ...}` |
-| `pos_power` | `backlight/1`, `vibe/1` (0..100), `battery/0`, `charge/0` (percent, from Nordic's fuel gauge library on the watch), `asleep/0` (deep sleep since boot), `idle_times/0` (each idle state since boot), `wakes/0` (what ended deep sleep, how often and for how long), charger plug events |
-| `pos_storage` | key-value settings on PFS, kept across reboots; whole files (`write_file/2`, `read_file/1`, `delete_file/1`) for app packs |
-| `pos_accel` | shake and double-tap detection |
-| `pos_pp` | Pebble protocol: forwarded endpoints → `{pos_pp, Endpoint, Payload}`, `send/2`, session open/close. Holds a backlog until `Pos.Phone` subscribes. |
-| `pos_sys` | `board/0`, `os_version/0`, `crc32_legacy/1`, `reboot/1` (`normal` or `recovery`), `boot_bits/0` |
+| `sandos_time` | `start_ticks/1`, `stop_ticks/1` (wall-clock boundaries from `pbl_wallclock_work`), `utc_ms/0`, `set_utc/1` (also the RTC) |
+| `sandos_display` | `render/1` (command list), `flush/0` (async, dirty rows), `info/0`, `text_width/2`, `font_height/1`. PebbleOS's PBF fonts, read in place. |
+| `sandos_input` | buttons, touch, gestures → `{sandos_input, ...}` |
+| `sandos_power` | `backlight/1`, `vibe/1` (0..100), `battery/0`, `charge/0` (percent, from Nordic's fuel gauge library on the watch), `asleep/0` (deep sleep since boot), `idle_times/0` (each idle state since boot), `wakes/0` (what ended deep sleep, how often and for how long), charger plug events |
+| `sandos_storage` | key-value settings on PFS, kept across reboots; whole files (`write_file/2`, `read_file/1`, `delete_file/1`) for app packs |
+| `sandos_accel` | shake and double-tap detection |
+| `sandos_pp` | Pebble protocol: forwarded endpoints → `{sandos_pp, Endpoint, Payload}`, `send/2`, session open/close. Holds a backlog until `SandOS.Phone` subscribes. |
+| `sandos_sys` | `board/0`, `os_version/0`, `crc32_legacy/1`, `reboot/1` (`normal` or `recovery`), `boot_bits/0` |
 
 PebbleOS's `settings` and `pp` headers clash with AtomVM's `list.h`, so
 those bindings are split. The `*_flash.c` / `*_link.c` file sees only
@@ -90,33 +90,33 @@ PebbleOS, the NIF file only AtomVM, and a small C interface sits between.
 
 ## Apps
 
-`Pos.App` is a behaviour: `init/1`, `render/1` (pure: state → canvas
-commands), `handle_input/2`, `handle_info/2`. `Pos.App.Server` runs one
-per process and redraws after every state change. `Pos.Display` only
-accepts frames from the owner, which `Pos.Apps` sets.
+`SandOS.App` is a behaviour: `init/1`, `render/1` (pure: state → canvas
+commands), `handle_input/2`, `handle_info/2`. `SandOS.App.Server` runs one
+per process and redraws after every state change. `SandOS.Display` only
+accepts frames from the owner, which `SandOS.Apps` sets.
 
 ## Installed apps
 
 An app pack holds one mix project's own modules, entry module first and
 flagged as the start module, and is named after it (`Elixir.MyFace.avm`).
-It arrives over Put Bytes as a file object (`Pos.Phone.PutBytes`, with
-Pebble's legacy CRC). `Pos.Installer` saves it on PFS, loads it with
+It arrives over Put Bytes as a file object (`SandOS.Phone.PutBytes`, with
+Pebble's legacy CRC). `SandOS.Installer` saves it on PFS, loads it with
 `atomvm:add_avm_pack_binary` and gets the entry module from
-`atomvm:get_start_beam`. `Pos.Apps` adds it to the launcher, and installed
+`atomvm:get_start_beam`. `SandOS.Apps` adds it to the launcher, and installed
 packs load again at boot. A loaded pack currently lives in the VM heap.
 
 ## Tests and tools
 
 | Command | Checks |
 |---|---|
-| `(cd elixir/pos && mix test)` | Pure modules on the host BEAM: codecs (against libpebble2 vectors), menu, battery curve, time; `Pos.Display` never draws during a flush. `elixir/apps/devtools` has tests too |
+| `(cd elixir/sandos && mix test)` | Pure modules on the host BEAM: codecs (against libpebble2 vectors), menu, battery curve, time; `SandOS.Display` never draws during a flush. `elixir/apps/devtools` has tests too |
 | `tools/run-erlang-tests.sh` | AtomVM's own erlang_tests on `qemu_pebble/m33`, with a VM heap leak check per test |
 | `tools/run-elixir.sh PlatformCheck elixir/examples/platform_check 60` | Timers, cross-thread ticks, 10,000 processes back to the heap baseline, event queue |
 | `tools/run-elixir.sh Watch elixir/watch 10` | The watch, headless. `SHOTS="3 5"` screenshots, `KEYS="4:select 5:touch=20,30"` presses buttons and touches, `KEEP_FLASH=1` keeps settings. |
 | `CONSOLE_PORT=23456 tools/qemu-headless.sh build/qemu_watch 30 &` then `tools/pp-check.py` | Plays the phone with libpebble2 over the console: ping, versions, time, a notification |
 | Same, then `tools/jira-phone.py` | Plays the Jira app's phone side over AppMessage with a made-up sprint (`elixir/apps/jira`, a port of jira_pebble's watch app) |
 | Same, then `tools/pp-reset.py` | The phone's "reset into recovery" sets the bootloader's FORCE_PRF bit across a reboot |
-| `tools/reset-keys-check.sh` | The reset keys: Back+Select held 3 s does nothing, 6 s reboots, with Up into recovery (held from inside with `pos_debug:button/2`) |
-| `tools/pt2/flash-atomvm.sh --build-only` | Builds the Pebble Time 2 firmware and bundle, and runs every check `tools/pt2` does before a flash (docs/flashing.md) |
+| `tools/reset-keys-check.sh` | The reset keys: Back+Select held 3 s does nothing, 6 s reboots, with Up into recovery (held from inside with `sandos_debug:button/2`) |
+| `tools/pt2/flash-sandos.sh --build-only` | Builds the Pebble Time 2 firmware and bundle, and runs every check `tools/pt2` does before a flash (docs/flashing.md) |
 | `tools/pt2/fake-phone.py` | Plays the Pebble app's Developer Connection in front of the emulator, to test the `tools/pt2` scripts |
-| `tools/pos-app.sh DIR Module` then `tools/pos-install.py build/apps/Elixir.Module.avm` | Builds and installs an app over Put Bytes |
+| `tools/sandos-app.sh DIR Module` then `tools/sandos-install.py build/apps/Elixir.Module.avm` | Builds and installs an app over Put Bytes |

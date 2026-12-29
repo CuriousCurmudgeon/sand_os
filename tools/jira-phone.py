@@ -84,7 +84,7 @@ def main():
     logs = []
     def on_log(line, m):
         logs.append(line)
-        if "pos:" in line:
+        if "sandos:" in line:
             print("  watch:", line.strip())
 
     link = ConsoleLink(f"socket://{addr}", on_log=on_log)
@@ -97,7 +97,7 @@ def main():
     # Wait for a watch that is still booting, but not long: one that is
     # already up printed this before we connected.
     deadline = time.time() + 5
-    while not any("pos: system up" in line for line in logs) and time.time() < deadline:
+    while not any("sandos: system up" in line for line in logs) and time.time() < deadline:
         time.sleep(0.1)
 
     # Every handler is in place before connecting: the app announces itself

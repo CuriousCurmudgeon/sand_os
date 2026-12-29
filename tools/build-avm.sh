@@ -11,7 +11,7 @@ set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 . "${here}/env.sh"
 name="$1"; start="Elixir.$2"; shift 2
-out="${PEBBLE_ATOMVM_ROOT}/build/avm"; mkdir -p "${out}"
+out="${SANDOS_ROOT}/build/avm"; mkdir -p "${out}"
 
 beams=()
 for proj in "$@"; do

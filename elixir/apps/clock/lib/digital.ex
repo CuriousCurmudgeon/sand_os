@@ -1,23 +1,23 @@
 defmodule Clock.Digital do
   @moduledoc "A digital watchface: big time, weekday and date."
-  use Pos.App, type: :watchface, name: "Digital"
+  use SandOS.App, type: :watchface, name: "Digital"
 
-  alias Pos.UI
-  alias Pos.UI.Color
+  alias SandOS.UI
+  alias SandOS.UI.Color
 
   def init(_arg) do
-    :ok = Pos.Time.subscribe(:minute)
-    {:ok, Pos.Time.now()}
+    :ok = SandOS.Time.subscribe(:minute)
+    {:ok, SandOS.Time.now()}
   end
 
-  def handle_info({:pos_time, :minute, now}, _), do: {:ok, now}
+  def handle_info({:sandos_time, :minute, now}, _), do: {:ok, now}
   def handle_info(_, now), do: {:ok, now}
 
   def render({{_y, mon, day} = date, {h, m, _s}}) do
-    {w, _h} = Pos.Display.size()
+    {w, _h} = SandOS.Display.size()
     time = UI.two_digits(h) <> ":" <> UI.two_digits(m)
-    weekday = date |> Pos.Time.day_name()
-    month = Pos.Time.month_name(mon)
+    weekday = date |> SandOS.Time.day_name()
+    month = SandOS.Time.month_name(mon)
 
     [
       {:fill, Color.black()},

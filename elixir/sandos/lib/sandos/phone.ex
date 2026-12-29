@@ -1,0 +1,268 @@
+defmodule SandOS.Phone do
+  @moduledoc """
+  The phone link: Pebble protocol endpoints over PebbleOS's sessions
+  (`:sandos_pp`). Payloads are decoded and encoded by `SandOS.Phone.Codec`.
+
+  Handled so far: ping, time (get, set local, set UTC and time zone), the
+  watch's versions, BlobDB's notification database (`SandOS.Notify`) and
+  Put Bytes for app packs (`SandOS.Installer`). `connected?/0` says whether the phone's session is
+  open; `subscribe/0` gets `{:sandos_phone, :connected | :disconnected}`.
+
+  AppMessage (`SandOS.Phone.AppMessage`): an app calls `app_subscribe/1` with
+  its UUID and then gets `{:sandos_app_message, Dict}` for each message its
+  phone side sends, acked here. `app_send/2` sends one, and `app_started/1`
+  tells the phone the app is running, as PebbleOS's app run state does.
+  """
+  use GenServer
+
+  alias SandOS.Phone.AppMessage
+  alias SandOS.Phone.Codec
+
+  # App run state: tells the phone which app runs, for PebbleKit JS.
+  @app_run_state 0x0034
+
+  @compile {:no_warn_undefined, [:sandos_pp, :sandos_sys]}
+
+  # Capabilities this firmware implements, reported in the version
+  # response. They grow with the endpoints.
+  @capabilities []
+
+  def start_link(_), do: GenServer.start_link(__MODULE__, [], name: __MODULE__)
+
+  def connected?, do: GenServer.call(__MODULE__, :connected?)
+  def subscribe, do: GenServer.call(__MODULE__, {:subscribe, self()})
+
+  def app_subscribe(uuid), do: GenServer.call(__MODULE__, {:app_subscribe, uuid, self()})
+  def app_send(uuid, dict), do: GenServer.cast(__MODULE__, {:app_send, uuid, dict})
+  def app_started(uuid), do: GenServer.cast(__MODULE__, {:app_started, uuid})
+
+  @impl true
+  def init(_) do
+    :ok = :sandos_pp.subscribe()
+    {:ok,
+     %{
+       connected: false,
+       subs: [],
+       transfer: SandOS.Phone.PutBytes.new(),
+       apps: %{},
+       txid: 0,
+       running: nil
+     }}
+  end
+
+  @impl true
+  def handle_call(:connected?, _from, state), do: {:reply, state.connected, state}
+
+  def handle_call({:subscribe, pid}, _from, state) do
+    Process.monitor(pid)
+    {:reply, :ok, %{state | subs: [pid | state.subs]}}
+  end
+
+  def handle_call({:app_subscribe, uuid, pid}, _from, state) do
+    Process.monitor(pid)
+    {:reply, :ok, %{state | apps: Map.put(state.apps, uuid, pid)}}
+  end
+
+  @impl true
+  def handle_cast({:app_send, uuid, dict}, state) do
+    txid = rem(state.txid + 1, 256)
+    send_raw(AppMessage.endpoint(), AppMessage.encode_push(txid, uuid, dict))
+    {:noreply, %{state | txid: txid}}
+  end
+
+  # The phone learns which app runs from this, now and when it asks.
+  def handle_cast({:app_started, uuid}, state) do
+    send_raw(@app_run_state, <<0x01, uuid::binary-size(16)>>)
+    {:noreply, %{state | running: uuid}}
+  end
+
+  @impl true
+  def handle_info({:sandos_pp, @app_run_state, <<0x03, _::binary>>}, state) do
+    if state.running, do: send_raw(@app_run_state, <<0x01, state.running::binary-size(16)>>)
+    {:noreply, state}
+  end
+
+  def handle_info({:sandos_pp, @app_run_state, _}, state), do: {:noreply, state}
+
+  def handle_info({:sandos_pp, 0x0030, payload}, state) do
+    case AppMessage.decode(payload) do
+      {:push, txid, uuid, dict} ->
+        case Map.fetch(state.apps, uuid) do
+          {:ok, pid} ->
+            send_raw(AppMessage.endpoint(), AppMessage.encode_ack(txid))
+            send(pid, {:sandos_app_message, dict})
+
+          :error ->
+            send_raw(AppMessage.endpoint(), AppMessage.encode_nack(txid))
+        end
+
+      {:invalid, txid} ->
+        send_raw(AppMessage.endpoint(), AppMessage.encode_nack(txid))
+
+      {:nack, txid} ->
+        IO.puts("sandos: the phone turned down app message #{txid}")
+
+      _ ->
+        :ok
+    end
+
+    {:noreply, state}
+  end
+
+  def handle_info({:sandos_pp, :session, event}, state) do
+    connected = event == :opened
+    IO.puts("sandos: phone #{if connected, do: "connected", else: "disconnected"}")
+    note = if connected, do: :connected, else: :disconnected
+    for pid <- state.subs, do: send(pid, {:sandos_phone, note})
+    {:noreply, %{state | connected: connected}}
+  end
+
+  def handle_info({:sandos_pp, endpoint, payload}, state) do
+    msg = Codec.decode(endpoint, payload)
+
+    if put_bytes?(msg) do
+      {:noreply, put_bytes(msg, state)}
+    else
+      handle_message(msg)
+      {:noreply, state}
+    end
+  end
+
+  def handle_info({:DOWN, _, :process, pid, _}, state) do
+    apps = for {uuid, p} <- state.apps, p != pid, into: %{}, do: {uuid, p}
+    running = if Map.get(state.apps, state.running) == pid, do: nil, else: state.running
+    {:noreply, %{state | subs: List.delete(state.subs, pid), apps: apps, running: running}}
+  end
+
+  def handle_info(_, state), do: {:noreply, state}
+
+  # ---
+
+  defp put_bytes?(msg) when is_tuple(msg),
+    do: elem(msg, 0) in [:put_init, :put_data, :put_commit, :put_abort, :put_install]
+
+  defp put_bytes?(_), do: false
+
+  # Put Bytes: an app pack on its way. Installed once complete.
+  defp put_bytes(msg, state) do
+    case SandOS.Phone.PutBytes.step(msg, state.transfer) do
+      {response, transfer} ->
+        reply(response)
+        %{state | transfer: transfer}
+
+      {response, transfer, {:install, name, pack}} ->
+        case SandOS.Installer.install(name, pack) do
+          {:ok, module} ->
+            IO.puts("sandos: installed #{inspect(module)} (#{byte_size(pack)} bytes)")
+            SandOS.Apps.add(module)
+            reply(response)
+
+          {:error, reason} ->
+            IO.puts("sandos: cannot install #{name}: #{inspect(reason)}")
+            {:put_response, _, cookie} = response
+            reply({:put_response, :nack, cookie})
+        end
+
+        %{state | transfer: transfer}
+    end
+  end
+
+  defp handle_message({:ping, cookie}), do: reply({:pong, cookie})
+
+  defp handle_message(:get_time) do
+    {date, time} = SandOS.Time.now()
+    local = :calendar.datetime_to_gregorian_seconds({date, time}) - 62_167_219_200
+    reply({:time, local})
+  end
+
+  defp handle_message({:set_utc, utc, offset, tz}) do
+    SandOS.Time.set_utc(utc)
+    SandOS.Time.set_utc_offset(offset)
+    IO.puts("sandos: time set by the phone, UTC offset #{offset} s (#{tz})")
+  end
+
+  defp handle_message({:set_localtime, local}) do
+    SandOS.Time.set_utc(local - SandOS.Time.utc_offset())
+  end
+
+  defp handle_message(:version_request), do: reply({:version_response, version_info()})
+
+  # BlobDB: the notification database is ours; the others not yet.
+  @notifications 4
+
+  defp handle_message({:blob_insert, token, @notifications, _key, value}) do
+    case Codec.decode_timeline_item(value) do
+      {:ok, item} ->
+        SandOS.Notify.insert(item)
+        reply({:blob_response, token, :success})
+
+      :error ->
+        reply({:blob_response, token, :invalid_data})
+    end
+  end
+
+  defp handle_message({:blob_delete, token, @notifications, key}) do
+    SandOS.Notify.delete(key)
+    reply({:blob_response, token, :success})
+  end
+
+  defp handle_message({:blob_clear, token, @notifications}) do
+    SandOS.Notify.clear()
+    reply({:blob_response, token, :success})
+  end
+
+  defp handle_message({:blob_insert, token, _db, _key, _value}),
+    do: reply({:blob_response, token, :not_supported})
+
+  defp handle_message({:blob_delete, token, _db, _}), do: reply({:blob_response, token, :not_supported})
+  defp handle_message({:blob_clear, token, _db}), do: reply({:blob_response, token, :not_supported})
+  defp handle_message({:blob_unknown, token, _db}), do: reply({:blob_response, token, :invalid_operation})
+
+  # The phone app reboots the watch into the recovery firmware (PRF) to
+  # install a firmware, so this is how a stock firmware gets back on.
+  defp handle_message({:reset, :reset}), do: :sandos_sys.reboot(:normal)
+  defp handle_message({:reset, :prf}), do: :sandos_sys.reboot(:recovery)
+  defp handle_message({:reset, kind}), do: IO.puts("sandos: phone asked for #{inspect(kind)}, ignored")
+  defp handle_message({:system_message, type}), do: IO.puts("sandos: system message #{type}")
+
+  defp handle_message({:unknown, endpoint, payload}),
+    do: IO.puts("sandos: unhandled message on endpoint #{endpoint}, #{byte_size(payload)} bytes")
+
+  defp reply(msg) do
+    {endpoint, payload} = Codec.encode(msg)
+    send_raw(endpoint, payload)
+  end
+
+  defp send_raw(endpoint, payload) do
+    case :sandos_pp.send(endpoint, payload) do
+      :ok -> :ok
+      {:error, errno} -> IO.puts("sandos: cannot send to the phone (#{errno})")
+    end
+  end
+
+  # Phone apps choose protocols by the firmware's major version, so the
+  # version is that of the PebbleOS we are built on, marked as ours.
+  defp version_info do
+    board = :sandos_sys.board()
+    {{major, minor, patch}, commit, timestamp} = :sandos_sys.os_version()
+
+    %{
+      version: "v#{major}.#{minor}.#{patch}-sandos",
+      commit: commit,
+      timestamp: timestamp,
+      hw_platform: hw_platform(board),
+      board: board,
+      serial: "POS000000001",
+      bt_address: <<0, 0, 0, 0, 0, 0>>,
+      language: "en_US",
+      capabilities: @capabilities
+    }
+  end
+
+  # PebbleOS's FirmwareMetadataPlatform numbers.
+  # qemu_pebble/m33 builds Emery: it reports the Emery emulator.
+  defp hw_platform("qemu_pebble/m33"), do: 0xF5
+  defp hw_platform("obelix@dvt"), do: 17
+  defp hw_platform("obelix@pvt"), do: 18
+  defp hw_platform(_), do: 0
+end

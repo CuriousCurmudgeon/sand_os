@@ -32,7 +32,7 @@ for _ in range(50):
         time.sleep(0.2)
 # Connect once the system is up, as a phone would to a running watch.
 deadline = time.time() + 20
-while not any("pos: system up" in line for line in logs) and time.time() < deadline:
+while not any("sandos: system up" in line for line in logs) and time.time() < deadline:
     time.sleep(0.1)
 pebble = PebbleConnection(FrameTransport(link))
 pebble.connect()
@@ -66,7 +66,7 @@ check("ping", pong.command == 1 and pong.cookie == 0x1234ABCD, f"cookie {pong.co
 
 v = pebble.send_and_read(WatchVersion(command=0, data=WatchVersionRequest()), WatchVersion,
                          timeout=5).data
-check("version", v.running.version_tag.endswith("-pos"),
+check("version", v.running.version_tag.endswith("-sandos"),
       f"{v.running.version_tag!r}, platform {v.running.hardware_platform:#x}, "
       f"board {v.board!r}, capabilities {v.capabilities:#x}")
 
@@ -81,7 +81,7 @@ check("time", abs(t.time - local) <= 2, f"watch local {t.time}, expected {local}
 # A notification, as libpebble2 sends one (BlobDB insert, notification db).
 Notifications(pebble).send_notification(subject="Plans", message="Lunch at noon? We could try the new place on Main Street.", sender="Alice")
 time.sleep(1)
-check("notification", any("pos: notification from Alice" in line for line in logs))
+check("notification", any("sandos: notification from Alice" in line for line in logs))
 
 time.sleep(0.5)
 dump_logs()

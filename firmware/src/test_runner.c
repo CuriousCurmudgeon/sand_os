@@ -1,7 +1,7 @@
 /*
  * AtomVM's erlang_tests on PebbleOS.
  *
- * Built in place of main.c with -DPOS_MAIN=test_runner. A port of
+ * Built in place of main.c with -DSANDOS_MAIN=test_runner. A port of
  * test_atom() in ../atomvm/tests/test.c: every test module runs in a fresh
  * GlobalContext, its start/0 must return the integer the upstream table
  * expects. The table itself is extracted from test.c at configure time.
@@ -30,8 +30,8 @@
 #include "pebbleos_sys.h"
 #include "vm_heap.h"
 
-extern const uint8_t pos_avm_start[];
-extern const uint8_t pos_avm_end[];
+extern const uint8_t sandos_avm_start[];
+extern const uint8_t sandos_avm_end[];
 
 struct Test
 {
@@ -100,13 +100,13 @@ static enum Outcome run_test(const struct Test *test, const void *avm, uint32_t 
         return OUTCOME_FAIL;
     }
 
-    struct pos_vm_heap_stats before;
-    pos_vm_heap_stats(&before);
-    uint32_t seq = pos_vm_heap_trace_seq();
+    struct sandos_vm_heap_stats before;
+    sandos_vm_heap_stats(&before);
+    uint32_t seq = sandos_vm_heap_trace_seq();
 
     GlobalContext *glb = globalcontext_new();
     // The whole pack is visible, so a test can load other modules.
-    struct ConstAVMPack *pack = pos_malloc(sizeof(struct ConstAVMPack));
+    struct ConstAVMPack *pack = sandos_malloc(sizeof(struct ConstAVMPack));
     avmpack_data_init(&pack->base, &const_avm_pack_info);
     pack->base.data = avm;
     pack->base.in_use = true;
@@ -139,13 +139,13 @@ static enum Outcome run_test(const struct Test *test, const void *avm, uint32_t 
     context_destroy(ctx);
     globalcontext_destroy(glb);
 
-    struct pos_vm_heap_stats after;
-    pos_vm_heap_stats(&after);
+    struct sandos_vm_heap_stats after;
+    sandos_vm_heap_stats(&after);
     if (outcome == OUTCOME_PASS && after.allocs != before.allocs) {
         printf("  leak: %ld allocations, %ld bytes\n",
             (long) after.allocs - (long) before.allocs,
             (long) after.used - (long) before.used);
-        pos_vm_heap_trace_dump(seq);
+        sandos_vm_heap_trace_dump(seq);
         outcome = OUTCOME_LEAK;
     }
     return outcome;
@@ -154,11 +154,11 @@ static enum Outcome run_test(const struct Test *test, const void *avm, uint32_t 
 int main(void)
 {
     setvbuf(stdout, NULL, _IONBF, 0);
-    pos_vm_heap_init();
-    pos_boot_clock();
+    sandos_vm_heap_init();
+    sandos_boot_clock();
 
-    const void *avm = pos_avm_start;
-    uint32_t avm_size = (uint32_t) (pos_avm_end - pos_avm_start);
+    const void *avm = sandos_avm_start;
+    uint32_t avm_size = (uint32_t) (sandos_avm_end - sandos_avm_start);
     if (!avmpack_is_valid(avm, avm_size)) {
         printf("erlang_tests: invalid pack\n");
         return 0;
@@ -199,8 +199,8 @@ int main(void)
         }
     }
 
-    struct pos_vm_heap_stats stats;
-    pos_vm_heap_stats(&stats);
+    struct sandos_vm_heap_stats stats;
+    sandos_vm_heap_stats(&stats);
     printf("erlang_tests: %u passed, %u failed, %u leaked, %u skipped in %lu ms; "
            "VM heap peak %u of %u\n",
         passed, failed, leaked, skipped, (unsigned long) (pbl_uptime_ms() - t0),

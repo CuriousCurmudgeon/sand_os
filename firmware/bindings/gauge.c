@@ -119,7 +119,7 @@ int gauge_update(const struct pbl_charger_measurements *m, enum pbl_charger_stat
     float percent = nrf_fuel_gauge_process(v, i, t, (float) (now_ms - s_last_ms) / 1e3f, NULL);
     s_last_ms = now_ms;
     if (!plugged && m->current_ua < IDLE_MAX_CURRENT_UA) {
-        nrf_fuel_gauge_idle_set(v, t, (float) CONFIG_POS_IDLE_CURRENT_UA / 1e6f);
+        nrf_fuel_gauge_idle_set(v, t, (float) CONFIG_SANDOS_IDLE_CURRENT_UA / 1e6f);
     }
     if (isnan(percent)) {
         return -EINVAL;

@@ -9,7 +9,7 @@ defmodule Watch.MixProject do
       elixir: "~> 1.17",
       consolidate_protocols: false,
       deps: [
-        {:pos, path: "../pos"},
+        {:sandos, path: "../sandos"},
         {:clock, path: "../apps/clock"},
         {:sysinfo, path: "../apps/sysinfo"},
         {:stopwatch, path: "../apps/stopwatch"},

@@ -108,8 +108,8 @@ static const struct Nif atomvm_rand_bytes_nif = {
     .nif_ptr = nif_atomvm_rand_bytes
 };
 
-// pos_debug:heap_trace_seq() -> integer(), pos_debug:heap_trace_dump(Seq) -> ok:
-// with CONFIG_POS_VM_HEAP_TRACE, print the live VM heap blocks allocated
+// sandos_debug:heap_trace_seq() -> integer(), sandos_debug:heap_trace_dump(Seq) -> ok:
+// with CONFIG_SANDOS_VM_HEAP_TRACE, print the live VM heap blocks allocated
 // after Seq with their callers (resolve with addr2line).
 static term nif_heap_trace_seq(Context *ctx, int argc, term argv[])
 {
@@ -118,7 +118,7 @@ static term nif_heap_trace_seq(Context *ctx, int argc, term argv[])
     if (UNLIKELY(memory_ensure_free(ctx, BOXED_INT64_SIZE) != MEMORY_GC_OK)) {
         RAISE_ERROR(OUT_OF_MEMORY_ATOM);
     }
-    return term_make_maybe_boxed_int64(pos_vm_heap_trace_seq(), &ctx->heap);
+    return term_make_maybe_boxed_int64(sandos_vm_heap_trace_seq(), &ctx->heap);
 }
 
 static term nif_heap_trace_dump(Context *ctx, int argc, term argv[])
@@ -126,11 +126,11 @@ static term nif_heap_trace_dump(Context *ctx, int argc, term argv[])
     UNUSED(ctx);
     UNUSED(argc);
     VALIDATE_VALUE(argv[0], term_is_any_integer);
-    pos_vm_heap_trace_dump((uint32_t) term_maybe_unbox_int64(argv[0]));
+    sandos_vm_heap_trace_dump((uint32_t) term_maybe_unbox_int64(argv[0]));
     return OK_ATOM;
 }
 
-// pos_sys:board() -> binary(): the PebbleOS board this firmware was built
+// sandos_sys:board() -> binary(): the PebbleOS board this firmware was built
 // for, with its revision and core: e.g. <<"qemu_pebble/m33">> or
 // <<"obelix@pvt">>.
 static term nif_board(Context *ctx, int argc, term argv[])
@@ -144,7 +144,7 @@ static term nif_board(Context *ctx, int argc, term argv[])
     return term_from_literal_binary(CONFIG_BOARD_TARGET, len, &ctx->heap, ctx->global);
 }
 
-// pos_sys:os_version() -> {{Major, Minor, Patch}, Commit, Timestamp}: the
+// sandos_sys:os_version() -> {{Major, Minor, Patch}, Commit, Timestamp}: the
 // PebbleOS this firmware is built on.
 static term nif_os_version(Context *ctx, int argc, term argv[])
 {
@@ -166,7 +166,7 @@ static term nif_os_version(Context *ctx, int argc, term argv[])
     return t;
 }
 
-// pos_sys:crc32_legacy(Binary) -> integer(): Pebble's legacy CRC32 (the
+// sandos_sys:crc32_legacy(Binary) -> integer(): Pebble's legacy CRC32 (the
 // STM32 one), as Put Bytes uses.
 static term nif_crc32_legacy(Context *ctx, int argc, term argv[])
 {
@@ -179,43 +179,43 @@ static term nif_crc32_legacy(Context *ctx, int argc, term argv[])
     return term_make_maybe_boxed_int64(crc, &ctx->heap);
 }
 
-// pos_sys:boot_bits() -> {AtBoot, Now}: the bootloader's boot bits register
+// sandos_sys:boot_bits() -> {AtBoot, Now}: the bootloader's boot bits register
 // when the firmware started and now, or undefined where there is none.
 static term nif_boot_bits(Context *ctx, int argc, term argv[])
 {
     UNUSED(argc);
     UNUSED(argv);
-    if (!pos_boot_bits_supported()) {
+    if (!sandos_boot_bits_supported()) {
         return UNDEFINED_ATOM;
     }
     if (UNLIKELY(memory_ensure_free(ctx, TUPLE_SIZE(2) + 2 * BOXED_INT64_SIZE) != MEMORY_GC_OK)) {
         RAISE_ERROR(OUT_OF_MEMORY_ATOM);
     }
     term t = term_alloc_tuple(2, &ctx->heap);
-    term_put_tuple_element(t, 0, term_make_maybe_boxed_int64(pos_boot_bits_at_boot(), &ctx->heap));
-    term_put_tuple_element(t, 1, term_make_maybe_boxed_int64(pos_boot_bits(), &ctx->heap));
+    term_put_tuple_element(t, 0, term_make_maybe_boxed_int64(sandos_boot_bits_at_boot(), &ctx->heap));
+    term_put_tuple_element(t, 1, term_make_maybe_boxed_int64(sandos_boot_bits(), &ctx->heap));
     return t;
 }
 
-// pos_sys:reboot(normal | recovery): reboot the watch. recovery has the
+// sandos_sys:reboot(normal | recovery): reboot the watch. recovery has the
 // stock bootloader start the recovery firmware (PRF), from which the phone
 // app installs a firmware, as PebbleOS does for "reset into recovery".
 static term nif_reboot(Context *ctx, int argc, term argv[])
 {
     UNUSED(argc);
     if (argv[0] == globalcontext_make_atom(ctx->global, ATOM_STR("\x6", "normal"))) {
-        pos_boot_bits_reboot(false);
+        sandos_boot_bits_reboot(false);
     }
     if (argv[0] == globalcontext_make_atom(ctx->global, ATOM_STR("\x8", "recovery"))) {
-        pos_boot_bits_reboot(true);
+        sandos_boot_bits_reboot(true);
     }
     RAISE_ERROR(BADARG_ATOM);
 }
 
 #ifdef CONFIG_SOC_QEMU_PEBBLE
-// pos_debug:button(back | select | up | down, Pressed :: boolean()) -> ok:
+// sandos_debug:button(back | select | up | down, Pressed :: boolean()) -> ok:
 // report a button press or release as the button driver does, to every input
-// listener (pos_input, the reset keys). Emulator builds only: QEMU reports a
+// listener (sandos_input, the reset keys). Emulator builds only: QEMU reports a
 // key as a press and release at once, so a button cannot be held from outside
 // (tools/reset-keys-check.sh needs holds).
 static term nif_debug_button(Context *ctx, int argc, term argv[])
@@ -255,29 +255,29 @@ static const struct Nif heap_trace_dump_nif = { .base.type = NIFFunctionType, .n
 
 const struct Nif *platform_nifs_get_nif(const char *nifname)
 {
-    if (strcmp("pos_sys:boot_bits/0", nifname) == 0) {
+    if (strcmp("sandos_sys:boot_bits/0", nifname) == 0) {
         return &boot_bits_nif;
     }
-    if (strcmp("pos_sys:reboot/1", nifname) == 0) {
+    if (strcmp("sandos_sys:reboot/1", nifname) == 0) {
         return &reboot_nif;
     }
-    if (strcmp("pos_sys:crc32_legacy/1", nifname) == 0) {
+    if (strcmp("sandos_sys:crc32_legacy/1", nifname) == 0) {
         return &crc32_legacy_nif;
     }
-    if (strcmp("pos_sys:os_version/0", nifname) == 0) {
+    if (strcmp("sandos_sys:os_version/0", nifname) == 0) {
         return &os_version_nif;
     }
-    if (strcmp("pos_sys:board/0", nifname) == 0) {
+    if (strcmp("sandos_sys:board/0", nifname) == 0) {
         return &board_nif;
     }
-    if (strcmp("pos_debug:heap_trace_seq/0", nifname) == 0) {
+    if (strcmp("sandos_debug:heap_trace_seq/0", nifname) == 0) {
         return &heap_trace_seq_nif;
     }
-    if (strcmp("pos_debug:heap_trace_dump/1", nifname) == 0) {
+    if (strcmp("sandos_debug:heap_trace_dump/1", nifname) == 0) {
         return &heap_trace_dump_nif;
     }
 #ifdef CONFIG_SOC_QEMU_PEBBLE
-    if (strcmp("pos_debug:button/2", nifname) == 0) {
+    if (strcmp("sandos_debug:button/2", nifname) == 0) {
         return &debug_button_nif;
     }
 #endif
@@ -290,7 +290,7 @@ const struct Nif *platform_nifs_get_nif(const char *nifname)
     if (strcmp("atomvm:rand_bytes/1", nifname) == 0) {
         return &atomvm_rand_bytes_nif;
     }
-    const struct Nif *nif = pos_bindings_get_nif(nifname);
+    const struct Nif *nif = sandos_bindings_get_nif(nifname);
     if (nif) {
         return nif;
     }

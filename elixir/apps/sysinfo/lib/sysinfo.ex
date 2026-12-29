@@ -1,25 +1,25 @@
 defmodule SysInfo do
   @moduledoc "System information, refreshed every second."
-  use Pos.App, name: "System"
+  use SandOS.App, name: "System"
 
-  alias Pos.UI.Color
+  alias SandOS.UI.Color
 
   def init(_arg) do
     # Counts how often System was opened, across reboots.
-    :ok = Pos.Storage.put(:sysinfo_opened, Pos.Storage.get(:sysinfo_opened, 0) + 1)
-    :ok = Pos.Time.subscribe(:second)
+    :ok = SandOS.Storage.put(:sysinfo_opened, SandOS.Storage.get(:sysinfo_opened, 0) + 1)
+    :ok = SandOS.Time.subscribe(:second)
     {:ok, sample()}
   end
 
-  def handle_info({:pos_time, :second, _}, _), do: {:ok, sample()}
+  def handle_info({:sandos_time, :second, _}, _), do: {:ok, sample()}
   def handle_info(_, state), do: {:ok, state}
 
   def handle_input(_event, state), do: {:ok, state}
 
   defp sample do
-    vm = :erlang.system_info(:pos_vm_heap)
-    kernel = :erlang.system_info(:pos_kernel_heap)
-    events = :erlang.system_info(:pos_events)
+    vm = :erlang.system_info(:sandos_vm_heap)
+    kernel = :erlang.system_info(:sandos_kernel_heap)
+    events = :erlang.system_info(:sandos_events)
 
     %{
       uptime_s: div(:erlang.monotonic_time(:millisecond), 1000),
@@ -30,13 +30,13 @@ defmodule SysInfo do
       kernel_size: kernel[:size],
       processes: :erlang.system_info(:process_count),
       lost_events: events[:lost],
-      opened: Pos.Storage.get(:sysinfo_opened, 0),
-      battery: Pos.Power.battery()
+      opened: SandOS.Storage.get(:sysinfo_opened, 0),
+      battery: SandOS.Power.battery()
     }
   end
 
   def render(s) do
-    {w, _} = Pos.Display.size()
+    {w, _} = SandOS.Display.size()
 
     rows = [
       {"Battery", battery_text(s.battery)},

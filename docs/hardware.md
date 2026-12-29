@@ -10,11 +10,11 @@ First flash, 2026-12-28, `main` without Bluetooth:
 
 - It installs through the Pebble app and boots. All four buttons work, apps
   open and close.
-- **Torn frames, black turning red** (stopwatch): `Pos.Display` drew into the
+- **Torn frames, black turning red** (stopwatch): `SandOS.Display` drew into the
   framebuffer during a flush, while the display driver holds the pixels
   converted in place. Fixed, and gone on the watch. The emulator's
   display converts nothing, so it does not show this;
-  `elixir/pos/test/display_test.exs` checks the rule instead.
+  `elixir/sandos/test/display_test.exs` checks the rule instead.
 - **No touch**: nothing turned the touchscreen on (`pbl_touch_enable`). Fixed,
   and works on the watch.
 - **The clock showed UTC**: the RTC keeps UTC, and without the phone nothing
@@ -38,7 +38,7 @@ Second flash, the same day, with the Hardware test app
   (the Hardware test app's Battery page).
 - **The watch never charged under our firmware**: the charger driver starts
   with charging off, and the firmware has to turn it on
-  (`pbl_charger_enable`). `pos_power` now does at boot, and the watch
+  (`pbl_charger_enable`). `sandos_power` now does at boot, and the watch
   charges.
 - **The battery percentage was wrong**: it came from the voltage alone, with a
   curve that ends at 4200 mV, while this battery charges to 4350. It fell too
@@ -57,9 +57,9 @@ Second flash, the same day, with the Hardware test app
 . tools/env.sh
 tools/build-avm.sh watch Watch elixir/watch
 cd $PEBBLEOS_BASE
-pbl configure -b $PEBBLE_ATOMVM_ROOT/build/obelix_watch --board obelix@pvt \
-    $PEBBLE_ATOMVM_ROOT/firmware -DPOS_AVM=$PEBBLE_ATOMVM_ROOT/build/avm/watch.avm
-pbl build -b $PEBBLE_ATOMVM_ROOT/build/obelix_watch
+pbl configure -b $SANDOS_ROOT/build/obelix_watch --board obelix@pvt \
+    $SANDOS_ROOT/firmware -DSANDOS_AVM=$SANDOS_ROOT/build/avm/watch.avm
+pbl build -b $SANDOS_ROOT/build/obelix_watch
 ```
 
 The output is `build/obelix_watch/pebbleos.hex`: one image for firmware slot
@@ -70,7 +70,7 @@ it has to stay that way (see [Hazards](#hazards)).
 PebbleOS's own firmware is built for this watch: the stock 32 MiB layout,
 PBLBOOT, the watchdog, touch. PebbleOS left the bootloader to the application
 (`CONFIG_BOOT_PBLBOOT` in `pebble/subsys/boot`), so ours is
-`CONFIG_POS_PBLBOOT`: `firmware/Kconfig` links for a slot after the 4 KiB
+`CONFIG_SANDOS_PBLBOOT`: `firmware/Kconfig` links for a slot after the 4 KiB
 header the way `pebble/apps/common/Kconfig` does, and `firmware/CMakeLists.txt` adds the
 header (`pbl_app_image`) to `pebbleos.raw.bin` without building the
 bootloader image. The boot bits are a word of the retained memory, at byte 8
@@ -185,15 +185,15 @@ The bootloader is [pblboot](https://github.com/coredevices/pblboot) v0.9.21
 `firmware/src/boot_bits.c`, the same handshake as PebbleOS's own firmware:
 
 - At boot, clear the reset-loop counter and log the boot bits
-  (`pos: boot bits 0x...`).
+  (`sandos: boot bits 0x...`).
 - After 15 minutes up, set `FW_STABLE`.
 - On any kernel panic, CPU fault, `abort()`, or the VM exiting with an error,
   set `SOFTWARE_FAILURE_OCCURRED`. So a firmware that keeps crashing ends up
   in PRF after four tries, instead of looping.
-- `pos_sys:reboot(:recovery)` sets `FORCE_PRF` and reboots. `Pos.Phone`
+- `sandos_sys:reboot(:recovery)` sets `FORCE_PRF` and reboots. `SandOS.Phone`
   calls it when the phone sends Reset with the PRF command (endpoint 2003,
   `0xFF`), which is how the phone app gets a watch into PRF before installing
-  a firmware. `pos_sys:reboot(:normal)` serves the plain Reset command.
+  a firmware. `sandos_sys:reboot(:normal)` serves the plain Reset command.
 - The reset keys, as in stock firmware but below the VM (`src/reset_keys.c`,
   in the button and tick ISRs): Back+Select held 5 s reboots, with Up held
   too it sets `FORCE_PRF` first. They work however wedged Erlang is, and

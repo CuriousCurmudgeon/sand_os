@@ -1,0 +1,34 @@
+# Stands in for firmware/bindings/sandos_display.c on the host: a render during
+# a flush is refused, as there.
+defmodule :sandos_display do
+  def render(commands) do
+    update(fn s ->
+      if s.flushing do
+        {:busy, s}
+      else
+        send(s.log, {:render, commands})
+        {:ok, %{s | dirty: true}}
+      end
+    end)
+  end
+
+  def flush do
+    update(fn s ->
+      cond do
+        s.flushing ->
+          {:busy, s}
+
+        not s.dirty ->
+          {:nothing, s}
+
+        true ->
+          send(s.log, :flush)
+          {:ok, %{s | flushing: true, dirty: false}}
+      end
+    end)
+  end
+
+  defp update(fun), do: Agent.get_and_update(:persistent_term.get(:fake_display), fun)
+end
+
+ExUnit.start()

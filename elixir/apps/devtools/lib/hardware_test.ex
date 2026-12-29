@@ -6,12 +6,12 @@ defmodule Devtools.HardwareTest do
   Results of the drivers are shown as they are (`ok`, or an errno): on a
   watch there is no console to read them from.
   """
-  use Pos.App, name: "Hardware test"
+  use SandOS.App, name: "Hardware test"
 
-  alias Pos.UI
-  alias Pos.UI.{Color, Menu}
+  alias SandOS.UI
+  alias SandOS.UI.{Color, Menu}
 
-  @compile {:no_warn_undefined, [:pos_power, :pos_input, :pos_accel]}
+  @compile {:no_warn_undefined, [:sandos_power, :sandos_input, :sandos_accel]}
 
   @pages [
     colors: "Colors",
@@ -68,9 +68,9 @@ defmodule Devtools.HardwareTest do
     {:ok, menu(s.menu.selected)}
   end
 
-  defp leave(%{page: :light}), do: Pos.Power.light_on()
-  defp leave(%{page: :vibe}), do: :pos_power.vibe(0)
-  defp leave(%{page: :clock}), do: Pos.Time.unsubscribe(:second)
+  defp leave(%{page: :light}), do: SandOS.Power.light_on()
+  defp leave(%{page: :vibe}), do: :sandos_power.vibe(0)
+  defp leave(%{page: :clock}), do: SandOS.Time.unsubscribe(:second)
   defp leave(%{page: :sleep} = s), do: parts(s, true, true)
   defp leave(_), do: :ok
 
@@ -94,16 +94,16 @@ defmodule Devtools.HardwareTest do
 
   defp open(:battery) do
     :erlang.send_after(@battery_ms, self(), :battery)
-    %{battery: :pos_power.battery(), percent: Pos.Power.battery().percent}
+    %{battery: :sandos_power.battery(), percent: SandOS.Power.battery().percent}
   end
 
   defp open(:sleep), do: %{secs: 60, run: nil, results: [], from: nil, touch: true, shake: true}
 
-  defp open(:log), do: %{rows: Pos.SleepLog.rows(), row: 0, detail: false}
+  defp open(:log), do: %{rows: SandOS.SleepLog.rows(), row: 0, detail: false}
 
   defp open(:clock) do
-    :ok = Pos.Time.subscribe(:second)
-    %{time: Pos.Time.now(), field: 0}
+    :ok = SandOS.Time.subscribe(:second)
+    %{time: SandOS.Time.now(), field: 0}
   end
 
   # Input, per page
@@ -131,7 +131,7 @@ defmodule Devtools.HardwareTest do
     do: %{s | strength: max(20, percent(s.strength, dir))}
 
   defp input(:vibe, {:button, :select, :pressed}, s) do
-    result = :pos_power.vibe(s.strength)
+    result = :sandos_power.vibe(s.strength)
     :erlang.send_after(400, self(), :vibe_off)
     %{s | result: result, count: s.count + 1}
   end
@@ -158,14 +158,14 @@ defmodule Devtools.HardwareTest do
     case Enum.at(@fields, s.field) do
       # Another local time for the same moment.
       :zone ->
-        :ok = Pos.Time.set_utc_offset(zone(Pos.Time.utc_offset(), by))
+        :ok = SandOS.Time.set_utc_offset(zone(SandOS.Time.utc_offset(), by))
 
       field ->
-        time = adjust(Pos.Time.now(), field, by)
-        :ok = Pos.Time.set_utc(epoch(time) - Pos.Time.utc_offset())
+        time = adjust(SandOS.Time.now(), field, by)
+        :ok = SandOS.Time.set_utc(epoch(time) - SandOS.Time.utc_offset())
     end
 
-    %{s | time: Pos.Time.now()}
+    %{s | time: SandOS.Time.now()}
   end
 
   defp input(_page, _event, s), do: s
@@ -177,31 +177,31 @@ defmodule Devtools.HardwareTest do
     {:ok, %{s | frame: s.frame + 1}}
   end
 
-  # Pos.Power turns the light off a while after a button: put it back.
+  # SandOS.Power turns the light off a while after a button: put it back.
   def handle_info(:light, %{page: :light} = s) do
     :erlang.send_after(@light_ms, self(), :light)
     {:ok, light(s)}
   end
 
   def handle_info(:vibe_off, s) do
-    :pos_power.vibe(0)
+    :sandos_power.vibe(0)
     {:ok, s}
   end
 
-  def handle_info({:pos_time, :second, time}, %{page: :clock} = s), do: {:ok, %{s | time: time}}
+  def handle_info({:sandos_time, :second, time}, %{page: :clock} = s), do: {:ok, %{s | time: time}}
 
   def handle_info(:battery, %{page: :battery} = s) do
     :erlang.send_after(@battery_ms, self(), :battery)
-    {:ok, %{s | battery: :pos_power.battery(), percent: Pos.Power.battery().percent}}
+    {:ok, %{s | battery: :sandos_power.battery(), percent: SandOS.Power.battery().percent}}
   end
 
   def handle_info({:sleep_start, run}, %{page: :sleep, run: run} = s) do
     :erlang.send_after(s.secs * 1000, self(), {:sleep_end, run})
-    {:ok, %{s | from: :pos_power.idle_times()}}
+    {:ok, %{s | from: :sandos_power.idle_times()}}
   end
 
   def handle_info({:sleep_end, run}, %{page: :sleep, run: run} = s) do
-    split = Pos.SleepLog.split(s.from, :pos_power.idle_times())
+    split = SandOS.SleepLog.split(s.from, :sandos_power.idle_times())
     {:ok, phase(%{s | results: s.results ++ [split]})}
   end
 
@@ -220,12 +220,12 @@ defmodule Devtools.HardwareTest do
   end
 
   defp parts(s, touch, shake) do
-    if touch != s.touch, do: :pos_input.touch(touch)
-    if shake != s.shake, do: :pos_accel.shake(shake)
+    if touch != s.touch, do: :sandos_input.touch(touch)
+    if shake != s.shake, do: :sandos_accel.shake(shake)
     %{s | touch: touch, shake: shake}
   end
 
-  defp light(s), do: %{s | result: :pos_power.backlight(s.level)}
+  defp light(s), do: %{s | result: :sandos_power.backlight(s.level)}
 
   # Pure helpers
 
@@ -311,8 +311,8 @@ defmodule Devtools.HardwareTest do
 
   # Drawing
 
-  def render(%{page: nil} = s), do: Menu.render(s.menu, Pos.Display.size())
-  def render(s), do: page(s.page, s, Pos.Display.size())
+  def render(%{page: nil} = s), do: Menu.render(s.menu, SandOS.Display.size())
+  def render(s), do: page(s.page, s, SandOS.Display.size())
 
   defp page(:colors, %{screen: i}, {w, h}) do
     case Enum.at(@screens, i) do
@@ -385,7 +385,7 @@ defmodule Devtools.HardwareTest do
     value("Battery", "#{s.percent}%", detail, "#{plug}, #{charge_text(status)}", w) ++
       [
         {:text, 0, 145, w, current_text(ua), :gothic_24_bold, Color.black(), :center},
-        {:text, 0, 174, w, asleep_text(:pos_power.asleep()), :gothic_18, Color.black(), :center}
+        {:text, 0, 174, w, asleep_text(:sandos_power.asleep()), :gothic_18, Color.black(), :center}
       ]
   end
 
@@ -470,10 +470,10 @@ defmodule Devtools.HardwareTest do
     value(
       "Set clock",
       UI.two_digits(h) <> ":" <> UI.two_digits(mi) <> ":" <> UI.two_digits(s),
-      "#{d} #{Pos.Time.month_name(m)} #{y}",
+      "#{d} #{SandOS.Time.month_name(m)} #{y}",
       "SELECT: next · UP / DOWN: #{field}",
       w
-    ) ++ [{:text, 0, 145, w, zone_text(Pos.Time.utc_offset()), :gothic_18, Color.black(), :center}]
+    ) ++ [{:text, 0, 145, w, zone_text(SandOS.Time.utc_offset()), :gothic_18, Color.black(), :center}]
   end
 
   defp value(title, value, note, hint, w) do

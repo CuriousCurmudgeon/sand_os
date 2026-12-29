@@ -4,9 +4,9 @@ defmodule Devtools.CrashTest do
   down: select raises, down exits with an error, up eats memory until its
   heap limit.
   """
-  use Pos.App, name: "Crash test"
+  use SandOS.App, name: "Crash test"
 
-  alias Pos.UI.Color
+  alias SandOS.UI.Color
 
   def init(_), do: {:ok, nil}
 
@@ -18,7 +18,7 @@ defmodule Devtools.CrashTest do
   defp grow(acc), do: grow([:erlang.make_tuple(64, 0) | acc])
 
   def render(_) do
-    {w, _} = Pos.Display.size()
+    {w, _} = SandOS.Display.size()
 
     [
       {:fill, Color.red()},

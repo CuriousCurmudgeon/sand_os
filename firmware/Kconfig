@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 #
-# pebble_atomvm options, ahead of PebbleOS's own.
+# SandOS options, ahead of PebbleOS's own.
 
-menu "pebble_atomvm"
+menu "SandOS"
 
-config POS_VM_HEAP_SIZE
+config SANDOS_VM_HEAP_SIZE
     int "AtomVM heap size in bytes"
     default 327680
     help
@@ -12,41 +12,41 @@ config POS_VM_HEAP_SIZE
       every Erlang process heap. It is taken away from the kernel's heap,
       which keeps what is left for drivers, the BT host and the console.
 
-config POS_KERNEL_HEAP_MIN
+config SANDOS_KERNEL_HEAP_MIN
     int "Smallest kernel heap the link accepts, in bytes"
     default 32768
     help
       The link fails if the VM heap leaves the kernel less than this.
 
-choice POS_ON_EXIT
+choice SANDOS_ON_EXIT
     prompt "When the VM exits"
-    default POS_ON_EXIT_REBOOT
+    default SANDOS_ON_EXIT_REBOOT
     help
       The system's start function never returns on a watch: if it does,
       something is badly wrong.
 
-config POS_ON_EXIT_REBOOT
+config SANDOS_ON_EXIT_REBOOT
     bool "Reboot"
 
-config POS_ON_EXIT_HALT
+config SANDOS_ON_EXIT_HALT
     bool "Halt (stay idle), for development and test runs"
 
 endchoice
 
-config POS_VM_HEAP_TRACE
+config SANDOS_VM_HEAP_TRACE
     bool "Record the caller of every VM heap allocation"
     help
-      For finding leaks: pos_vm_heap_trace_dump() lists the live blocks
+      For finding leaks: sandos_vm_heap_trace_dump() lists the live blocks
       with the address of the code that allocated them. Slow; 32 KiB of RAM.
 
-config POS_EVENT_QUEUE_LEN
+config SANDOS_EVENT_QUEUE_LEN
     int "Scheduler event queue length"
     default 64
     help
       Events from drivers and other threads waiting for the scheduler
       thread. An event posted to a full queue is dropped and counted.
 
-config POS_PBLBOOT
+config SANDOS_PBLBOOT
     bool "Build for the stock PBLBOOT bootloader"
     help
       Link the image in place in a firmware slot, after the 4 KiB image
@@ -54,7 +54,7 @@ config POS_PBLBOOT
       PebbleOS's own firmware does with CONFIG_BOOT_PBLBOOT
       (pebble/subsys/boot). The bootloader image itself is never built.
 
-config POS_BOOT_BITS
+config SANDOS_BOOT_BITS
     bool "Boot bits in the retained memory"
     default y
     select NVMEM_RETAINED
@@ -62,16 +62,16 @@ config POS_BOOT_BITS
       The boot bits word shared with the bootloader (src/boot_bits.c),
       kept across resets in the board's retained memory (RETAINED).
 
-config POS_BOOT_BITS_OFFSET
+config SANDOS_BOOT_BITS_OFFSET
     int "Boot bits offset in the retained memory, in bytes"
-    depends on POS_BOOT_BITS
-    default 8 if POS_PBLBOOT
+    depends on SANDOS_BOOT_BITS
+    default 8 if SANDOS_PBLBOOT
     default 0
     help
       Where the bootloader keeps them: BKP2R for PBLBOOT, as
       CONFIG_BOOT_BOOTBITS_OFFSET in pebble/subsys/boot.
 
-config POS_FUEL_GAUGE
+config SANDOS_FUEL_GAUGE
     bool "State of charge from the nRF Fuel Gauge library"
     default y
     depends on CHARGER_NPM1300 && BOARD_OBELIX
@@ -79,11 +79,11 @@ config POS_FUEL_GAUGE
     help
       As PebbleOS's own firmware. The library is under Nordic's 5-clause
       licence: only for use with a Nordic chip, here the nPM1300. Without
-      it the charge is looked up in a voltage curve (Pos.Power.Battery).
+      it the charge is looked up in a voltage curve (SandOS.Power.Battery).
 
-config POS_IDLE_CURRENT_UA
+config SANDOS_IDLE_CURRENT_UA
     int "Average current of the idle watch, in microamps"
-    depends on POS_FUEL_GAUGE
+    depends on SANDOS_FUEL_GAUGE
     default 2000
     help
       What the fuel gauge assumes between measurements while the battery
@@ -96,15 +96,15 @@ endmenu
 # partition. Link for a slot as PebbleOS's own firmware does
 # (pebble/apps/common/Kconfig), so the stock bootloader runs the image in place.
 config FLASH_OFFSET
-    default $(dt_partition_offset,firmware-slot-1) if POS_PBLBOOT && FIRMWARE_SLOT = 1
-    default $(dt_partition_offset,firmware-slot-0) if POS_PBLBOOT
+    default $(dt_partition_offset,firmware-slot-1) if SANDOS_PBLBOOT && FIRMWARE_SLOT = 1
+    default $(dt_partition_offset,firmware-slot-0) if SANDOS_PBLBOOT
 
 config FW_FLASH_SIZE
-    default $(dt_partition_size,firmware-slot-1) if POS_PBLBOOT && FIRMWARE_SLOT = 1
-    default $(dt_partition_size,firmware-slot-0) if POS_PBLBOOT
+    default $(dt_partition_size,firmware-slot-1) if SANDOS_PBLBOOT && FIRMWARE_SLOT = 1
+    default $(dt_partition_size,firmware-slot-0) if SANDOS_PBLBOOT
 
 # PBLBOOT reads its image header ahead of the firmware.
 config FIRMWARE_OFFSET
-    default 4096 if POS_PBLBOOT
+    default 4096 if SANDOS_PBLBOOT
 
 source "Kconfig.pebbleos"

@@ -1,19 +1,19 @@
 defmodule Clock.Analog do
   @moduledoc "An analog watchface: ticks, hour and minute hands, the date."
-  use Pos.App, type: :watchface, name: "Analog"
+  use SandOS.App, type: :watchface, name: "Analog"
 
-  alias Pos.UI.Color
+  alias SandOS.UI.Color
 
   def init(_arg) do
-    :ok = Pos.Time.subscribe(:minute)
-    {:ok, Pos.Time.now()}
+    :ok = SandOS.Time.subscribe(:minute)
+    {:ok, SandOS.Time.now()}
   end
 
-  def handle_info({:pos_time, :minute, now}, _), do: {:ok, now}
+  def handle_info({:sandos_time, :minute, now}, _), do: {:ok, now}
   def handle_info(_, now), do: {:ok, now}
 
   def render({{_y, _mon, day}, {h, m, _s}}) do
-    {w, height} = Pos.Display.size()
+    {w, height} = SandOS.Display.size()
     cx = div(w, 2)
     cy = div(height, 2)
     r = min(cx, cy) - 4

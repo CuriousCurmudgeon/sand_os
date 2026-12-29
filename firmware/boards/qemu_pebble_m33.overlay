@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 // The emulator's SPI flash holds the PFS filesystem (settings), as in
-// PebbleOS's settings sample. The obelix layout, with the pos and apps
+// PebbleOS's settings sample. The obelix layout, with the sandos and apps
 // partitions, is open question Q1.
 
 &flash0 {

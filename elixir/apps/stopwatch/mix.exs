@@ -7,7 +7,7 @@ defmodule Stopwatch.MixProject do
       version: "0.1.0",
       elixir: "~> 1.17",
       consolidate_protocols: false,
-      deps: [{:pos, path: "../../pos"}]
+      deps: [{:sandos, path: "../../sandos"}]
     ]
   end
 

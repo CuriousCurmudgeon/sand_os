@@ -1,7 +1,7 @@
 # Building
 
 How to go from a fresh Ubuntu 26.04 machine to PebbleOS samples and
-pebble_atomvm running in the emulator. Recorded during M0 (2026-11-27).
+SandOS running in the emulator. Recorded during M0 (2026-11-27).
 
 ## 1. System packages (sudo)
 
@@ -35,7 +35,7 @@ rebar 3.28.0
 
 ```
 dev/
-├── pebble_atomvm/   this repo
+├── sandos/          this repo
 ├── pebbleos/        https://github.com/coredevices/PebbleOS
 └── atomvm/          https://github.com/atomvm/AtomVM
 ```
@@ -121,7 +121,7 @@ cmake .. -G Ninja && ninja
 This also produces `libs/atomvmlib.avm` (estdlib, eavmlib, …) and the
 `packbeam` escript used to build our packs.
 
-## 8. pebble_atomvm firmware (M1)
+## 8. SandOS firmware (M1)
 
 Build the system pack from Elixir, then the firmware, then run it:
 
@@ -129,13 +129,13 @@ Build the system pack from Elixir, then the firmware, then run it:
 . tools/env.sh
 tools/build-avm.sh hello Hello elixir/examples/hello      # -> build/avm/hello.avm
 cd $PEBBLEOS_BASE
-pbl configure -b $PEBBLE_ATOMVM_ROOT/build/qemu --board qemu_pebble/m33 $PEBBLE_ATOMVM_ROOT/firmware
-pbl build -b $PEBBLE_ATOMVM_ROOT/build/qemu
-cd $PEBBLE_ATOMVM_ROOT
+pbl configure -b $SANDOS_ROOT/build/qemu --board qemu_pebble/m33 $SANDOS_ROOT/firmware
+pbl build -b $SANDOS_ROOT/build/qemu
+cd $SANDOS_ROOT
 tools/qemu-headless.sh build/qemu 5                 # or: pbl run -b build/qemu
 ```
 
-`-DPOS_AVM=<path>` on `pbl configure` embeds another pack. For the Pebble Time 2, configure
+`-DSANDOS_AVM=<path>` on `pbl configure` embeds another pack. For the Pebble Time 2, configure
 with `--board obelix@pvt` instead: see [hardware.md](hardware.md) before
 flashing anything. The pack is
 linked into flash (`firmware/src/avm_blob.S`) and used in place.
@@ -154,8 +154,8 @@ consolidated (`consolidate_protocols: false`).
 Results at M1 (`qemu_emery`):
 
 ```
-pos: AtomVM 0.8.0-dev on PebbleOS qemu_emery
-pos: system pack 424456 bytes, starting Elixir.Hello.beam
+sandos: AtomVM 0.8.0-dev on PebbleOS qemu_emery
+sandos: system pack 424456 bytes, starting Elixir.Hello.beam
 hello from Elixir on pebbleos
 sum of squares 1..10 = 385
 slept 251 ms
@@ -168,4 +168,4 @@ hello done
 | Flash | 740 KB total: ~305 KB PebbleOS + libAtomVM, 424 KB pack (exavmlib 191 KB, estdlib 214 KB) |
 | Static RAM | 22 KB |
 | Kernel heap | 128 KiB (its maximum), 24 B used |
-| VM heap | 317 KiB (`CONFIG_POS_VM_HEAP_SIZE` = 320 KiB minus TLSF overhead); hello peaks at 44 KB |
+| VM heap | 317 KiB (`CONFIG_SANDOS_VM_HEAP_SIZE` = 320 KiB minus TLSF overhead); hello peaks at 44 KB |

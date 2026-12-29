@@ -25,9 +25,9 @@ write the bootloader.
 
 | Tool | Writes the watch? | Does |
 |---|---|---|
-| `tools/pt2/identify.py` | no | Shows the watch the app is connected to; `--save` records it as the dev watch (`~/.config/pebble_atomvm/dev-watch.json`) |
+| `tools/pt2/identify.py` | no | Shows the watch the app is connected to; `--save` records it as the dev watch (`~/.config/sandos/dev-watch.json`) |
 | `tools/pt2/check-bundle.py` | no | Checks a `.pbz` the way the bootloader and PRF will see it |
-| `tools/pt2/flash-atomvm.sh` | yes, at the end | Builds our firmware, bundles it, checks it, installs it |
+| `tools/pt2/flash-sandos.sh` | yes, at the end | Builds our firmware, bundles it, checks it, installs it |
 | `tools/pt2/restore-stock.py` | through the app | Takes the watch back to stock firmware from PRF |
 | `tools/pt2/install.py` | yes | The guarded install the two above use |
 | `tools/pt2/fake-phone.py` | no | Stands in for the app in front of the emulator, to test the tools |
@@ -48,8 +48,8 @@ Before anything is sent, `install.py` checks that:
   pvt build would pass;
 - you type the last 4 characters of that serial.
 
-`make-bundle.py`, run by `flash-atomvm.sh`, also refuses a firmware build
-that isn't configured for slot 0 (`CONFIG_POS_PBLBOOT`, slot 0, header at
+`make-bundle.py`, run by `flash-sandos.sh`, also refuses a firmware build
+that isn't configured for slot 0 (`CONFIG_SANDOS_PBLBOOT`, slot 0, header at
 4096), has the boot ROM flash table on, lists more than our image in
 `images.yaml`, keeps the boot bits anywhere but BKP2R, or lacks the
 watchdog, reboot on VM exit or the reset keys.
@@ -69,7 +69,7 @@ out starts on the watch:
 
 The reset keys are checked in the emulator by `tools/reset-keys-check.sh`.
 QEMU cannot hold buttons, so the check holds them from inside with
-`pos_debug:button/2`.
+`sandos_debug:button/2`.
 
 ## Before the first flash
 
@@ -125,7 +125,7 @@ app can still talk to.
    first.
 8. **Rehearse the install path** with a firmware that has Bluetooth: stock
    PebbleOS built from source, the same build our bundle takes its
-   resources from (`flash-atomvm.sh --build-only` makes it):
+   resources from (`flash-sandos.sh --build-only` makes it):
 
    ```shell
    tools/pt2/install.py --address PHONE_IP build/obelix_stock/normal_obelix_pvt_*_slot0.pbz
@@ -140,8 +140,8 @@ app can still talk to.
 
 ```shell
 . tools/env.sh
-tools/pt2/flash-atomvm.sh --address PHONE_IP --dry-run   # everything but sending
-tools/pt2/flash-atomvm.sh --address PHONE_IP
+tools/pt2/flash-sandos.sh --address PHONE_IP --dry-run   # everything but sending
+tools/pt2/flash-sandos.sh --address PHONE_IP
 ```
 
 It builds the system pack and the firmware for `obelix@pvt`, builds stock
@@ -151,7 +151,7 @@ PRF and installs. Once our firmware runs, the app cannot reach the watch
 again, so it may not report a result. Look at the watch: it should show the
 watchface. Log output goes nowhere without a programmer.
 
-`flash-atomvm.sh --build-only` stops after the checked bundle, with no
+`flash-sandos.sh --build-only` stops after the checked bundle, with no
 phone needed.
 
 ## Going back to stock
@@ -178,7 +178,7 @@ export PT2_IDENTITY=/tmp/dev-watch.json        # keep the real record out of it
 CONSOLE_PORT=23456 tools/qemu-headless.sh build/qemu_watch 120 &
 tools/pt2/fake-phone.py localhost:23456 &
 tools/pt2/identify.py --address localhost --save
-tools/pt2/install.py --address localhost --dry-run build/obelix_watch/normal_obelix_pvt_atomvm-*_slot0.pbz
+tools/pt2/install.py --address localhost --dry-run build/obelix_watch/normal_obelix_pvt_sandos-*_slot0.pbz
 ```
 
 It passes the emulator off as an `obelix@pvt`. With `FAKE_HW_PLATFORM=22` it

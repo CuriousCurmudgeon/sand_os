@@ -50,28 +50,28 @@ target_compile_options(libAtomVM PRIVATE
   -Wno-error -Wno-unused-parameter -Wno-sign-compare -Wno-pointer-arith)
 target_compile_definitions(libAtomVM PUBLIC AVM_NO_JIT)
 target_include_directories(libAtomVM PUBLIC ${AVM_PLATFORM_DIR})
-target_compile_definitions(libAtomVM PUBLIC POS_EVENT_QUEUE_LEN=${CONFIG_POS_EVENT_QUEUE_LEN})
+target_compile_definitions(libAtomVM PUBLIC SANDOS_EVENT_QUEUE_LEN=${CONFIG_SANDOS_EVENT_QUEUE_LEN})
 
 # The platform: sys.c and friends. It sees PebbleOS's headers.
 add_library(libAtomVMpebbleos STATIC
   ${AVM_PLATFORM_DIR}/sys.c
   ${AVM_PLATFORM_DIR}/platform_nifs.c
   ${CMAKE_CURRENT_LIST_DIR}/../bindings/bindings.c
-  ${CMAKE_CURRENT_LIST_DIR}/../bindings/pos_time.c
-  $<$<BOOL:${CONFIG_DISPLAY}>:${CMAKE_CURRENT_LIST_DIR}/../bindings/pos_display.c>
+  ${CMAKE_CURRENT_LIST_DIR}/../bindings/sandos_time.c
+  $<$<BOOL:${CONFIG_DISPLAY}>:${CMAKE_CURRENT_LIST_DIR}/../bindings/sandos_display.c>
   $<$<BOOL:${CONFIG_DISPLAY}>:${CMAKE_CURRENT_LIST_DIR}/../bindings/pbf_font.c>
-  $<$<BOOL:${CONFIG_INPUT}>:${CMAKE_CURRENT_LIST_DIR}/../bindings/pos_input.c>
-  ${CMAKE_CURRENT_LIST_DIR}/../bindings/pos_power.c
+  $<$<BOOL:${CONFIG_INPUT}>:${CMAKE_CURRENT_LIST_DIR}/../bindings/sandos_input.c>
+  ${CMAKE_CURRENT_LIST_DIR}/../bindings/sandos_power.c
   ${CMAKE_CURRENT_LIST_DIR}/../bindings/wakes.c
-  $<$<BOOL:${CONFIG_POS_FUEL_GAUGE}>:${CMAKE_CURRENT_LIST_DIR}/../bindings/gauge.c>
-  $<$<BOOL:${CONFIG_SETTINGS}>:${CMAKE_CURRENT_LIST_DIR}/../bindings/pos_storage.c>
-  $<$<BOOL:${CONFIG_SETTINGS}>:${CMAKE_CURRENT_LIST_DIR}/../bindings/pos_storage_flash.c>
-  $<$<BOOL:${CONFIG_SENSOR_ACCEL}>:${CMAKE_CURRENT_LIST_DIR}/../bindings/pos_accel.c>
-  $<$<BOOL:${CONFIG_PP}>:${CMAKE_CURRENT_LIST_DIR}/../bindings/pos_pp.c>
-  $<$<BOOL:${CONFIG_PP}>:${CMAKE_CURRENT_LIST_DIR}/../bindings/pos_pp_link.c>
+  $<$<BOOL:${CONFIG_SANDOS_FUEL_GAUGE}>:${CMAKE_CURRENT_LIST_DIR}/../bindings/gauge.c>
+  $<$<BOOL:${CONFIG_SETTINGS}>:${CMAKE_CURRENT_LIST_DIR}/../bindings/sandos_storage.c>
+  $<$<BOOL:${CONFIG_SETTINGS}>:${CMAKE_CURRENT_LIST_DIR}/../bindings/sandos_storage_flash.c>
+  $<$<BOOL:${CONFIG_SENSOR_ACCEL}>:${CMAKE_CURRENT_LIST_DIR}/../bindings/sandos_accel.c>
+  $<$<BOOL:${CONFIG_PP}>:${CMAKE_CURRENT_LIST_DIR}/../bindings/sandos_pp.c>
+  $<$<BOOL:${CONFIG_PP}>:${CMAKE_CURRENT_LIST_DIR}/../bindings/sandos_pp_link.c>
 )
 target_include_directories(libAtomVMpebbleos PUBLIC ${CMAKE_CURRENT_LIST_DIR}/../bindings)
-# boot_bits.h, for pos_sys:reboot/1 and pos_sys:boot_bits/0
+# boot_bits.h, for sandos_sys:reboot/1 and sandos_sys:boot_bits/0
 target_include_directories(libAtomVMpebbleos PRIVATE ${CMAKE_CURRENT_LIST_DIR}/../src)
 # TLSF asserts on heap misuse; keep them on.
 set_source_files_properties(${CMAKE_CURRENT_LIST_DIR}/../third_party/tlsf/tlsf.c PROPERTIES
@@ -82,40 +82,40 @@ target_compile_options(libAtomVMpebbleos PRIVATE -Wno-error -Wno-unused-paramete
 add_dependencies(libAtomVMpebbleos pbl_generated_headers)
 
 # The VM heap: TLSF over RAM reserved at the end of SRAM.
-add_library(pos_vm_heap STATIC
+add_library(sandos_vm_heap STATIC
   ${AVM_PLATFORM_DIR}/vm_heap.c
   ${CMAKE_CURRENT_LIST_DIR}/../third_party/tlsf/tlsf.c
 )
-target_include_directories(pos_vm_heap PRIVATE ${CMAKE_CURRENT_LIST_DIR}/../third_party/tlsf)
-target_link_libraries(pos_vm_heap PRIVATE pbl_interface)
-target_compile_options(pos_vm_heap PRIVATE -Wno-error -Wno-unused-parameter -Wno-sign-compare)
-add_dependencies(pos_vm_heap pbl_generated_headers)
+target_include_directories(sandos_vm_heap PRIVATE ${CMAKE_CURRENT_LIST_DIR}/../third_party/tlsf)
+target_link_libraries(sandos_vm_heap PRIVATE pbl_interface)
+target_compile_options(sandos_vm_heap PRIVATE -Wno-error -Wno-unused-parameter -Wno-sign-compare)
+add_dependencies(sandos_vm_heap pbl_generated_headers)
 
 # Every allocation libAtomVM and the platform make goes to the VM heap, not
 # the kernel heap: rename their malloc family references in the archives.
 # (A -Dmalloc= define would also rename __attribute__((malloc)).)
-set(POS_VM_HEAP_SYMS ${CMAKE_CURRENT_BINARY_DIR}/vm_heap.syms)
-file(WRITE ${POS_VM_HEAP_SYMS}
-  "malloc pos_malloc\ncalloc pos_calloc\nrealloc pos_realloc\nfree pos_free\nstrdup pos_strdup\nstrndup pos_strndup\n")
+set(SANDOS_VM_HEAP_SYMS ${CMAKE_CURRENT_BINARY_DIR}/vm_heap.syms)
+file(WRITE ${SANDOS_VM_HEAP_SYMS}
+  "malloc sandos_malloc\ncalloc sandos_calloc\nrealloc sandos_realloc\nfree sandos_free\nstrdup sandos_strdup\nstrndup sandos_strndup\n")
 # libAtomVM's target lives in another directory, so the renamed copies are
 # produced next to it and imported.
-set(POS_VM_LIBS "")
+set(SANDOS_VM_LIBS "")
 foreach(lib libAtomVM libAtomVMpebbleos)
   set(out ${CMAKE_CURRENT_BINARY_DIR}/${lib}_vmheap.a)
   add_custom_command(OUTPUT ${out}
-    COMMAND ${CMAKE_OBJCOPY} --redefine-syms=${POS_VM_HEAP_SYMS} $<TARGET_FILE:${lib}> ${out}
-    DEPENDS ${lib} ${POS_VM_HEAP_SYMS}
+    COMMAND ${CMAKE_OBJCOPY} --redefine-syms=${SANDOS_VM_HEAP_SYMS} $<TARGET_FILE:${lib}> ${out}
+    DEPENDS ${lib} ${SANDOS_VM_HEAP_SYMS}
     COMMENT "Pointing ${lib} at the VM heap"
     VERBATIM)
   add_custom_target(${lib}_vmheap_gen DEPENDS ${out})
   add_library(${lib}_vmheap STATIC IMPORTED GLOBAL)
   set_target_properties(${lib}_vmheap PROPERTIES IMPORTED_LOCATION ${out})
   add_dependencies(${lib}_vmheap ${lib}_vmheap_gen)
-  list(APPEND POS_VM_LIBS ${lib}_vmheap)
+  list(APPEND SANDOS_VM_LIBS ${lib}_vmheap)
 endforeach()
 
 # PebbleOS links its static libraries in one group at the end.
-set_property(GLOBAL APPEND PROPERTY PBL_STATIC_LIBS ${POS_VM_LIBS} pos_vm_heap)
+set_property(GLOBAL APPEND PROPERTY PBL_STATIC_LIBS ${SANDOS_VM_LIBS} sandos_vm_heap)
 
 # The VM heap: RAM at the end of SRAM, taken from the kernel's heap.
 pbl_linker_sources(memory ${CMAKE_CURRENT_LIST_DIR}/../linker/vm_ram.ld)
@@ -127,7 +127,7 @@ pbl_link_options(-DPICOLIBC_DOUBLE_PRINTF_SCANF)
 
 # Fonts: PebbleOS's own PBF system fonts, linked into flash and read in
 # place. Each is an atom named after its file, lower case (gothic_24_bold).
-set(POS_FONTS
+set(SANDOS_FONTS
   GOTHIC_14.pbf
   GOTHIC_14_BOLD.pbf
   GOTHIC_18.pbf
@@ -144,9 +144,9 @@ set(POS_FONTS
 )
 set(fonts_gen ${CMAKE_CURRENT_BINARY_DIR}/fonts)
 set(fonts_inc "")
-set(fonts_asm "    .section .rodata.pos_fonts, \"a\"\n")
+set(fonts_asm "    .section .rodata.sandos_fonts, \"a\"\n")
 set(fonts_deps "")
-foreach(f ${POS_FONTS})
+foreach(f ${SANDOS_FONTS})
   set(path ${PBL_BASE}/pebble/apps/normal/resources/base/pbf/${f})
   get_filename_component(stem ${f} NAME_WE)
   string(TOLOWER ${stem} sym)

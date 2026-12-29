@@ -5,8 +5,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-#ifndef _POS_PBF_FONT_H_
-#define _POS_PBF_FONT_H_
+#ifndef _SANDOS_PBF_FONT_H_
+#define _SANDOS_PBF_FONT_H_
 
 #include <stdbool.h>
 #include <stddef.h>

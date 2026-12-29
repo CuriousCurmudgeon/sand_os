@@ -13,12 +13,12 @@
 
 #include "tlsf.h"
 
-extern uint8_t __POS_VM_RAM__[];
-extern uint8_t __POS_VM_RAM_end__[];
+extern uint8_t __SANDOS_VM_RAM__[];
+extern uint8_t __SANDOS_VM_RAM_end__[];
 
 static tlsf_t s_tlsf;
 
-#ifdef CONFIG_POS_VM_HEAP_TRACE
+#ifdef CONFIG_SANDOS_VM_HEAP_TRACE
 // Who allocated each live block, to find leaks: a fixed table, scanned
 // linearly. Debug builds only.
 #define TRACE_SLOTS 2048
@@ -52,12 +52,12 @@ static void trace_remove(void *ptr)
     }
 }
 
-uint32_t pos_vm_heap_trace_seq(void)
+uint32_t sandos_vm_heap_trace_seq(void)
 {
     return s_seq;
 }
 
-void pos_vm_heap_trace_dump(uint32_t since)
+void sandos_vm_heap_trace_dump(uint32_t since)
 {
     for (int i = 0; i < TRACE_SLOTS; i++) {
         if (s_trace[i].ptr && s_trace[i].seq > since) {
@@ -69,12 +69,12 @@ void pos_vm_heap_trace_dump(uint32_t since)
 #define TRACE_ADD(p, s) trace_add((p), caller, (s))
 #define TRACE_REMOVE(p) trace_remove(p)
 #else
-uint32_t pos_vm_heap_trace_seq(void)
+uint32_t sandos_vm_heap_trace_seq(void)
 {
     return 0;
 }
 
-void pos_vm_heap_trace_dump(uint32_t since)
+void sandos_vm_heap_trace_dump(uint32_t since)
 {
     (void) since;
 }
@@ -82,7 +82,7 @@ void pos_vm_heap_trace_dump(uint32_t since)
 #define TRACE_REMOVE(p)
 #endif
 static PBL_MUTEX_DEFINE(s_lock);
-static struct pos_vm_heap_stats s_stats;
+static struct sandos_vm_heap_stats s_stats;
 
 // Other threads allocate too: the task driver builds messages for
 // processes on the thread that sends them.
@@ -96,12 +96,12 @@ static inline void unlock(void)
     pbl_mutex_unlock(&s_lock);
 }
 
-void pos_vm_heap_init(void)
+void sandos_vm_heap_init(void)
 {
-    size_t size = (size_t) (__POS_VM_RAM_end__ - __POS_VM_RAM__);
-    s_tlsf = tlsf_create_with_pool(__POS_VM_RAM__, size);
+    size_t size = (size_t) (__SANDOS_VM_RAM_end__ - __SANDOS_VM_RAM__);
+    s_tlsf = tlsf_create_with_pool(__SANDOS_VM_RAM__, size);
     if (!s_tlsf) {
-        printf("pos: cannot create the VM heap at %p (%u bytes)\n", __POS_VM_RAM__, (unsigned) size);
+        printf("sandos: cannot create the VM heap at %p (%u bytes)\n", __SANDOS_VM_RAM__, (unsigned) size);
         return;
     }
     s_stats.size = size - tlsf_size() - tlsf_pool_overhead();
@@ -141,12 +141,12 @@ static void *malloc_from(size_t size, uintptr_t caller)
     return ptr;
 }
 
-void *pos_malloc(size_t size)
+void *sandos_malloc(size_t size)
 {
     return malloc_from(size, (uintptr_t) __builtin_return_address(0));
 }
 
-void *pos_calloc(size_t count, size_t size)
+void *sandos_calloc(size_t count, size_t size)
 {
     size_t total;
     if (__builtin_mul_overflow(count, size, &total)) {
@@ -159,7 +159,7 @@ void *pos_calloc(size_t count, size_t size)
     return ptr;
 }
 
-void *pos_realloc(void *ptr, size_t size)
+void *sandos_realloc(void *ptr, size_t size)
 {
     uintptr_t caller = (uintptr_t) __builtin_return_address(0);
     (void) caller;
@@ -167,7 +167,7 @@ void *pos_realloc(void *ptr, size_t size)
         return malloc_from(size, caller);
     }
     if (size == 0) {
-        pos_free(ptr);
+        sandos_free(ptr);
         return NULL;
     }
     lock();
@@ -186,7 +186,7 @@ void *pos_realloc(void *ptr, size_t size)
     return new_ptr;
 }
 
-void pos_free(void *ptr)
+void sandos_free(void *ptr)
 {
     if (!ptr) {
         return;
@@ -201,7 +201,7 @@ void pos_free(void *ptr)
 static void walker(void *ptr, size_t size, int used, void *user)
 {
     (void) ptr;
-    struct pos_vm_heap_stats *stats = user;
+    struct sandos_vm_heap_stats *stats = user;
     if (!used) {
         stats->free += size;
         if (size > stats->largest_free) {
@@ -210,7 +210,7 @@ static void walker(void *ptr, size_t size, int used, void *user)
     }
 }
 
-void pos_vm_heap_stats(struct pos_vm_heap_stats *stats)
+void sandos_vm_heap_stats(struct sandos_vm_heap_stats *stats)
 {
     lock();
     *stats = s_stats;
@@ -220,7 +220,7 @@ void pos_vm_heap_stats(struct pos_vm_heap_stats *stats)
     unlock();
 }
 
-char *pos_strdup(const char *s)
+char *sandos_strdup(const char *s)
 {
     size_t len = strlen(s) + 1;
     char *dup = malloc_from(len, (uintptr_t) __builtin_return_address(0));
@@ -230,7 +230,7 @@ char *pos_strdup(const char *s)
     return dup;
 }
 
-char *pos_strndup(const char *s, size_t n)
+char *sandos_strndup(const char *s, size_t n)
 {
     size_t len = strnlen(s, n);
     char *dup = malloc_from(len + 1, (uintptr_t) __builtin_return_address(0));

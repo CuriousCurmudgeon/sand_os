@@ -7,7 +7,7 @@ defmodule PlatformCheck do
   Prints one line per check and `platform_check: PASS` or `FAIL`.
   """
 
-  @compile {:no_warn_undefined, [:pos_time, :atomvm, :pos_debug]}
+  @compile {:no_warn_undefined, [:sandos_time, :atomvm, :sandos_debug]}
 
   def start do
     checks = [
@@ -93,13 +93,13 @@ defmodule PlatformCheck do
   # Seconds ticks come from pbl_wallclock_work on the system work queue,
   # through the scheduler's event queue.
   defp ticks do
-    :ok = :pos_time.start_ticks(1)
+    :ok = :sandos_time.start_ticks(1)
     ts = for _ <- 1..3, do: receive_tick()
-    :ok = :pos_time.stop_ticks(1)
+    :ok = :sandos_time.stop_ticks(1)
 
     stray =
       receive do
-        {:pos_tick, 1, _} -> :stray
+        {:sandos_tick, 1, _} -> :stray
       after
         1500 -> :none
       end
@@ -115,7 +115,7 @@ defmodule PlatformCheck do
 
   defp receive_tick do
     receive do
-      {:pos_tick, 1, utc} -> utc
+      {:sandos_tick, 1, utc} -> utc
     after
       2500 -> throw(:tick_missing)
     end
@@ -129,7 +129,7 @@ defmodule PlatformCheck do
     run_batches(1..1)
     settle()
     before = vm_heap()
-    seq = :pos_debug.heap_trace_seq()
+    seq = :sandos_debug.heap_trace_seq()
     t0 = now()
 
     total = run_batches(1..100)
@@ -145,7 +145,7 @@ defmodule PlatformCheck do
         {:error, {:wrong_total, total}}
 
       leaked_allocs > 2 or leaked_bytes > 2048 ->
-        :pos_debug.heap_trace_dump(seq)
+        :sandos_debug.heap_trace_dump(seq)
         {:error, {:leak, leaked_allocs, leaked_bytes}}
 
       true ->
@@ -192,13 +192,13 @@ defmodule PlatformCheck do
   end
 
   defp events do
-    ev = :erlang.system_info(:pos_events)
+    ev = :erlang.system_info(:sandos_events)
 
     if ev[:lost] == 0,
       do: {:ok, "0 lost, deepest #{ev[:max_queue_depth]} of #{ev[:capacity]}"},
       else: {:error, {:lost_events, ev}}
   end
 
-  defp vm_heap, do: :erlang.system_info(:pos_vm_heap)
+  defp vm_heap, do: :erlang.system_info(:sandos_vm_heap)
   defp now, do: :erlang.monotonic_time(:millisecond)
 end

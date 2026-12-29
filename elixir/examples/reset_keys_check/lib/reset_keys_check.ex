@@ -1,7 +1,7 @@
 defmodule ResetKeysCheck do
   @moduledoc """
   Checks the reset keys (firmware/src/reset_keys.c) in the emulator, across
-  three boots, holding buttons with `:pos_debug.button/2` (QEMU cannot hold
+  three boots, holding buttons with `:sandos_debug.button/2` (QEMU cannot hold
   one from outside). Run by tools/reset-keys-check.sh.
 
   The boot bits tell the boots apart, as the emulator keeps them across
@@ -15,13 +15,13 @@ defmodule ResetKeysCheck do
   """
   import Bitwise
 
-  @compile {:no_warn_undefined, [:pos_sys, :pos_debug]}
+  @compile {:no_warn_undefined, [:sandos_sys, :sandos_debug]}
 
   @initialized 1 <<< 0
   @force_prf 1 <<< 17
 
   def start do
-    {at_boot, _now} = :pos_sys.boot_bits()
+    {at_boot, _now} = :sandos_sys.boot_bits()
     IO.puts("reset_keys_check: boot bits at boot 0x#{Integer.to_string(at_boot, 16)}")
 
     cond do
@@ -46,9 +46,9 @@ defmodule ResetKeysCheck do
 
   defp hold(buttons, ms) do
     IO.puts("reset_keys_check: holding #{inspect(buttons)} for #{ms} ms")
-    Enum.each(buttons, &(:ok = :pos_debug.button(&1, true)))
+    Enum.each(buttons, &(:ok = :sandos_debug.button(&1, true)))
     Process.sleep(ms)
-    Enum.each(buttons, &(:ok = :pos_debug.button(&1, false)))
+    Enum.each(buttons, &(:ok = :sandos_debug.button(&1, false)))
     Process.sleep(500)
   end
 

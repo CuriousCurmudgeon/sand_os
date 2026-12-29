@@ -19,7 +19,7 @@
  * The scheduler thread blocks in sys_poll_events() on one kernel message
  * queue. Anything running on another thread or in an ISR (driver callbacks,
  * work queues, the BT host) never touches VM state: it posts a
- * struct pos_event to that queue with sys_post_event(), and the scheduler
+ * struct sandos_event to that queue with sys_post_event(), and the scheduler
  * thread dispatches it to the EventListener registered for its `listener`
  * key, on its own thread.
  *
@@ -31,7 +31,7 @@
 
 typedef const void *listener_event_t;
 
-struct pos_event
+struct sandos_event
 {
     listener_event_t listener;
     uint32_t a;
@@ -48,7 +48,7 @@ struct EventListener
 
 struct PebbleOSPlatformData
 {
-    struct pos_event current_event;
+    struct sandos_event current_event;
     uint32_t lost_events;
     uint32_t max_queue_depth;
 };
@@ -57,7 +57,7 @@ struct PebbleOSPlatformData
  * Post an event to the scheduler thread. Safe from any thread and from ISRs.
  * Never blocks. Returns false, and counts a lost event, if the queue is full.
  */
-bool sys_post_event(GlobalContext *glb, const struct pos_event *event);
+bool sys_post_event(GlobalContext *glb, const struct sandos_event *event);
 
 /**
  * Register a listener that is a static struct (the bindings'): it is never

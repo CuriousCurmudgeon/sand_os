@@ -2,10 +2,10 @@ defmodule Watch do
   @moduledoc "Entry point of the firmware image."
 
   def start do
-    Pos.run(
+    SandOS.run(
       watchface: Clock.Digital,
       watchfaces: [Clock.Digital, Clock.Analog],
-      apps: [Jira, Pos.Notify.App, Stopwatch, SysInfo, Devtools.HardwareTest, Devtools.CrashTest]
+      apps: [Jira, SandOS.Notify.App, Stopwatch, SysInfo, Devtools.HardwareTest, Devtools.CrashTest]
     )
   end
 end

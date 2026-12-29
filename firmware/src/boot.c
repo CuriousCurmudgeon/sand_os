@@ -18,7 +18,7 @@
 #include <pbl/console/console.h>
 #endif
 
-void pos_boot_clock(void)
+void sandos_boot_clock(void)
 {
 #ifdef CONFIG_RTC
     // The RTC keeps UTC across resets; the kernel's wall clock starts at 0.
@@ -27,12 +27,12 @@ void pos_boot_clock(void)
     if (ret == 0) {
         pbl_realtime_set(now);
     } else {
-        printf("pos: cannot read the RTC (%d)\n", ret);
+        printf("sandos: cannot read the RTC (%d)\n", ret);
     }
 #endif
 }
 
-void pos_boot_console(void)
+void sandos_boot_console(void)
 {
 #ifdef CONFIG_CONSOLE_INPUT
     // Receive on the console: Pebble protocol frames from development

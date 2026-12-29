@@ -32,15 +32,15 @@
 // Platform uses listeners
 #include "listeners.h"
 
-#ifndef POS_EVENT_QUEUE_LEN
-#define POS_EVENT_QUEUE_LEN 64
+#ifndef SANDOS_EVENT_QUEUE_LEN
+#define SANDOS_EVENT_QUEUE_LEN 64
 #endif
 
 struct PortDriverDefListItem *port_driver_list;
 struct NifCollectionDefListItem *nif_collection_list;
 
 static struct pbl_msgq s_event_queue;
-static uint32_t s_event_queue_buf[(sizeof(struct pos_event) * POS_EVENT_QUEUE_LEN + 3) / 4];
+static uint32_t s_event_queue_buf[(sizeof(struct sandos_event) * SANDOS_EVENT_QUEUE_LEN + 3) / 4];
 static GlobalContext *s_glb;
 // The scheduler's own thread, which never needs waking.
 static struct pbl_thread *s_scheduler_thread;
@@ -67,7 +67,7 @@ void sys_init_platform(GlobalContext *glb)
         AVM_ABORT();
     }
     glb->platform_data = platform;
-    pbl_msgq_init(&s_event_queue, s_event_queue_buf, sizeof(struct pos_event), POS_EVENT_QUEUE_LEN);
+    pbl_msgq_init(&s_event_queue, s_event_queue_buf, sizeof(struct sandos_event), SANDOS_EVENT_QUEUE_LEN);
     s_scheduler_thread = pbl_thread_current();
     atomic_store(&s_wakeup_pending, false);
     s_glb = glb;
@@ -81,7 +81,7 @@ void sys_free_platform(GlobalContext *glb)
     glb->platform_data = NULL;
 }
 
-bool sys_post_event(GlobalContext *glb, const struct pos_event *event)
+bool sys_post_event(GlobalContext *glb, const struct sandos_event *event)
 {
     if (pbl_msgq_put(&s_event_queue, event, PBL_NO_WAIT) != 0) {
         if (glb && glb->platform_data) {
@@ -106,13 +106,13 @@ void sys_signal(GlobalContext *glb)
     }
     // A wakeup that finds the queue full is not lost: the scheduler is
     // going to drain the queue anyway.
-    static const struct pos_event wakeup = { 0 };
+    static const struct sandos_event wakeup = { 0 };
     if (pbl_msgq_put(&s_event_queue, &wakeup, PBL_NO_WAIT) != 0) {
         atomic_store(&s_wakeup_pending, false);
     }
 }
 
-static void dispatch(GlobalContext *glb, const struct pos_event *event)
+static void dispatch(GlobalContext *glb, const struct sandos_event *event)
 {
     if (event->listener == NULL) {
         atomic_store(&s_wakeup_pending, false);
@@ -128,7 +128,7 @@ static void dispatch(GlobalContext *glb, const struct pos_event *event)
 void sys_poll_events(GlobalContext *glb, int timeout_ms)
 {
     struct PebbleOSPlatformData *platform = glb->platform_data;
-    struct pos_event event;
+    struct sandos_event event;
 
     uint32_t used = pbl_msgq_num_used(&s_event_queue);
     if (used > platform->max_queue_depth) {
@@ -336,9 +336,9 @@ static term make_stats(Context *ctx, int n, const char *const keys[], const uint
 term sys_get_info(Context *ctx, term key)
 {
     GlobalContext *glb = ctx->global;
-    if (key == globalcontext_make_atom(glb, ATOM_STR("\xb", "pos_vm_heap"))) {
-        struct pos_vm_heap_stats st;
-        pos_vm_heap_stats(&st);
+    if (key == globalcontext_make_atom(glb, ATOM_STR("\xe", "sandos_vm_heap"))) {
+        struct sandos_vm_heap_stats st;
+        sandos_vm_heap_stats(&st);
         static const char *const keys[] = {
             ATOM_STR("\x4", "size"), ATOM_STR("\x4", "used"), ATOM_STR("\xa", "high_water"),
             ATOM_STR("\x4", "free"), ATOM_STR("\xc", "largest_free"), ATOM_STR("\x6", "allocs"),
@@ -347,7 +347,7 @@ term sys_get_info(Context *ctx, term key)
         uint32_t values[] = { st.size, st.used, st.high_water, st.free, st.largest_free, st.allocs, st.failures };
         return make_stats(ctx, 7, keys, values);
     }
-    if (key == globalcontext_make_atom(glb, ATOM_STR("\xf", "pos_kernel_heap"))) {
+    if (key == globalcontext_make_atom(glb, ATOM_STR("\x12", "sandos_kernel_heap"))) {
         struct pbl_heap *heap = pbl_malloc_heap();
         static const char *const keys[] = {
             ATOM_STR("\x4", "size"), ATOM_STR("\x4", "used"), ATOM_STR("\xc", "min_headroom")
@@ -355,12 +355,12 @@ term sys_get_info(Context *ctx, term key)
         uint32_t values[] = { pbl_heap_size(heap), pbl_heap_used(heap), pbl_heap_min_headroom(heap) };
         return make_stats(ctx, 3, keys, values);
     }
-    if (key == globalcontext_make_atom(glb, ATOM_STR("\xa", "pos_events"))) {
+    if (key == globalcontext_make_atom(glb, ATOM_STR("\xd", "sandos_events"))) {
         struct PebbleOSPlatformData *platform = glb->platform_data;
         static const char *const keys[] = {
             ATOM_STR("\x4", "lost"), ATOM_STR("\xf", "max_queue_depth"), ATOM_STR("\x8", "capacity")
         };
-        uint32_t values[] = { platform->lost_events, platform->max_queue_depth, POS_EVENT_QUEUE_LEN };
+        uint32_t values[] = { platform->lost_events, platform->max_queue_depth, SANDOS_EVENT_QUEUE_LEN };
         return make_stats(ctx, 3, keys, values);
     }
     return UNDEFINED_ATOM;
@@ -419,6 +419,6 @@ const struct Nif *nif_collection_resolve_nif(const char *name)
 // fatal error, which logs (and, on hardware, coredumps) and resets.
 [[noreturn]] void _exit(int status)
 {
-    printf("pos: _exit(%d)\n", status);
+    printf("sandos: _exit(%d)\n", status);
     pbl_fatal_error_handler((uintptr_t) __builtin_return_address(0));
 }

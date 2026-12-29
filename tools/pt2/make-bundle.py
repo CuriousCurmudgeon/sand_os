@@ -4,7 +4,7 @@
 
     tools/pt2/make-bundle.py [--firmware build/obelix_watch] [--stock build/obelix_stock]
 
-Builds nothing; tools/pt2/flash-atomvm.sh builds first. Refuses unless the
+Builds nothing; tools/pt2/flash-sandos.sh builds first. Refuses unless the
 firmware build is configured the way the safety of the watch depends on:
 
   - PBLBOOT image for slot 0 after the 4 KiB header, at 0x20000 (no other
@@ -19,7 +19,7 @@ firmware build is configured the way the safety of the watch depends on:
 The system resources come from a stock PebbleOS build of the same PebbleOS
 commit (--stock): PRF completes an update only with firmware and resources.
 Our firmware does not read them. The bundle is written next to the firmware
-build as normal_obelix_pvt_atomvm-<commit>_slot0.pbz, then checked as
+build as normal_obelix_pvt_sandos-<commit>_slot0.pbz, then checked as
 check-bundle.py does.
 """
 
@@ -41,14 +41,14 @@ HWREV = "obelix_pvt"
 
 REQUIRED = {
     "CONFIG_BOARD_TARGET": '"obelix@pvt"',
-    "CONFIG_POS_PBLBOOT": "y",
+    "CONFIG_SANDOS_PBLBOOT": "y",
     "CONFIG_FIRMWARE_SLOT": "0",
     "CONFIG_FLASH_OFFSET": "0x20000",
     "CONFIG_FIRMWARE_OFFSET": "4096",
-    "CONFIG_POS_BOOT_BITS": "y",
-    "CONFIG_POS_BOOT_BITS_OFFSET": "8",
+    "CONFIG_SANDOS_BOOT_BITS": "y",
+    "CONFIG_SANDOS_BOOT_BITS_OFFSET": "8",
     "CONFIG_WATCHDOG": "y",
-    "CONFIG_POS_ON_EXIT_REBOOT": "y",
+    "CONFIG_SANDOS_ON_EXIT_REBOOT": "y",
     "CONFIG_INPUT": "y",
 }
 FORBIDDEN = ("CONFIG_SF32LB_FTAB",)
@@ -81,7 +81,7 @@ def check_build(build):
 
     nm = subprocess.run(["arm-pebbleos-eabi-nm", os.path.join(build, "pebbleos.elf")],
                         capture_output=True, text=True, check=True).stdout
-    if not re.search(r" T pos_boot_bits_reboot_emergency$", nm, re.M):
+    if not re.search(r" T sandos_boot_bits_reboot_emergency$", nm, re.M):
         problems.append("the reset keys (src/reset_keys.c) are not in the image")
     return problems
 
@@ -123,7 +123,7 @@ def main():
     dirty = "-dirty" if git("status", "--porcelain", "--untracked-files=no", cwd=ROOT) else ""
     version = git("describe", "--tags", cwd=PEBBLEOS)
     timestamp = int(time.time())
-    out = os.path.join(args.firmware, f"normal_{HWREV}_atomvm-{ours}{dirty}_slot0.pbz")
+    out = os.path.join(args.firmware, f"normal_{HWREV}_sandos-{ours}{dirty}_slot0.pbz")
 
     bundle = mkbundle.PebbleBundle()
     bundle.add_firmware(os.path.join(args.firmware, "pebbleos.bin"), "normal", timestamp,
