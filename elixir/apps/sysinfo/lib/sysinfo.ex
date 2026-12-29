@@ -1,6 +1,11 @@
 defmodule SysInfo do
-  @moduledoc "System information, refreshed every second."
+  @moduledoc """
+  System information, refreshed every second. Opening it also prints the
+  threads' stacks and the kernel heap on the console.
+  """
   use SandOS.App, name: "System"
+
+  @compile {:no_warn_undefined, :sandos_debug}
 
   alias SandOS.UI.Color
 
@@ -8,6 +13,7 @@ defmodule SysInfo do
     # Counts how often System was opened, across reboots.
     :ok = SandOS.Storage.put(:sysinfo_opened, SandOS.Storage.get(:sysinfo_opened, 0) + 1)
     :ok = SandOS.Time.subscribe(:second)
+    :sandos_debug.print_threads()
     {:ok, sample()}
   end
 

@@ -4,12 +4,16 @@
  * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
  */
 
+#include <stdio.h>
 #include <string.h>
 
 #ifdef CONFIG_RNG
 #include <pbl/drivers/rng.h>
 #endif
 #include <pbl/input/input.h>
+#include <pbl/kernel/debug.h>
+#include <pbl/kernel/heap.h>
+#include <pbl/kernel/malloc.h>
 #include <pbl/kernel/time.h>
 #include <pbl/crc/crc.h>
 #include <pbl/version.h>
@@ -28,6 +32,7 @@
     }
 
 #include "bindings.h"
+#include "board_info.h"
 #include "boot_bits.h"
 #include "pebbleos_sys.h"
 #include "vm_heap.h"
@@ -130,6 +135,27 @@ static term nif_heap_trace_dump(Context *ctx, int argc, term argv[])
     return OK_ATOM;
 }
 
+// sandos_debug:print_threads() -> ok: print every thread's stack that was never
+// used, and the kernel heap (the VM's is in erlang:system_info/1).
+static term nif_print_threads(Context *ctx, int argc, term argv[])
+{
+    UNUSED(ctx);
+    UNUSED(argc);
+    UNUSED(argv);
+    static struct pbl_thread_stats threads[24];
+    size_t n = pbl_thread_stats_snapshot(threads, sizeof(threads) / sizeof(threads[0]), NULL);
+    for (size_t i = 0; i < n; i++) {
+        struct pbl_thread_stack_info stack;
+        pbl_thread_stack_info(threads[i].thread, &stack);
+        printf("sandos: thread %s: %u of %u B of stack never used\n", threads[i].name, (unsigned) stack.high_water,
+            (unsigned) stack.size);
+    }
+    unsigned int used, free, max_free;
+    pbl_heap_stats(pbl_malloc_heap(), &used, &free, &max_free);
+    printf("sandos: kernel heap: %u B used, %u B free, %u B in one block\n", used, free, max_free);
+    return OK_ATOM;
+}
+
 // sandos_sys:board() -> binary(): the PebbleOS board this firmware was built
 // for, with its revision and core: e.g. <<"qemu_pebble/m33">> or
 // <<"obelix@pvt">>.
@@ -142,6 +168,28 @@ static term nif_board(Context *ctx, int argc, term argv[])
         RAISE_ERROR(OUT_OF_MEMORY_ATOM);
     }
     return term_from_literal_binary(CONFIG_BOARD_TARGET, len, &ctx->heap, ctx->global);
+}
+
+// sandos_sys:hw_platform() -> integer(): PebbleOS's number for the hardware
+// revision, by which phone apps know the watch.
+static term nif_hw_platform(Context *ctx, int argc, term argv[])
+{
+    UNUSED(ctx);
+    UNUSED(argc);
+    UNUSED(argv);
+    return term_from_int(sandos_hw_platform());
+}
+
+// sandos_sys:serial() -> binary(): the serial number from the factory, or a
+// placeholder in the emulator.
+static term nif_serial(Context *ctx, int argc, term argv[])
+{
+    UNUSED(argc);
+    UNUSED(argv);
+    if (UNLIKELY(memory_ensure_free(ctx, term_binary_heap_size(SANDOS_SERIAL_LEN)) != MEMORY_GC_OK)) {
+        RAISE_ERROR(OUT_OF_MEMORY_ATOM);
+    }
+    return term_from_literal_binary(sandos_serial_number(), SANDOS_SERIAL_LEN, &ctx->heap, ctx->global);
 }
 
 // sandos_sys:os_version() -> {{Major, Minor, Patch}, Commit, Timestamp}: the
@@ -249,6 +297,9 @@ static const struct Nif boot_bits_nif = { .base.type = NIFFunctionType, .nif_ptr
 static const struct Nif reboot_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_reboot };
 static const struct Nif crc32_legacy_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_crc32_legacy };
 static const struct Nif os_version_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_os_version };
+static const struct Nif print_threads_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_print_threads };
+static const struct Nif hw_platform_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_hw_platform };
+static const struct Nif serial_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_serial };
 static const struct Nif board_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_board };
 static const struct Nif heap_trace_seq_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_heap_trace_seq };
 static const struct Nif heap_trace_dump_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_heap_trace_dump };
@@ -269,6 +320,15 @@ const struct Nif *platform_nifs_get_nif(const char *nifname)
     }
     if (strcmp("sandos_sys:board/0", nifname) == 0) {
         return &board_nif;
+    }
+    if (strcmp("sandos_debug:print_threads/0", nifname) == 0) {
+        return &print_threads_nif;
+    }
+    if (strcmp("sandos_sys:hw_platform/0", nifname) == 0) {
+        return &hw_platform_nif;
+    }
+    if (strcmp("sandos_sys:serial/0", nifname) == 0) {
+        return &serial_nif;
     }
     if (strcmp("sandos_debug:heap_trace_seq/0", nifname) == 0) {
         return &heap_trace_seq_nif;

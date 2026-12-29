@@ -15,10 +15,11 @@ reasons are in [SPEC.md](../SPEC.md). This page describes the code.
 │                      ├─ SandOS.Input    buttons/touch → focus; shake → light │
 │                      ├─ SandOS.Notify   notifications, popup                 │
 │                      ├─ SandOS.Phone    Pebble protocol endpoints (+ Codec)  │
+│                      ├─ SandOS.Bluetooth  who may pair, pairing, its app     │
 │                      └─ SandOS.Apps     watchface, one app in front, launcher│
 ├──────────────────── NIFs: Erlang modules implemented in C ───────────────────┤
 │ firmware/bindings/  sandos_time  sandos_display  sandos_input  sandos_power  │
-│                     sandos_storage  sandos_accel  sandos_pp                  │
+│                     sandos_storage  sandos_accel  sandos_pp  sandos_bt       │
 │                     (+ sandos_sys, sandos_debug in platform/platform_nifs.c) │
 ├──────────────────── AtomVM "pebbleos" platform (firmware/platform/) ─────────┤
 │ sys.c        sys_poll_events on a kernel msgq; sys_signal; time; NIF lookup  │
@@ -27,7 +28,8 @@ reasons are in [SPEC.md](../SPEC.md). This page describes the code.
 │ boot_bits.c  handshake with the stock bootloader (docs/hardware.md)          │
 ├──────────────────── PebbleOS (../pebbleos, unmodified) ──────────────────────┤
 │ kernel, drivers (display, input, rtc, rng, backlight, vibe, charger, accel), │
-│ subsys (pp + console transport, fs/PFS, settings, console)                   │
+│ subsys (bluetooth/NimBLE, pp + GATT and console transports, fs/PFS,          │
+│ settings, console)                                                           │
 └──────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -94,11 +96,42 @@ Each binding is an Erlang module whose functions are NIFs, listed once in
 | `sandos_storage` | key-value settings on PFS, kept across reboots; whole files (`write_file/2`, `read_file/1`, `delete_file/1`) for app packs |
 | `sandos_accel` | shake and double-tap detection |
 | `sandos_pp` | Pebble protocol: forwarded endpoints → `{sandos_pp, Endpoint, Payload}`, `send/2`, session open/close. Holds a backlog until `SandOS.Phone` subscribes. |
-| `sandos_sys` | `board/0`, `os_version/0`, `crc32_legacy/1`, `reboot/1` (`normal` or `recovery`), `boot_bits/0` |
+| `sandos_bt` | Bluetooth state, pairing requests and answers, forgetting the phone (see [Bluetooth](#bluetooth)) |
+| `sandos_sys` | `board/0`, `hw_platform/0`, `serial/0`, `os_version/0`, `crc32_legacy/1`, `reboot/1` (`normal` or `recovery`), `boot_bits/0` |
 
-PebbleOS's `settings` and `pp` headers clash with AtomVM's `list.h`, so
+PebbleOS's `settings`, `pp` and Bluetooth headers clash with AtomVM's `list.h`, so
 those bindings are split. The `*_flash.c` / `*_link.c` file sees only
 PebbleOS, the NIF file only AtomVM, and a small C interface sits between.
+
+## Bluetooth
+
+`bindings/sandos_bt_link.c` does what PebbleOS's own Bluetooth service does,
+which an out-of-tree application cannot use. It starts NimBLE on the
+protocol's main thread, advertises as "Pebble XXXX" with the pairing service
+phone apps look for, and opens the Pebble protocol (PPoGATT) once the link is
+encrypted with the paired phone. From there messages reach `SandOS.Phone` as
+they do from the console. If Bluetooth doesn't start, the watch runs without.
+
+`SandOS.Bluetooth` decides who may pair. The watch keeps one phone. With none,
+any phone can find it. With one, others are turned away unless the Bluetooth
+app is open, and then the new phone replaces the old one. The user compares a
+six-digit code and accepts with Up (`SandOS.Bluetooth.Pairing`). LE Secure
+Connections with that comparison is the only kind of pairing accepted.
+
+![Pairing and the Bluetooth app](images/bluetooth.png)
+
+The emulator has no radio. By default a fake controller lets the stack start
+and nothing connect. A build with `-DCONFIG_NIMBLE_HCI_DRIVER=y` talks to a
+controller on QEMU's fourth serial port instead, which `tools/bt-check.py`
+provides, along with the phones:
+
+```shell
+. tools/env.sh && cd $PEBBLEOS_BASE
+pbl configure -b $SANDOS_ROOT/build/qemu_bt --board qemu_pebble/m33 $SANDOS_ROOT/firmware \
+  -DSANDOS_AVM=$SANDOS_ROOT/build/avm/watch.avm -DCONFIG_NIMBLE_HCI_DRIVER=y
+pbl build -b $SANDOS_ROOT/build/qemu_bt
+$SANDOS_ROOT/tools/bt-check.py
+```
 
 ## Apps
 
@@ -126,7 +159,8 @@ packs load again at boot. A loaded pack currently lives in the VM heap.
 | `tools/run-elixir.sh PlatformCheck elixir/examples/platform_check 60` | Timers, cross-thread ticks, 10,000 processes back to the heap baseline, event queue |
 | `tools/run-elixir.sh Watch elixir/watch 10` | The watch, headless. `SHOTS="3 5"` screenshots, `KEYS="4:select 5:touch=20,30"` presses buttons and touches, `KEEP_FLASH=1` keeps settings. |
 | `CONSOLE_PORT=23456 tools/qemu-headless.sh build/qemu_watch 30 &` then `tools/pp-check.py` | Plays the phone with libpebble2 over the console: ping, versions, time, a notification |
-| Same, then `tools/jira-phone.py` | Plays the Jira app's phone side over AppMessage with a made-up sprint (`elixir/apps/jira`, a port of jira_pebble's watch app) |
+| `tools/bt-check.py` (build above) | Bluetooth with virtual phones (Bumble): pairing accepted and refused, the bond across a reboot, strangers turned away, forgetting, PPoGATT hosted by either side, dropped links, and the stack left in every thread |
+| pp-check's emulator, then `tools/jira-phone.py` | Plays the Jira app's phone side over AppMessage with a made-up sprint (`elixir/apps/jira`, a port of jira_pebble's watch app) |
 | Same, then `tools/pp-reset.py` | The phone's "reset into recovery" sets the bootloader's FORCE_PRF bit across a reboot |
 | `tools/reset-keys-check.sh` | The reset keys: Back+Select held 3 s does nothing, 6 s reboots, with Up into recovery (held from inside with `sandos_debug:button/2`) |
 | `tools/pt2/flash-sandos.sh --build-only` | Builds the Pebble Time 2 firmware and bundle, and runs every check `tools/pt2` does before a flash (docs/flashing.md) |

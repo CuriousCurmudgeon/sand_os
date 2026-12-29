@@ -80,11 +80,11 @@ bootloader image. The boot bits are a word of the retained memory, at byte 8
 
 | | Used | Available |
 |---|---|---|
-| Flash (slot 0) | 1,153 KB | 3,068 KB |
-| of which the system pack | 553 KB | |
+| Flash (slot 0) | 1,344 KB | 3,068 KB |
+| of which the system pack | 595 KB | |
 | of which fonts | 142 KB | |
-| Static RAM (data, bss, stacks) | 45 KB | 511 KB SRAM |
-| Kernel heap | | 151 KB (PebbleOS uses at most 128 KiB) |
+| Static RAM (data, bss, stacks) | 92 KB | 511 KB SRAM |
+| Kernel heap | | 101 KB (PebbleOS uses at most 128 KiB) |
 | VM heap | | 320 KiB, at the end of SRAM |
 
 The 511 KB excludes the last 1 KiB of SRAM, which holds the mailbox buffers
@@ -92,12 +92,12 @@ to the Bluetooth core; the VM heap ends just below them.
 
 There is room. Two caveats:
 
-- **Bluetooth isn't in the build yet.** Our firmware never starts it, so the
-  linker drops it. PebbleOS's PP-over-GATT sample (NimBLE, bonding, PP) built
-  for obelix takes 48 KB of static RAM in total, about what we use now, plus
-  what NimBLE allocates at run time. The kernel heap is where that has to
-  fit, next to the 45.6 KB framebuffer. Measure it once Bluetooth is wired up
-  (M3).
+- **Bluetooth takes RAM.** With it (2026-12-28) static RAM is 92 KB and the
+  kernel heap is 101 KB, which also holds the 45.6 KB framebuffer. In the
+  emulator, connected to a phone, NimBLE added next to nothing to the kernel
+  heap at run time: its pools are static. The real controller's driver is
+  only in the obelix build, so its use is still to be measured: opening the
+  System app prints the kernel heap and every thread's stack on the console.
 - **External RAM.** The SF32LB52 on obelix has HyperRAM (PSRAM), which
   PebbleOS exposes as the `EXTRAM` device (`pbl/drivers/ram.h`). The kernel
   only uses it for its scratch heap when `CONFIG_SCRATCH_HEAP_SHARED=n`; by

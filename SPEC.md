@@ -418,7 +418,8 @@ Each milestone has an exit check that can be shown or demonstrated.
 2. **Real RAM numbers.** BT host, PP buffers and the kernel at idle on
    `obelix`. Fills in the §4.4 budget.
    *Found so far (2026-11-28):* the obelix build uses 45 KB static RAM
-   and leaves the kernel a 151 KB heap. Bluetooth isn't linked yet. The
+   and leaves the kernel a 151 KB heap. With Bluetooth (2026-12-28), 92 KB
+   and 101 KB; not yet measured running on the watch. The
    SoC's PSRAM could hold the VM heap instead. See
    [docs/hardware.md](docs/hardware.md).
 3. **Phone-app handshake.** Which endpoints and capability flags must

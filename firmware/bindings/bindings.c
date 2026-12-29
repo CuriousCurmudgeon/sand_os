@@ -28,6 +28,9 @@ BINDING(sandos_accel)
 #ifdef CONFIG_PP
 BINDING(sandos_pp)
 #endif
+#ifdef CONFIG_BT
+BINDING(sandos_bt)
+#endif
 #undef BINDING
 
 struct binding
@@ -54,6 +57,10 @@ static const struct binding s_bindings[] = {
 #endif
 #ifdef CONFIG_PP
     BINDING(sandos_pp)
+#endif
+#ifdef CONFIG_BT
+    // Needs the filesystem (sandos_storage) and the protocol's thread (sandos_pp).
+    BINDING(sandos_bt)
 #endif
 };
 #undef BINDING

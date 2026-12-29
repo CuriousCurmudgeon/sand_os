@@ -21,7 +21,7 @@ defmodule SandOS.Phone do
   # App run state: tells the phone which app runs, for PebbleKit JS.
   @app_run_state 0x0034
 
-  @compile {:no_warn_undefined, [:sandos_pp, :sandos_sys]}
+  @compile {:no_warn_undefined, [:sandos_bt, :sandos_pp, :sandos_sys]}
 
   # Capabilities this firmware implements, reported in the version
   # response. They grow with the endpoints.
@@ -243,26 +243,19 @@ defmodule SandOS.Phone do
   # Phone apps choose protocols by the firmware's major version, so the
   # version is that of the PebbleOS we are built on, marked as ours.
   defp version_info do
-    board = :sandos_sys.board()
     {{major, minor, patch}, commit, timestamp} = :sandos_sys.os_version()
+    {_state, _name, bt_address, _connected, _bonds} = :sandos_bt.info()
 
     %{
       version: "v#{major}.#{minor}.#{patch}-sandos",
       commit: commit,
       timestamp: timestamp,
-      hw_platform: hw_platform(board),
-      board: board,
-      serial: "POS000000001",
-      bt_address: <<0, 0, 0, 0, 0, 0>>,
+      hw_platform: :sandos_sys.hw_platform(),
+      board: :sandos_sys.board(),
+      serial: :sandos_sys.serial(),
+      bt_address: bt_address,
       language: "en_US",
       capabilities: @capabilities
     }
   end
-
-  # PebbleOS's FirmwareMetadataPlatform numbers.
-  # qemu_pebble/m33 builds Emery: it reports the Emery emulator.
-  defp hw_platform("qemu_pebble/m33"), do: 0xF5
-  defp hw_platform("obelix@dvt"), do: 17
-  defp hw_platform("obelix@pvt"), do: 18
-  defp hw_platform(_), do: 0
 end

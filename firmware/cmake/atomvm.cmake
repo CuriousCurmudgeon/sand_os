@@ -56,6 +56,7 @@ target_compile_definitions(libAtomVM PUBLIC SANDOS_EVENT_QUEUE_LEN=${CONFIG_SAND
 add_library(libAtomVMpebbleos STATIC
   ${AVM_PLATFORM_DIR}/sys.c
   ${AVM_PLATFORM_DIR}/platform_nifs.c
+  ${AVM_PLATFORM_DIR}/board_info.c
   ${CMAKE_CURRENT_LIST_DIR}/../bindings/bindings.c
   ${CMAKE_CURRENT_LIST_DIR}/../bindings/sandos_time.c
   $<$<BOOL:${CONFIG_DISPLAY}>:${CMAKE_CURRENT_LIST_DIR}/../bindings/sandos_display.c>
@@ -69,6 +70,8 @@ add_library(libAtomVMpebbleos STATIC
   $<$<BOOL:${CONFIG_SENSOR_ACCEL}>:${CMAKE_CURRENT_LIST_DIR}/../bindings/sandos_accel.c>
   $<$<BOOL:${CONFIG_PP}>:${CMAKE_CURRENT_LIST_DIR}/../bindings/sandos_pp.c>
   $<$<BOOL:${CONFIG_PP}>:${CMAKE_CURRENT_LIST_DIR}/../bindings/sandos_pp_link.c>
+  $<$<BOOL:${CONFIG_BT}>:${CMAKE_CURRENT_LIST_DIR}/../bindings/sandos_bt.c>
+  $<$<BOOL:${CONFIG_BT}>:${CMAKE_CURRENT_LIST_DIR}/../bindings/sandos_bt_link.c>
 )
 target_include_directories(libAtomVMpebbleos PUBLIC ${CMAKE_CURRENT_LIST_DIR}/../bindings)
 # boot_bits.h, for sandos_sys:reboot/1 and sandos_sys:boot_bits/0

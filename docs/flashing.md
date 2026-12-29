@@ -56,8 +56,9 @@ watchdog, reboot on VM exit or the reset keys.
 
 ## Ways out of our firmware
 
-Our firmware has no Bluetooth yet, so the phone cannot reach it. Every way
-out starts on the watch:
+Our firmware has Bluetooth, but it has only run against the emulator's
+virtual phones. Don't count on it for the way out. Every way out below starts
+on the watch:
 
 | Situation | Way out |
 |---|---|
@@ -147,9 +148,24 @@ tools/pt2/flash-sandos.sh --address PHONE_IP
 It builds the system pack and the firmware for `obelix@pvt`, builds stock
 PebbleOS of the same commit for the resources, bundles and checks, asks the
 watch who it is, and has you confirm. The app then reboots the watch into
-PRF and installs. Once our firmware runs, the app cannot reach the watch
-again, so it may not report a result. Look at the watch: it should show the
-watchface. Log output goes nowhere without a programmer.
+PRF and installs. The app may not report a result. Look at the watch: it
+should show the watchface. Log output goes nowhere without a programmer.
+
+### Bluetooth, the first time
+
+- **Pairing.** Stock's pairing with the phone is on the filesystem we share,
+  so the phone may connect by itself. The launcher's Bluetooth app shows
+  whether it did.
+- If it doesn't connect: forget the watch in the iPhone's Bluetooth settings,
+  open the Bluetooth app on the watch (it lets a phone pair while open), and
+  pair from the Pebble app. Compare the codes, then press Up.
+- After pairing again, the recovery firmware and stock may still hold the old
+  pairing. Forget the watch on the phone once more when going back.
+- **Updates.** We report PebbleOS's version with `-sandos` at the end. Whether
+  the app offers, or starts, an update to official firmware is not known.
+  Decline it unless you want stock back.
+- If Bluetooth keeps the watch from staying up, it is a crash loop: see the
+  table above.
 
 `flash-sandos.sh --build-only` stops after the checked bundle, with no
 phone needed.

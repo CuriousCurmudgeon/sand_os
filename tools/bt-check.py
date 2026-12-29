@@ -1,0 +1,348 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""Checks Bluetooth end to end in the emulator: phones played by Bumble, on a
+simulated radio, find the watch, pair with it and speak the Pebble protocol.
+
+    . tools/env.sh && tools/bt-check.py [--build build/qemu_bt]
+
+The build needs the emulator's HCI port: pbl configure ... -DCONFIG_NIMBLE_HCI_DRIVER=y.
+The virtual controllers and the phone are those of PebbleOS's integration
+tests (../pebbleos/tests/integration/harness/ble). They cover both hosts and
+the protocols above them, not a radio.
+
+Logs, HCI traces (btsnoop) and screenshots go to BUILD/bt-check.
+"""
+import argparse
+import os
+import re
+import shutil
+import socket
+import subprocess
+import sys
+import time
+import warnings
+
+warnings.simplefilter("ignore", SyntaxWarning)
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(os.environ["PEBBLEOS_BASE"], "tests", "integration"))
+
+from harness.ble import AUTO, FORWARD, REVERSED, BleLink  # noqa: E402
+from harness.ble.transport import BleTransport  # noqa: E402
+from harness.ble.virtual import WATCH_ADDRESS, VirtualLink  # noqa: E402
+from harness.connections import start_protocol  # noqa: E402
+from libpebble2.protocol.system import (Ping, PingPong, WatchVersion,  # noqa: E402
+                                        WatchVersionRequest)
+from libpebble2.services.notifications import Notifications  # noqa: E402
+
+KEYS = {"up": "up", "down": "down", "select": "right", "back": "left"}
+PAIRING_NOT_SUPPORTED = 5  # SMP
+MIN_STACK_LEFT = 200
+
+
+class Watch:
+    """The emulated watch: its console log, buttons and screen."""
+
+    def __init__(self, build, out, link):
+        self.build, self.out, self.link = build, out, link
+        self.log_path = os.path.join(build, "qemu-out", "uart3.log")
+        self.process = None
+        self.boots = 0
+
+    def boot(self, keep_flash):
+        if self.boots:
+            self.link.power_cycle_watch()
+        self.boots += 1
+        env = dict(os.environ, BT_PORT=str(self.link.watch_port))
+        if keep_flash:
+            env["KEEP_FLASH"] = "1"
+        if os.path.exists(self.log_path):
+            os.remove(self.log_path)
+        self.process = subprocess.Popen(
+            [os.path.join(ROOT, "tools", "qemu-headless.sh"), self.build, "150"],
+            env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.wait("sandos: system up", 20)
+        self.wait("sandos: Bluetooth up", 20)
+
+    def log(self):
+        try:
+            with open(self.log_path, errors="replace") as f:
+                return f.read().replace("\r", "")
+        except OSError:
+            return ""
+
+    def mark(self):
+        return len(self.log())
+
+    def wait(self, pattern, timeout=10, since=0):
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            if m := re.search(pattern, self.log()[since:]):
+                return m
+            time.sleep(0.05)
+        raise TimeoutError(f"the watch did not log {pattern!r} in {timeout} s")
+
+    def monitor(self, line):
+        with socket.socket(socket.AF_UNIX) as s:
+            s.settimeout(5)
+            s.connect(os.path.join(self.build, "qemu-out", "mon.sock"))
+            self._prompt(s)
+            s.sendall((line + "\n").encode())
+            self._prompt(s)
+
+    @staticmethod
+    def _prompt(s):
+        data = b""
+        while not data.rstrip().endswith(b"(qemu)"):
+            chunk = s.recv(4096)
+            if not chunk:
+                raise ConnectionError("the monitor closed")
+            data += chunk
+
+    def press(self, *buttons):
+        for b in buttons:
+            self.monitor(f"sendkey {KEYS[b]}")
+            time.sleep(0.5)
+
+    def shot(self, name):
+        time.sleep(0.4)
+        ppm = os.path.join(self.out, name + ".ppm")
+        self.monitor(f"screendump {ppm}")
+        from PIL import Image
+        Image.open(ppm).save(os.path.join(self.out, name + ".png"))
+        os.remove(ppm)
+
+    def stop(self):
+        if self.process and self.process.poll() is None:
+            try:
+                self.monitor("quit")
+            except OSError:
+                pass  # it closes the monitor as it goes
+            self.process.wait(timeout=10)
+
+
+class Phone:
+    """A phone with the Pebble app. `answer` is the button pressed on the
+    watch when it asks to confirm, None if it must not ask."""
+
+    def __init__(self, watch, address, name, ppogatt=REVERSED):
+        self.watch, self.name = watch, name
+        self.asked = []  # (code on the phone, code on the watch)
+        self.answer = None
+        self.shot = None
+        tag = address.replace(":", "")
+        self.link = BleLink(
+            AUTO, watch.link.host_controller, address=address, name=name, ppogatt=ppogatt,
+            keystore=os.path.join(watch.out, f"keys-{tag}.json"),
+            snoop=os.path.join(watch.out, f"btsnoop-{tag}-{{instance}}.log"))
+        self.link.compare_numbers = self._compare
+        self.since = 0
+        self.pebble = None
+
+    def _compare(self, number):
+        code = self.watch.wait(r"pairing with (.*), code (\d{6})", 10, self.since)
+        self.asked.append((f"{number:06d}", code.group(2), code.group(1)))
+        if self.shot:
+            self.watch.shot(self.shot)
+        if self.answer:
+            time.sleep(0.5)
+            self.watch.press(self.answer)
+        return True
+
+    def connect(self, answer=None, shot=None, watch=AUTO):
+        self.answer, self.shot = answer, shot
+        self.asked = []
+        self.since = self.watch.mark()
+        self.link.watch = watch
+        self.link.open(60)
+        self.pebble = start_protocol(BleTransport(self.link))
+        return self
+
+    def disconnect(self):
+        self.pebble = None
+        self.link.close()
+
+
+class Checks:
+    def __init__(self):
+        self.failed = 0
+
+    def __call__(self, name, ok, detail=""):
+        self.failed += not ok
+        print(f"{name}: {'ok' if ok else 'FAILED'} {detail}".rstrip(), flush=True)
+
+
+def check_protocol(check, watch, phone, what):
+    pebble = phone.pebble
+    cookie = 0x1234ABCD
+    pong = pebble.send_and_read(PingPong(command=0, cookie=cookie, message=Ping(idle=False)),
+                                PingPong, timeout=5)
+    check(f"{what}: ping", pong.command == 1 and pong.cookie == cookie)
+    v = pebble.send_and_read(WatchVersion(command=0, data=WatchVersionRequest()), WatchVersion,
+                             timeout=5).data
+    address = bytes(v.bt_address)[::-1].hex(":").upper()
+    check(f"{what}: version", v.running.version_tag.endswith("-sandos") and address == WATCH_ADDRESS,
+          f"{v.running.version_tag} {v.serial} {address}")
+    since = watch.mark()
+    Notifications(pebble).send_notification(
+        subject="Plans", message="Lunch at noon? " + "We could try the new place. " * 12, sender="Alice")
+    try:
+        watch.wait("sandos: notification from Alice", 5, since)
+        check(f"{what}: notification", True)
+    except TimeoutError as e:
+        check(f"{what}: notification", False, str(e))
+
+
+def refused(connect):
+    """The SMP error a pairing ended with, None if it did not fail so."""
+    from bumble.core import ProtocolError
+    try:
+        connect()
+    except ProtocolError as e:
+        return e.error_code if e.error_namespace == "smp" else None
+    return None
+
+
+def bob_again(watch, bob, alice):
+    alice.disconnect()
+    watch.wait("sandos: phone disconnected", 5, alice.since)
+    bob.connect(watch=WATCH_ADDRESS)
+
+
+def check_memory(check, watch):
+    """The threads' stacks and the kernel heap, after all of the above. The
+    System app, next to Bluetooth in the launcher, prints them."""
+    since = watch.mark()
+    watch.press("select", "down", "down", "down", "down", "select")
+    heap = watch.wait(r"sandos: kernel heap: .* one block", 5, since)
+    log = watch.log()[since:]
+    low = []
+    for name, unused, size in re.findall(r"sandos: thread (.*): (\d+) of (\d+) B", log):
+        print(f"  {name}: {int(size) - int(unused)} of {size} B of stack used")
+        if int(unused) < MIN_STACK_LEFT:
+            low.append(name)
+    print(f"  {heap.group(0)[5:]}")
+    check(f"every stack has {MIN_STACK_LEFT} B to spare", not low, " ".join(low))
+
+
+def run(check, watch):
+    alice = Phone(watch, "F0:BB:1E:00:00:01", "Alice's phone")
+    bob = Phone(watch, "F0:BB:1E:00:00:02", "Bob's phone", ppogatt=FORWARD)
+    try:
+        watch.boot(keep_flash=False)
+
+        # Refused on the watch, then accepted
+        error = refused(lambda: alice.connect(answer="down", shot="pairing"))
+        check("refusing on the watch fails the pairing", error is not None, f"SMP error {error}")
+        watch.shot("refused")
+        alice.disconnect()
+        watch.wait("sandos: Bluetooth not paired")
+
+        alice.connect(answer="up")
+        code = alice.asked and alice.asked[0]
+        check("the codes match", bool(code) and code[0] == code[1], str(code))
+        check("the watch shows the phone's name", bool(code) and code[2] == "Alice's phone")
+        watch.wait("sandos: phone connected")
+        watch.shot("paired")
+        check_protocol(check, watch, alice, "watch's service")
+
+        # Again, with the bond
+        alice.disconnect()
+        watch.wait("sandos: phone disconnected")
+        alice.connect()
+        check("the phone reconnects without asking", not alice.asked)
+        alice.disconnect()
+
+        # Another phone is not let in
+        error = refused(lambda: bob.connect(watch=WATCH_ADDRESS))
+        check("another phone is turned away", error == PAIRING_NOT_SUPPORTED and not bob.asked,
+              f"SMP error {error}")
+        bob.disconnect()
+
+        # Across a reboot
+        watch.stop()
+        shutil.copy(watch.log_path, os.path.join(watch.out, "boot1.log"))
+        watch.boot(keep_flash=True)
+        alice.connect()
+        check("the phone reconnects after a reboot", not alice.asked)
+        check_protocol(check, watch, alice, "after a reboot")
+
+        # Forgotten from the Bluetooth screen: the launcher's fifth entry
+        watch.press("back")  # the notification
+        since = watch.mark()
+        watch.press("select", "down", "down", "down", "select")
+        watch.shot("bluetooth")
+        watch.press("select")
+        watch.shot("forget")
+        watch.press("select")
+        watch.wait("phones paired: 0", 5, since)
+        alice.link.wait_disconnected(5)
+        check("forgetting the phone drops it", True)
+        watch.shot("forgotten")
+        alice.disconnect()
+
+        # The next phone, hosting the service itself
+        bob.connect(answer="up")
+        check("the next phone pairs", bool(bob.asked) and bob.asked[0][0] == bob.asked[0][1])
+        check_protocol(check, watch, bob, "phone's service")
+
+        # Lost in the middle of it all: the watch notices, and is found again
+        since = watch.mark()
+        bob.link.drop()
+        watch.wait("sandos: phone disconnected", 10, since)
+        bob.connect()
+        check("the phone comes back after a drop", not bob.asked)
+        bob.disconnect()
+
+        # A phone that lost its keys, or a new one: only with the screen open
+        watch.press("back")  # the notification
+        watch.press("select", "down", "down", "down", "select")
+        alice.connect(answer="up")
+        check("the Bluetooth screen lets a new phone in", bool(alice.asked))
+        watch.wait("phones paired: 1", 5, alice.since)
+        time.sleep(3.5)  # "Paired" closes by itself
+        error = refused(lambda: bob_again(watch, bob, alice))
+        check("the phone it replaced is turned away", error == PAIRING_NOT_SUPPORTED and not bob.asked,
+              f"SMP error {error}")
+        bob.disconnect()
+
+        check_memory(check, watch)
+    finally:
+        for phone in (alice, bob):
+            try:
+                phone.disconnect()
+            except Exception as e:  # noqa: BLE001
+                print(f"  closing {phone.name}: {e!r}")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser.add_argument("--build", default=os.path.join(ROOT, "build", "qemu_bt"))
+    args = parser.parse_args()
+    build = os.path.abspath(args.build)
+    out = os.path.join(build, "bt-check")
+    shutil.rmtree(out, ignore_errors=True)
+    os.makedirs(out)
+    link = VirtualLink(os.path.join(out, "virtual.log"))
+    link.start()
+    watch = Watch(build, out, link)
+    check = Checks()
+    start = time.monotonic()
+    try:
+        run(check, watch)
+    except Exception as e:  # noqa: BLE001
+        import traceback
+        traceback.print_exc()
+        check("ran to the end", False, repr(e))
+        print("\n".join("  watch: " + line for line in watch.log().splitlines()[-40:]))
+    finally:
+        watch.stop()
+        link.stop()
+    if re.search(r"crashed|panic|assert|lost event", watch.log(), re.I):
+        check("the watch's log is clean", False)
+    print(f"bt-check: {'FAIL' if check.failed else 'PASS'} ({time.monotonic() - start:.0f} s, {out})")
+    sys.exit(1 if check.failed else 0)
+
+
+if __name__ == "__main__":
+    main()

@@ -26,6 +26,10 @@ out="${build}/qemu-out"; mkdir -p "${out}"; rm -f "${out}"/*.log "${out}"/*.png 
 # on TCP port n instead of writing it to uart3.log, for tools/pp-check.py.
 console="file:${out}/uart3.log"
 [ -n "${CONSOLE_PORT:-}" ] && console="tcp::${CONSOLE_PORT},server=on,wait=off,nodelay=on"
+# BT_PORT=n connects the watch's Bluetooth to the HCI controller served on
+# TCP port n, for a build with CONFIG_NIMBLE_HCI_DRIVER (tools/bt-check.py).
+bt_args=()
+[ -n "${BT_PORT:-}" ] && bt_args=(-serial "tcp:127.0.0.1:${BT_PORT}")
 # WINDOW=1 shows the screen in a window (keys: arrows; right is select,
 # left is back), for playing with the watch while tools talk to it.
 display="-nographic -display none"
@@ -51,6 +55,7 @@ timeout --foreground "${secs}" qemu-pebble \
   -rtc base=localtime -monitor unix:"${mon}",server=on,wait=off \
   -qmp unix:"${qmp}",server=on,wait=off ${display} \
   -serial file:"${out}/uart1.log" -serial file:"${out}/uart2.log" -serial "${console}" \
+  "${bt_args[@]}" \
   "${machine_args[@]}" \
   -kernel "${build}/pebbleos.elf" \
   -drive if=mtd,format=raw,file="${build}/qemu_spi_flash.bin" </dev/null &
