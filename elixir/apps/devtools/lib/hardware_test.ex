@@ -11,7 +11,7 @@ defmodule Devtools.HardwareTest do
   alias Pos.UI
   alias Pos.UI.{Color, Menu}
 
-  @compile {:no_warn_undefined, :pos_power}
+  @compile {:no_warn_undefined, [:pos_power, :pos_input, :pos_accel]}
 
   @pages [
     colors: "Colors",
@@ -22,6 +22,8 @@ defmodule Devtools.HardwareTest do
     vibe: "Vibration",
     shake: "Shake",
     battery: "Battery",
+    sleep: "Sleep test",
+    log: "Sleep log",
     clock: "Set clock"
   ]
 
@@ -31,6 +33,15 @@ defmodule Devtools.HardwareTest do
   @frame_ms 50
   @light_ms 250
   @battery_ms 1000
+  # What the sleep test compares: {name, touch on?, shakes on?}
+  @phases [
+    {"All on", true, true},
+    {"No touch", false, true},
+    {"No shake", true, false},
+    {"Neither", false, false}
+  ]
+  # The backlight goes off and the screen is out before a phase is measured.
+  @settle_ms 5000
 
   def init(_), do: {:ok, menu(0)}
 
@@ -60,6 +71,7 @@ defmodule Devtools.HardwareTest do
   defp leave(%{page: :light}), do: Pos.Power.light_on()
   defp leave(%{page: :vibe}), do: :pos_power.vibe(0)
   defp leave(%{page: :clock}), do: Pos.Time.unsubscribe(:second)
+  defp leave(%{page: :sleep} = s), do: parts(s, true, true)
   defp leave(_), do: :ok
 
   defp open(:colors), do: %{screen: 0}
@@ -84,6 +96,10 @@ defmodule Devtools.HardwareTest do
     :erlang.send_after(@battery_ms, self(), :battery)
     %{battery: :pos_power.battery()}
   end
+
+  defp open(:sleep), do: %{secs: 60, run: nil, results: [], from: nil, touch: true, shake: true}
+
+  defp open(:log), do: %{rows: Pos.SleepLog.rows(), row: 0, detail: false}
 
   defp open(:clock) do
     :ok = Pos.Time.subscribe(:second)
@@ -121,6 +137,17 @@ defmodule Devtools.HardwareTest do
   end
 
   defp input(:shake, {:gesture, :shake}, s), do: %{s | count: s.count + 1}
+
+  defp input(:sleep, {:button, dir, :pressed}, %{run: nil} = s) when dir in [:up, :down],
+    do: %{s | secs: if(dir == :up, do: min(300, s.secs + 10), else: max(10, s.secs - 10))}
+
+  defp input(:sleep, {:button, :select, :pressed}, %{run: nil} = s),
+    do: phase(%{s | run: make_ref(), results: []})
+
+  defp input(:log, {:button, dir, :pressed}, s) when dir in [:up, :down],
+    do: %{s | row: step(s.row, dir, length(s.rows))}
+
+  defp input(:log, {:button, :select, :pressed}, s), do: %{s | detail: not s.detail}
 
   defp input(:clock, {:button, :select, :pressed}, s),
     do: %{s | field: rem(s.field + 1, length(@fields))}
@@ -168,7 +195,35 @@ defmodule Devtools.HardwareTest do
     {:ok, %{s | battery: :pos_power.battery()}}
   end
 
+  def handle_info({:sleep_start, run}, %{page: :sleep, run: run} = s) do
+    :erlang.send_after(s.secs * 1000, self(), {:sleep_end, run})
+    {:ok, %{s | from: :pos_power.idle_times()}}
+  end
+
+  def handle_info({:sleep_end, run}, %{page: :sleep, run: run} = s) do
+    split = Pos.SleepLog.split(s.from, :pos_power.idle_times())
+    {:ok, phase(%{s | results: s.results ++ [split]})}
+  end
+
   def handle_info(_, s), do: {:ok, s}
+
+  # The sleep test's next phase, or its end.
+  defp phase(s) do
+    case Enum.at(@phases, length(s.results)) do
+      nil ->
+        %{parts(s, true, true) | run: nil}
+
+      {_name, touch, shake} ->
+        :erlang.send_after(@settle_ms, self(), {:sleep_start, s.run})
+        parts(s, touch, shake)
+    end
+  end
+
+  defp parts(s, touch, shake) do
+    if touch != s.touch, do: :pos_input.touch(touch)
+    if shake != s.shake, do: :pos_accel.shake(shake)
+    %{s | touch: touch, shake: shake}
+  end
 
   defp light(s), do: %{s | result: :pos_power.backlight(s.level)}
 
@@ -207,6 +262,33 @@ defmodule Devtools.HardwareTest do
   @doc "The part of the time since boot in deep sleep, given in thousandths."
   def asleep_text(:undefined), do: "never asleep"
   def asleep_text(n), do: "asleep #{div(n, 10)}.#{rem(n, 10)}% since boot"
+
+  @doc "The deepest state's part of the time, and the time awake, in percent."
+  def split_text(split) do
+    awake = max(0, 1000 - Enum.sum(split))
+    "#{thousandths(deep(split))}  #{thousandths(awake)}"
+  end
+
+  defp deep(split), do: Enum.at(split, length(split) - 1)
+
+  defp log_time(%{time: {_, {h, m, _}}}), do: UI.two_digits(h) <> ":" <> UI.two_digits(m)
+
+  @doc "Milliseconds as seconds with one decimal."
+  def seconds(ms), do: "#{div(ms, 1000)}.#{div(rem(ms, 1000), 100)}"
+
+  @doc "The Pebble Time 2's part behind a pin or an interrupt line."
+  def cause_text({:pin, 26}), do: "charger chip"
+  def cause_text({:pin, 27}), do: "touch"
+  def cause_text({:pin, n}) when n in 34..37, do: "button"
+  def cause_text({:pin, 38}), do: "motion"
+  def cause_text({:pin, 44}), do: "heart rate"
+  def cause_text({:irq, 46}), do: "timer"
+  def cause_text({:irq, 49}), do: "clock chip"
+  def cause_text({:irq, 58}), do: "Bluetooth core"
+  def cause_text({:irq, 59}), do: "console"
+  def cause_text({kind, n}), do: "#{kind} #{n}"
+
+  defp thousandths(n), do: "#{div(n, 10)}.#{rem(n, 10)}"
 
   @doc "Moves one field of a local time, which wraps around within its range."
   def adjust({date, {h, mi, _s}}, :hour, by), do: {date, {rem(h + by + 24, 24), mi, 0}}
@@ -308,6 +390,79 @@ defmodule Devtools.HardwareTest do
   end
 
   defp page(:battery, %{battery: error}, {w, _}), do: value("Battery", "?", result(error), "", w)
+
+  defp page(:sleep, s, {w, _}) do
+    rows =
+      for {{name, _, _}, i} <- Enum.with_index(@phases) do
+        y = 60 + i * 30
+
+        text =
+          cond do
+            split = Enum.at(s.results, i) -> split_text(split)
+            s.run != nil and i == length(s.results) -> "testing"
+            true -> "-"
+          end
+
+        [
+          {:text, 8, y, name, :gothic_24_bold, Color.black()},
+          {:text, 0, y, w - 8, text, :gothic_24_bold, Color.black(), :right}
+        ]
+      end
+
+    hint = if s.run, do: "leave the watch alone", else: "SELECT starts · #{s.secs} s each"
+
+    title("Sleep test", w) ++
+      [{:text, 0, 36, w - 8, "deep %  awake %", :gothic_18, Color.dark_gray(), :right}] ++
+      Enum.flat_map(rows, fn row -> row end) ++ hint(hint, w)
+  end
+
+  # A row per hour, the current one first.
+  defp page(:log, %{detail: false} = s, {w, _}) do
+    first = max(0, s.row - 6)
+
+    rows =
+      for {row, i} <- Enum.with_index(Enum.slice(s.rows, first, 7)) do
+        y = 50 + i * 21
+        mark = if first + i == s.row, do: [{:rect, 0, y, w, 21, Color.light_gray()}], else: []
+
+        mark ++
+          [
+            {:text, 4, y - 1, log_time(row), :gothic_18_bold, Color.black()},
+            {:text, 0, y - 1, 92, "#{row.mv}", :gothic_18, Color.black(), :right},
+            {:text, 0, y - 1, 142, thousandths(deep(row.split)), :gothic_18, Color.black(), :right},
+            {:text, 0, y - 1, w - 4, "#{row.wakes}", :gothic_18, Color.black(), :right}
+          ]
+      end
+
+    title("Sleep log", w) ++
+      [
+        {:text, 4, 32, "until", :gothic_14, Color.dark_gray()},
+        {:text, 0, 32, 92, "mV", :gothic_14, Color.dark_gray(), :right},
+        {:text, 0, 32, 142, "deep %", :gothic_14, Color.dark_gray(), :right},
+        {:text, 0, 32, w - 4, "wakes", :gothic_14, Color.dark_gray(), :right}
+      ] ++ Enum.flat_map(rows, fn row -> row end) ++ hint("SELECT: what woke it", w)
+  end
+
+  defp page(:log, s, {w, _}) do
+    row = Enum.at(s.rows, s.row)
+
+    rows =
+      for {{cause, count, ms}, i} <- Enum.with_index(row.causes) do
+        y = 56 + i * 23
+
+        [
+          {:text, 4, y, cause_text(cause), :gothic_18_bold, Color.black()},
+          {:text, 0, y, 142, "#{count}", :gothic_18, Color.black(), :right},
+          {:text, 0, y, w - 4, seconds(ms), :gothic_18, Color.black(), :right}
+        ]
+      end
+
+    title("until #{log_time(row)}, #{row.minutes} min", w) ++
+      [
+        {:text, 4, 34, "deep %  awake %   #{split_text(row.split)}", :gothic_14, Color.dark_gray()},
+        {:text, 0, 34, w - 4, "secs", :gothic_14, Color.dark_gray(), :right}
+      ] ++ Enum.flat_map(rows, fn row -> row end) ++ hint("UP / DOWN: other hours", w)
+  end
 
   defp page(:clock, %{time: {{y, m, d}, {h, mi, s}}} = state, {w, _}) do
     field = Enum.at(@fields, state.field)

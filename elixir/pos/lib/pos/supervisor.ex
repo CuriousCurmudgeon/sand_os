@@ -12,6 +12,7 @@ defmodule Pos.Supervisor do
     children = [
       Pos.Time,
       Pos.Power,
+      Pos.SleepLog,
       Pos.Display,
       Pos.Input,
       Pos.Notify,

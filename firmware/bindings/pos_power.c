@@ -9,6 +9,11 @@
  *       trickle | constant_current | constant_voltage. Plugged is a boolean.
  *   pos_power:asleep() -> 0..1000 | undefined
  *       Time in the SoC's deepest idle state since boot, in thousandths.
+ *   pos_power:idle_times() -> {UpMs, [Ms]} | undefined
+ *       Time since boot, and in each idle state since then, lightest first.
+ *   pos_power:wakes() -> [{Cause, Count, Ms}]
+ *       What woke the SoC from its deepest idle state since boot, how often,
+ *       and the time until it was back in it. Cause is {pin, N} or {irq, N}.
  *   pos_power:subscribe() -> ok
  *       The caller receives {pos_power, {charger, plugged | unplugged}} when
  *       external power comes or goes.
@@ -42,6 +47,7 @@
 
 #include "bindings.h"
 #include "pebbleos_sys.h"
+#include "wakes.h"
 
 static GlobalContext *s_glb;
 static int32_t s_pid;
@@ -181,6 +187,67 @@ static term nif_asleep(Context *ctx, int argc, term argv[])
     return UNDEFINED_ATOM;
 }
 
+static term nif_idle_times(Context *ctx, int argc, term argv[])
+{
+    UNUSED(argc);
+    UNUSED(argv);
+#ifdef CONFIG_CPU_IDLE
+    int n = (int) pbl_soc_num_idle_states;
+    if (UNLIKELY(memory_ensure_free(ctx, LIST_SIZE(n, BOXED_INT64_SIZE) + TUPLE_SIZE(2) + BOXED_INT64_SIZE)
+            != MEMORY_GC_OK)) {
+        RAISE_ERROR(OUT_OF_MEMORY_ATOM);
+    }
+    term list = term_nil();
+    for (int i = n - 1; i >= 0; i--) {
+        avm_int64_t ms = (avm_int64_t) (pbl_idle_residency_us((pbl_idle_state_id_t) i) / 1000U);
+        list = term_list_prepend(term_make_maybe_boxed_int64(ms, &ctx->heap), list, &ctx->heap);
+    }
+    term t = term_alloc_tuple(2, &ctx->heap);
+    term_put_tuple_element(t, 0,
+        term_make_maybe_boxed_int64((avm_int64_t) (pbl_uptime_us() / 1000U), &ctx->heap));
+    term_put_tuple_element(t, 1, list);
+    return t;
+#else
+    UNUSED(ctx);
+    return UNDEFINED_ATOM;
+#endif
+}
+
+static term nif_wakes(Context *ctx, int argc, term argv[])
+{
+    UNUSED(argc);
+    UNUSED(argv);
+    int n = 0;
+    for (int i = 0; i < WAKES_NUM; i++) {
+        n += wakes_get(i)->count != 0;
+    }
+    if (UNLIKELY(memory_ensure_free(ctx,
+            LIST_SIZE(n, TUPLE_SIZE(3) + TUPLE_SIZE(2) + 2 * BOXED_INT64_SIZE)) != MEMORY_GC_OK)) {
+        RAISE_ERROR(OUT_OF_MEMORY_ATOM);
+    }
+    term irq = globalcontext_make_atom(ctx->global, ATOM_STR("\x3", "irq"));
+    term pin = globalcontext_make_atom(ctx->global, ATOM_STR("\x3", "pin"));
+    term list = term_nil();
+    for (int i = 0; i < WAKES_NUM; i++) {
+        const struct wake_cause *c = wakes_get(i);
+        if (c->count == 0) {
+            continue;
+        }
+        term cause = term_alloc_tuple(2, &ctx->heap);
+        term_put_tuple_element(cause, 0, i < WAKES_IRQS ? irq : pin);
+        term_put_tuple_element(cause, 1, term_from_int(i < WAKES_IRQS ? i : i - WAKES_IRQS));
+        term t = term_alloc_tuple(3, &ctx->heap);
+        term_put_tuple_element(t, 0, cause);
+        term_put_tuple_element(t, 1, term_make_maybe_boxed_int64(c->count, &ctx->heap));
+        term_put_tuple_element(t, 2,
+            term_make_maybe_boxed_int64((avm_int64_t) (c->us / 1000U), &ctx->heap));
+        list = term_list_prepend(t, list, &ctx->heap);
+    }
+    return list;
+}
+
+static const struct Nif idle_times_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_idle_times };
+static const struct Nif wakes_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_wakes };
 static const struct Nif asleep_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_asleep };
 static const struct Nif backlight_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_backlight };
 static const struct Nif vibe_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_vibe };
@@ -202,6 +269,12 @@ const struct Nif *pos_power_get_nif(const char *name)
     if (strcmp(name, "battery/0") == 0) {
         return &battery_nif;
     }
+    if (strcmp(name, "idle_times/0") == 0) {
+        return &idle_times_nif;
+    }
+    if (strcmp(name, "wakes/0") == 0) {
+        return &wakes_nif;
+    }
     if (strcmp(name, "asleep/0") == 0) {
         return &asleep_nif;
     }
@@ -214,6 +287,7 @@ const struct Nif *pos_power_get_nif(const char *name)
 void pos_power_init(GlobalContext *glb)
 {
     s_glb = glb;
+    wakes_init();
     s_listener.handler = power_handler;
     s_listener.key = &s_listener;
     sys_register_static_listener(glb, &s_listener);

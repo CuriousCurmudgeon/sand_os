@@ -62,6 +62,7 @@ add_library(libAtomVMpebbleos STATIC
   $<$<BOOL:${CONFIG_DISPLAY}>:${CMAKE_CURRENT_LIST_DIR}/../bindings/pbf_font.c>
   $<$<BOOL:${CONFIG_INPUT}>:${CMAKE_CURRENT_LIST_DIR}/../bindings/pos_input.c>
   ${CMAKE_CURRENT_LIST_DIR}/../bindings/pos_power.c
+  ${CMAKE_CURRENT_LIST_DIR}/../bindings/wakes.c
   $<$<BOOL:${CONFIG_SETTINGS}>:${CMAKE_CURRENT_LIST_DIR}/../bindings/pos_storage.c>
   $<$<BOOL:${CONFIG_SETTINGS}>:${CMAKE_CURRENT_LIST_DIR}/../bindings/pos_storage_flash.c>
   $<$<BOOL:${CONFIG_SENSOR_ACCEL}>:${CMAKE_CURRENT_LIST_DIR}/../bindings/pos_accel.c>

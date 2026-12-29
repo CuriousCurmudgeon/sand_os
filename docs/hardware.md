@@ -33,12 +33,15 @@ Second flash, the same day, with the Hardware test app
   a light load reads several mA high.
 - **The SoC never went into deep sleep**: `CONFIG_CPU_IDLE` was off, and the
   console's receiver would have kept it awake. Both changed, and the
-  backlight lowered to stock's 45 %; not yet seen on the watch. The Hardware
-  test app's Battery page shows the time asleep since boot.
+  backlight lowered to stock's 45 %. On the watch since: it wakes as it
+  should, and was in deep sleep 88.8 % of the time since boot, use included
+  (the Hardware test app's Battery page).
 - **The watch never charged under our firmware**: the charger driver starts
   with charging off, and the firmware has to turn it on
   (`pbl_charger_enable`). `pos_power` now does at boot, and the watch
   charges.
+- The battery voltage moves with the load: 4100 mV, later 4169 mV with no
+  charge in between. Compare readings taken with the backlight off.
 
 ## Building for the watch
 

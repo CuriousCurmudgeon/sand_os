@@ -1,6 +1,6 @@
 defmodule Devtools.HardwareTestTest do
   use ExUnit.Case, async: true
-  import Devtools.HardwareTest, only: [adjust: 3, epoch: 1, step: 3, percent: 2, zone: 2, zone_text: 1, current_text: 1, asleep_text: 1, charge_text: 1]
+  import Devtools.HardwareTest, only: [adjust: 3, epoch: 1, step: 3, percent: 2, zone: 2, zone_text: 1, current_text: 1, asleep_text: 1, split_text: 1, seconds: 1, cause_text: 1, charge_text: 1]
 
   test "setting the clock wraps each field within its range" do
     t = {{2026, 12, 31}, {23, 59, 30}}
@@ -20,8 +20,14 @@ defmodule Devtools.HardwareTestTest do
     assert zone_text(-18_000) == "UTC-05:00"
     assert zone_text(-1800) == "UTC-00:30"
     assert zone_text(19_800) == "UTC+05:30"
+    assert split_text([20, 31, 923]) == "92.3  2.6"
+    assert split_text([999]) == "99.9  0.1"
     assert charge_text(:unknown) == "not charging"
     assert charge_text(:constant_current) == "charging"
+    assert seconds(4_620) == "4.6"
+    assert cause_text({:pin, 27}) == "touch"
+    assert cause_text({:pin, 35}) == "button"
+    assert cause_text({:irq, 63}) == "irq 63"
     assert asleep_text(973) == "asleep 97.3% since boot"
     assert current_text(12_345) == "using 12.3 mA"
     assert current_text(-50_000) == "charging at 50.0 mA"
