@@ -177,8 +177,27 @@ static term nif_subscribe(Context *ctx, int argc, term argv[])
 
 static const struct Nif subscribe_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_subscribe };
 
+// pos_input:touch(true | false) -> ok | error. On at boot.
+static term nif_touch(Context *ctx, int argc, term argv[])
+{
+    UNUSED(ctx);
+    UNUSED(argc);
+#ifdef CONFIG_TOUCH
+    int ret = argv[0] == TRUE_ATOM ? pbl_touch_enable(TOUCH) : pbl_touch_disable(TOUCH);
+    return ret == 0 ? OK_ATOM : ERROR_ATOM;
+#else
+    UNUSED(argv);
+    return ERROR_ATOM;
+#endif
+}
+
+static const struct Nif touch_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_touch };
+
 const struct Nif *pos_input_get_nif(const char *name)
 {
+    if (strcmp(name, "pos_input:touch/1") == 0) {
+        return &touch_nif;
+    }
     if (strcmp(name, "pos_input:subscribe/0") == 0) {
         return &subscribe_nif;
     }

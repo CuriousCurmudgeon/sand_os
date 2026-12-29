@@ -95,10 +95,23 @@ static term nif_subscribe(Context *ctx, int argc, term argv[])
     return err;
 }
 
+// pos_accel:shake(true | false) -> ok | error. On once subscribed.
+static term nif_shake(Context *ctx, int argc, term argv[])
+{
+    UNUSED(ctx);
+    UNUSED(argc);
+    int ret = pbl_sensor_set_event(ACCEL, PBL_SENSOR_EVENT_SHAKE, argv[0] == TRUE_ATOM);
+    return ret == 0 ? OK_ATOM : ERROR_ATOM;
+}
+
+static const struct Nif shake_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_shake };
 static const struct Nif subscribe_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_subscribe };
 
 const struct Nif *pos_accel_get_nif(const char *name)
 {
+    if (strcmp(name, "pos_accel:shake/1") == 0) {
+        return &shake_nif;
+    }
     return strcmp(name, "pos_accel:subscribe/0") == 0 ? &subscribe_nif : NULL;
 }
 
