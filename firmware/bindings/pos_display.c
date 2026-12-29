@@ -2,9 +2,13 @@
  * pos_display: the canvas. Elixir decides what to draw; C draws it.
  *
  *   pos_display:info() -> {Width, Height}
- *   pos_display:render(Commands) -> ok
+ *   pos_display:render(Commands) -> ok | busy
  *       Draws a list of commands into the framebuffer, in order, and marks
  *       the rows they touch dirty. Nothing reaches the panel until flush/0.
+ *       'busy', with nothing drawn, while a flush is in progress: the
+ *       framebuffer is the display's until then. The Pebble Time 2's driver
+ *       converts the pixels in place for the transfer and back after it, so
+ *       drawing under it gives torn frames in wrong colors.
  *   pos_display:flush() -> ok | nothing | busy
  *       Sends the dirty rows to the panel in the background. The caller
  *       receives {pos_display, flushed} when they are out. 'nothing' if no
@@ -408,6 +412,9 @@ static term nif_render(Context *ctx, int argc, term argv[])
     UNUSED(argc);
     if (!s_fb.data) {
         RAISE_ERROR(globalcontext_make_atom(ctx->global, ATOM_STR("\xa", "no_display")));
+    }
+    if (s_flushing) {
+        return globalcontext_make_atom(ctx->global, ATOM_STR("\x4", "busy"));
     }
     term l = argv[0];
     while (term_is_nonempty_list(l)) {

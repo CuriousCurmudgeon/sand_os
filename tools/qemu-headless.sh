@@ -6,7 +6,8 @@
 # SHOTS="2 5" takes screenshots that many seconds after boot, into
 # BUILD_DIR/qemu-out/shot-<s>.png. KEYS="3:up 4:select" presses buttons
 # (up, down, select, back) at those seconds; "3:back+select@6000" holds
-# two together for 6 s. KEEP_FLASH=1 keeps the SPI
+# two together for 6 s; "3:touch=20,30" taps the screen at a pixel and
+# "3:touch=20,30-180,200" swipes. KEEP_FLASH=1 keeps the SPI
 # flash image of the previous run. UNTIL=regex stops when the console
 # matches it.
 set -euo pipefail
@@ -38,16 +39,17 @@ if [ "$(kconf DT_HAS_QEMU_PEBBLE_AUDIO_ENABLED)" = y ]; then
 fi
 cpu="$(kconf QEMU_CPU)"; [ -n "${cpu}" ] && machine_args+=(-cpu "${cpu}")
 ram="$(kconf QEMU_RAM_SIZE)"; [ -n "${ram}" ] && machine_args+=(-m "${ram}B")
-mon="${out}/mon.sock"
-rm -f "${mon}"
+mon="${out}/mon.sock"; qmp="${out}/qmp.sock"
+rm -f "${mon}" "${qmp}"
 if [ -n "${SHOTS:-}${KEYS:-}" ]; then
-  python3 "${here}/qemu-monitor.py" "${mon}" "${out}" "${SHOTS:-}" "${KEYS:-}" &
+  python3 "${here}/qemu-monitor.py" "${mon}" "${out}" "${SHOTS:-}" "${KEYS:-}" "${qmp}" &
 fi
 # UNTIL=regex stops as soon as the console log matches it (console to file
 # only), instead of running for the whole timeout.
 set +e
 timeout --foreground "${secs}" qemu-pebble \
-  -rtc base=localtime -monitor unix:"${mon}",server=on,wait=off ${display} \
+  -rtc base=localtime -monitor unix:"${mon}",server=on,wait=off \
+  -qmp unix:"${qmp}",server=on,wait=off ${display} \
   -serial file:"${out}/uart1.log" -serial file:"${out}/uart2.log" -serial "${console}" \
   "${machine_args[@]}" \
   -kernel "${build}/pebbleos.elf" \

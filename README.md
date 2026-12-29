@@ -5,7 +5,8 @@ running as the application on [PebbleOS](https://github.com/coredevices/PebbleOS
 kernel and drivers. It replaces the stock watch firmware, with the UI,
 apps and services written in Elixir.
 
-Status: working in the emulator (`qemu_pebble/m33`), not yet on a watch. See
+Status: working in the emulator (`qemu_pebble/m33`); first boots on a watch
+([what works there](docs/hardware.md#seen-on-the-dev-watch)). See
 [SPEC.md](SPEC.md) and [docs/building.md](docs/building.md).
 
 | Milestone | State |
@@ -13,7 +14,7 @@ Status: working in the emulator (`qemu_pebble/m33`), not yet on a watch. See
 | M0 baseline | done |
 | M1 AtomVM boots on PebbleOS | done |
 | M2 platform completeness | done: AtomVM's erlang_tests pass (458, 0 leaks), cross-thread events, 10k-process check |
-| M3 real hardware | builds for `obelix@pvt` and fits; bootloader handshake and reset-to-recovery done. Flashing waits for a dedicated dev watch: read [docs/hardware.md](docs/hardware.md) first. |
+| M3 real hardware | builds for `obelix@pvt` and fits; bootloader handshake and reset-to-recovery done. Boots on a dev watch: read [docs/hardware.md](docs/hardware.md) first. |
 | M4 display, input, time | in the emulator: canvas with PebbleOS fonts, Elixir system tree, digital watchface, second screen |
 | M5 system services | in the emulator: backlight, vibration, battery, settings across reboots, shake |
 | M6 phone link | in the emulator over console frames, checked with libpebble2: ping, versions, time |

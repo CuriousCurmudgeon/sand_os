@@ -3,8 +3,10 @@ defmodule Pos.Display do
   Owns the canvas. Only the owner (the app in front, set by `Pos.Apps`)
   may draw. A frame is a list of canvas commands (see
   `firmware/bindings/pos_display.c`): it is rendered at once, and the
-  changed rows are flushed to the panel; frames that arrive while a flush
-  is in progress are drawn and flushed together when it completes.
+  changed rows are flushed to the panel. The framebuffer is not to be drawn
+  in during a flush, so frames that arrive meanwhile wait, and are drawn and
+  flushed together when it completes. A frame that starts by filling the
+  screen replaces those waiting.
   """
   use GenServer
 
@@ -25,12 +27,12 @@ defmodule Pos.Display do
   defdelegate font_height(font), to: :pos_display
 
   @impl true
-  def init(_), do: {:ok, %{owner: nil, flushing: false, pending: false, frames: 0}}
+  def init(_), do: {:ok, %{owner: nil, flushing: false, waiting: [], frames: 0}}
 
   @impl true
   def handle_cast({:draw, pid, commands}, %{owner: pid} = state) do
-    :ok = :pos_display.render(commands)
-    {:noreply, flush(%{state | frames: state.frames + 1})}
+    state = %{state | waiting: wait(commands, state.waiting), frames: state.frames + 1}
+    {:noreply, if(state.flushing, do: state, else: show(state))}
   end
 
   def handle_cast({:draw, _pid, _commands}, state), do: {:noreply, state}
@@ -40,17 +42,26 @@ defmodule Pos.Display do
 
   @impl true
   def handle_info({:pos_display, :flushed}, state) do
-    state = %{state | flushing: false}
-    {:noreply, if(state.pending, do: flush(%{state | pending: false}), else: state)}
+    {:noreply, show(%{state | flushing: false})}
   end
 
-  defp flush(%{flushing: true} = state), do: %{state | pending: true}
+  # Frames waiting, the latest first.
+  defp wait([{:fill, _} | _] = commands, _waiting), do: [commands]
+  defp wait(commands, waiting), do: [commands | waiting]
 
-  defp flush(state) do
+  defp show(%{waiting: []} = state), do: state
+
+  defp show(state) do
+    for commands <- Enum.reverse(state.waiting), do: :ok = :pos_display.render(commands)
+    state = %{state | waiting: []}
+
     case :pos_display.flush() do
-      :ok -> %{state | flushing: true}
-      :nothing -> state
-      :busy -> %{state | pending: true}
+      :ok ->
+        %{state | flushing: true}
+
+      :nothing ->
+        state
+
       {:error, errno} ->
         IO.puts("pos: display flush failed (#{errno})")
         state

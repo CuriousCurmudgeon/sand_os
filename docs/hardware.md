@@ -1,8 +1,26 @@
 # Pebble Time 2 (obelix): fit, flash layout, flashing and recovery
 
 What we know before running on a real watch, from building for `obelix@pvt`
-and reading PebbleOS and the stock bootloader's source. Nothing here has been
-tried on hardware yet. Read this before flashing a watch.
+and reading PebbleOS and the stock bootloader's source, and what the first
+flashes showed. Read this before flashing a watch.
+
+## Seen on the dev watch
+
+First flash, 2026-12-28, `main` without Bluetooth:
+
+- It installs through the Pebble app and boots. All four buttons work, apps
+  open and close.
+- **Torn frames, black turning red** (stopwatch): `Pos.Display` drew into the
+  framebuffer during a flush, while the display driver holds the pixels
+  converted in place. Fixed since, not yet seen on the watch. The emulator's
+  display converts nothing, so it does not show this;
+  `elixir/pos/test/display_test.exs` checks the rule instead.
+- **No touch**: nothing turned the touchscreen on (`pbl_touch_enable`). Fixed
+  since, not yet seen on the watch.
+- **The clock started at midnight**: cause unknown. The Hardware test app can
+  set it.
+- Backlight and vibration: not known yet. The Hardware test app
+  (`elixir/apps/devtools/lib/hardware_test.ex`) tries each part.
 
 ## Building for the watch
 

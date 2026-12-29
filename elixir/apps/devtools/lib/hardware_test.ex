@@ -1,0 +1,310 @@
+defmodule Devtools.HardwareTest do
+  @moduledoc """
+  Tries the watch's hardware out, one page per part. Up and Down change
+  something, Select does something, Back returns to the list.
+
+  Results of the drivers are shown as they are (`ok`, or an errno): on a
+  watch there is no console to read them from.
+  """
+  use Pos.App, name: "Hardware test"
+
+  alias Pos.UI
+  alias Pos.UI.{Color, Menu}
+
+  @compile {:no_warn_undefined, :pos_power}
+
+  @pages [
+    colors: "Colors",
+    motion: "Motion",
+    buttons: "Buttons",
+    touch: "Touch",
+    light: "Backlight",
+    vibe: "Vibration",
+    shake: "Shake",
+    battery: "Battery",
+    clock: "Set clock"
+  ]
+
+  @screens [:palette, :white, :black, :red, :green, :blue]
+  @fields [:hour, :minute, :day, :month, :year]
+  @max_dots 40
+  @frame_ms 50
+  @light_ms 250
+
+  def init(_), do: {:ok, menu(0)}
+
+  defp menu(selected),
+    do: %{page: nil, menu: %{title: "Hardware test", items: Keyword.values(@pages), selected: selected}}
+
+  # Opening a page
+
+  def handle_input({:button, dir, :pressed}, %{page: nil} = s) when dir in [:up, :down],
+    do: {:ok, %{s | menu: Menu.move(s.menu, dir, nil)}}
+
+  def handle_input({:button, :select, :pressed}, %{page: nil} = s) do
+    {page, _} = Enum.at(@pages, s.menu.selected)
+    {:ok, open(page) |> Map.put(:page, page) |> Map.put(:menu, s.menu)}
+  end
+
+  def handle_input(_, %{page: nil} = s), do: {:ok, s}
+  def handle_input(event, s), do: {:ok, input(s.page, event, s)}
+
+  def handle_back(%{page: nil}), do: :close
+
+  def handle_back(s) do
+    leave(s)
+    {:ok, menu(s.menu.selected)}
+  end
+
+  defp leave(%{page: :light}), do: Pos.Power.light_on()
+  defp leave(%{page: :vibe}), do: :pos_power.vibe(0)
+  defp leave(%{page: :clock}), do: Pos.Time.unsubscribe(:second)
+  defp leave(_), do: :ok
+
+  defp open(:colors), do: %{screen: 0}
+
+  defp open(:motion) do
+    :erlang.send_after(@frame_ms, self(), :frame)
+    %{frame: 0}
+  end
+
+  defp open(:buttons), do: %{counts: %{up: 0, select: 0, down: 0}, held: []}
+  defp open(:touch), do: %{dots: [], last: nil, gesture: nil}
+
+  defp open(:light) do
+    send(self(), :light)
+    %{level: 60, result: :ok}
+  end
+
+  defp open(:vibe), do: %{strength: 100, result: nil, count: 0}
+  defp open(:shake), do: %{count: 0}
+
+  defp open(:battery) do
+    :ok = Pos.Power.subscribe()
+    %{battery: Pos.Power.battery()}
+  end
+
+  defp open(:clock) do
+    :ok = Pos.Time.subscribe(:second)
+    %{time: Pos.Time.now(), field: 0}
+  end
+
+  # Input, per page
+
+  defp input(:colors, {:button, dir, :pressed}, s) when dir in [:up, :down],
+    do: %{s | screen: step(s.screen, dir, length(@screens))}
+
+  defp input(:buttons, {:button, b, :pressed}, s) when b in [:up, :select, :down],
+    do: %{s | counts: Map.put(s.counts, b, s.counts[b] + 1), held: [b | List.delete(s.held, b)]}
+
+  defp input(:buttons, {:button, b, :released}, s), do: %{s | held: List.delete(s.held, b)}
+
+  defp input(:touch, {:touch, phase, x, y}, s) do
+    # A new touch starts a new trail.
+    dots = if phase == :down, do: [], else: s.dots
+    %{s | dots: Enum.slice([{x, y} | dots], 0, @max_dots), last: {phase, x, y}}
+  end
+
+  defp input(:touch, {:gesture, g}, s) when g != :shake, do: %{s | gesture: g}
+
+  defp input(:light, {:button, dir, :pressed}, s) when dir in [:up, :down],
+    do: light(%{s | level: percent(s.level, dir)})
+
+  defp input(:vibe, {:button, dir, :pressed}, s) when dir in [:up, :down],
+    do: %{s | strength: max(20, percent(s.strength, dir))}
+
+  defp input(:vibe, {:button, :select, :pressed}, s) do
+    result = :pos_power.vibe(s.strength)
+    :erlang.send_after(400, self(), :vibe_off)
+    %{s | result: result, count: s.count + 1}
+  end
+
+  defp input(:shake, {:gesture, :shake}, s), do: %{s | count: s.count + 1}
+
+  defp input(:clock, {:button, :select, :pressed}, s),
+    do: %{s | field: rem(s.field + 1, length(@fields))}
+
+  defp input(:clock, {:button, dir, :pressed}, s) when dir in [:up, :down] do
+    time = adjust(Pos.Time.now(), Enum.at(@fields, s.field), if(dir == :up, do: 1, else: -1))
+    :ok = Pos.Time.set_utc(epoch(time) - Pos.Time.utc_offset())
+    %{s | time: time}
+  end
+
+  defp input(_page, _event, s), do: s
+
+  # Messages: late ones of a page that was left are ignored.
+
+  def handle_info(:frame, %{page: :motion} = s) do
+    :erlang.send_after(@frame_ms, self(), :frame)
+    {:ok, %{s | frame: s.frame + 1}}
+  end
+
+  # Pos.Power turns the light off a while after a button: put it back.
+  def handle_info(:light, %{page: :light} = s) do
+    :erlang.send_after(@light_ms, self(), :light)
+    {:ok, light(s)}
+  end
+
+  def handle_info(:vibe_off, s) do
+    :pos_power.vibe(0)
+    {:ok, s}
+  end
+
+  def handle_info({:pos_time, :second, time}, %{page: :clock} = s), do: {:ok, %{s | time: time}}
+
+  def handle_info({:pos_power, :battery, battery}, %{page: :battery} = s),
+    do: {:ok, %{s | battery: battery}}
+
+  def handle_info(_, s), do: {:ok, s}
+
+  defp light(s), do: %{s | result: :pos_power.backlight(s.level)}
+
+  # Pure helpers
+
+  @doc false
+  def step(i, :up, n), do: rem(i + n - 1, n)
+  def step(i, :down, n), do: rem(i + 1, n)
+
+  @doc false
+  def percent(p, :up), do: min(100, p + 20)
+  def percent(p, :down), do: max(0, p - 20)
+
+  @doc "Moves one field of a local time, which wraps around within its range."
+  def adjust({date, {h, mi, _s}}, :hour, by), do: {date, {rem(h + by + 24, 24), mi, 0}}
+  def adjust({date, {h, mi, _s}}, :minute, by), do: {date, {h, rem(mi + by + 60, 60), 0}}
+
+  def adjust({{y, m, d}, time}, :day, by) do
+    n = :calendar.last_day_of_the_month(y, m)
+    {{y, m, rem(d - 1 + by + n, n) + 1}, time}
+  end
+
+  def adjust({{y, m, d}, time}, :month, by), do: {clamp(y, rem(m - 1 + by + 12, 12) + 1, d), time}
+
+  # The years the watch's clock holds, as far as 32 bit seconds go.
+  def adjust({{y, m, d}, time}, :year, by), do: {clamp(min(2037, max(2000, y + by)), m, d), time}
+
+  defp clamp(y, m, d), do: {y, m, min(d, :calendar.last_day_of_the_month(y, m))}
+
+  @doc false
+  def epoch(datetime), do: :calendar.datetime_to_gregorian_seconds(datetime) - 62_167_219_200
+
+  # Drawing
+
+  def render(%{page: nil} = s), do: Menu.render(s.menu, Pos.Display.size())
+  def render(s), do: page(s.page, s, Pos.Display.size())
+
+  defp page(:colors, %{screen: i}, {w, h}) do
+    case Enum.at(@screens, i) do
+      :palette -> [{:fill, Color.black()} | palette(w, h)]
+      :white -> [{:fill, Color.white()}, {:frame, 0, 0, w, h, Color.red()}]
+      :black -> [{:fill, Color.black()}, {:frame, 0, 0, w, h, Color.red()}]
+      :red -> [{:fill, Color.red()}]
+      :green -> [{:fill, Color.green()}]
+      :blue -> [{:fill, Color.blue()}]
+    end
+  end
+
+  # Tearing and wrong colors show here: a black screen, a white bar moving
+  # across it, redrawn in full as fast as the stopwatch, twice over.
+  defp page(:motion, %{frame: n}, {w, h}) do
+    [
+      {:fill, Color.black()},
+      {:rect, rem(n * 5, w), 0, 20, h, Color.white()},
+      {:text, 0, 90, w, "#{n}", :leco_42_numbers, Color.yellow(), :center}
+    ]
+  end
+
+  defp page(:buttons, s, {w, _}) do
+    rows =
+      for {b, i} <- Enum.with_index([:up, :select, :down]) do
+        y = 60 + i * 40
+        held? = b in s.held
+
+        [
+          {:rect, 10, y, w - 20, 34, if(held?, do: Color.green(), else: Color.light_gray())},
+          {:text, 20, y + 3, "#{b}", :gothic_24_bold, Color.black()},
+          {:text, 0, y + 3, w - 20, "#{s.counts[b]}", :gothic_24_bold, Color.black(), :right}
+        ]
+      end
+
+    title("Buttons", w) ++ Enum.flat_map(rows, fn row -> row end) ++ hint("BACK returns", w)
+  end
+
+  defp page(:touch, s, {w, _}) do
+    last =
+      case s.last do
+        nil -> "touch the screen"
+        {phase, x, y} -> "#{phase} #{x}, #{y}"
+      end
+
+    dots = for {x, y} <- s.dots, do: {:circle, x, y, 4, Color.red()}
+
+    title("Touch", w) ++
+      [{:text, 0, 40, w, last, :gothic_24_bold, Color.black(), :center}] ++
+      if(s.gesture,
+        do: [{:text, 0, 68, w, "#{s.gesture}", :gothic_18, Color.dark_gray(), :center}],
+        else: []
+      ) ++ dots
+  end
+
+  defp page(:light, s, {w, _}),
+    do: value("Backlight", "#{s.level}%", result(s.result), "UP / DOWN change it", w)
+
+  defp page(:vibe, s, {w, _}) do
+    note = if s.count == 0, do: "", else: "##{s.count}: #{result(s.result)}"
+    value("Vibration", "#{s.strength}%", note, "SELECT buzzes · UP / DOWN", w)
+  end
+
+  defp page(:shake, s, {w, _}), do: value("Shake", "#{s.count}", "", "shake your wrist", w)
+
+  defp page(:battery, %{battery: b}, {w, _}) do
+    if b.percent do
+      state = if b.charging, do: "charging", else: "not charging"
+      plug = if b.plugged, do: "plugged in", else: "on battery"
+      detail = "#{b.millivolts} mV · #{b.temp_c} °C"
+      value("Battery", "#{b.percent}%", detail, "#{plug}, #{state}", w)
+    else
+      value("Battery", "?", "cannot read it", "", w)
+    end
+  end
+
+  defp page(:clock, %{time: {{y, m, d}, {h, mi, s}}} = state, {w, _}) do
+    field = Enum.at(@fields, state.field)
+
+    value(
+      "Set clock",
+      UI.two_digits(h) <> ":" <> UI.two_digits(mi) <> ":" <> UI.two_digits(s),
+      "#{d} #{Pos.Time.month_name(m)} #{y}",
+      "SELECT: next · UP / DOWN: #{field}",
+      w
+    )
+  end
+
+  defp value(title, value, note, hint, w) do
+    title(title, w) ++
+      [
+        {:text, 0, 70, w, value, :gothic_28_bold, Color.black(), :center},
+        {:text, 0, 115, w, note, :gothic_18, Color.black(), :center}
+      ] ++ hint(hint, w)
+  end
+
+  defp title(text, w) do
+    [
+      {:fill, Color.white()},
+      {:rect, 0, 0, w, 30, Color.vivid_cerulean()},
+      {:text, 0, 1, w, text, :gothic_24_bold, Color.white(), :center}
+    ]
+  end
+
+  defp hint(text, w), do: [{:text, 0, 200, w, text, :gothic_14, Color.dark_gray(), :center}]
+
+  # All 64 colors, 8 by 8.
+  defp palette(w, h) do
+    cw = div(w, 8)
+    ch = div(h, 8)
+    for i <- 0..63, do: {:rect, rem(i, 8) * cw, div(i, 8) * ch, cw, ch, 0xC0 + i}
+  end
+
+  defp result(:ok), do: "ok"
+  defp result({:error, errno}), do: "error #{errno}"
+end

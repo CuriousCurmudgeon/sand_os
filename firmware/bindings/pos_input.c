@@ -16,6 +16,11 @@
 
 #include <string.h>
 
+#include <stdio.h>
+
+#ifdef CONFIG_TOUCH
+#include <pbl/drivers/input/touch.h>
+#endif
 #include <pbl/input/input.h>
 
 #include <context.h>
@@ -100,8 +105,10 @@ static EventListener *input_handler(GlobalContext *glb, EventListener *listener)
     switch (type) {
         case PBL_INPUT_EV_KEY:
             if (code == PBL_INPUT_BTN_TOUCH) {
-                s_touching = value != 0;
-                s_contact_changed = true;
+                // Reported with every sample, not only when it changes.
+                bool touching = value != 0;
+                s_contact_changed |= touching != s_touching;
+                s_touching = touching;
             } else {
                 term button = button_atom(glb, code);
                 if (!term_is_invalid_term(button)) {
@@ -184,4 +191,12 @@ void pos_input_init(GlobalContext *glb)
     s_listener.key = &s_listener;
     sys_register_static_listener(glb, &s_listener);
     s_glb = glb;
+#ifdef CONFIG_TOUCH
+    // The touchscreen is off until it has a user. The controller sleeps by
+    // itself between touches.
+    int ret = pbl_touch_enable(TOUCH);
+    if (ret != 0) {
+        printf("pos_input: cannot turn the touchscreen on (%d)\n", ret);
+    }
+#endif
 }
