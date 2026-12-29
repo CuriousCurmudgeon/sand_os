@@ -172,6 +172,37 @@ class Checks:
         print(f"{name}: {'ok' if ok else 'FAILED'} {detail}".rstrip(), flush=True)
 
 
+def check_negotiation(check, watch, pebble, what):
+    """What the Pebble app asks before it takes the watch for connected
+    (mobileapp's Negotiator.kt): it waits for an answer to each, or drops the
+    link after 20 s."""
+    import queue
+    import struct
+    answers = queue.Queue()
+    handle = pebble.register_raw_inbound_handler(answers.put)
+
+    def ask(endpoint, payload):
+        pebble.send_raw(struct.pack(">HH", len(payload), endpoint) + payload)
+        end = time.monotonic() + 5
+        while (left := end - time.monotonic()) > 0:
+            try:
+                packet = answers.get(timeout=left)
+            except queue.Empty:
+                break
+            if struct.unpack(">H", packet[2:4])[0] == endpoint:
+                return packet[4:]
+        return b""
+
+    version = ask(0x10, b"\x00")
+    recovery = version[1 + 47 + 4:][:32].rstrip(b"\x00")
+    check(f"{what}: recovery version", re.match(rb"v?\d+\.\d+", recovery), recovery.decode(errors="replace"))
+    color = ask(0x1389, b"\x00\x09mfg_color")
+    check(f"{what}: colour", len(color) == 6 and color[:2] == b"\x01\x04", color.hex())
+    running = ask(0x34, b"\x03")
+    check(f"{what}: running app", len(running) == 17 and running[0] == 1, running.hex())
+    pebble.unregister_endpoint(handle)
+
+
 def check_protocol(check, watch, phone, what):
     pebble = phone.pebble
     cookie = 0x1234ABCD
@@ -183,6 +214,7 @@ def check_protocol(check, watch, phone, what):
     address = bytes(v.bt_address)[::-1].hex(":").upper()
     check(f"{what}: version", v.running.version_tag.endswith("-sandos") and address == WATCH_ADDRESS,
           f"{v.running.version_tag} {v.serial} {address}")
+    check_negotiation(check, watch, pebble, what)
     since = watch.mark()
     Notifications(pebble).send_notification(
         subject="Plans", message="Lunch at noon? " + "We could try the new place. " * 12, sender="Alice")

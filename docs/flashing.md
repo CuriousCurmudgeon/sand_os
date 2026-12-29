@@ -161,9 +161,13 @@ should show the watchface. Log output goes nowhere without a programmer.
   pair from the Pebble app. Compare the codes, then press Up.
 - After pairing again, the recovery firmware and stock may still hold the old
   pairing. Forget the watch on the phone once more when going back.
-- **Updates.** We report PebbleOS's version with `-sandos` at the end. Whether
-  the app offers, or starts, an update to official firmware is not known.
-  Decline it unless you want stock back.
+- **Updates.** We report PebbleOS's version with `-sandos` at the end, and
+  that we run from slot 0. By its source (2026-12-29), the app may still offer
+  an update to official firmware, but leaves starting it to you, even with
+  automatic updates on: a release over a build like ours has to go through
+  PRF. Decline it unless you want stock back. Builds before that date did not
+  report the slot: the app could start an update by itself, which failed with
+  "Failed to parse manifest" and left the watch as it was.
 - If Bluetooth keeps the watch from staying up, it is a crash loop: see the
   table above.
 

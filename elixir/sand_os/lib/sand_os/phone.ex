@@ -4,7 +4,7 @@ defmodule SandOS.Phone do
   (`:sandos_pp`). Payloads are decoded and encoded by `SandOS.Phone.Codec`.
 
   Handled so far: ping, time (get, set local, set UTC and time zone), the
-  watch's versions, BlobDB's notification database (`SandOS.Notify`) and
+  watch's versions and colour, which app runs, BlobDB's notification database (`SandOS.Notify`) and
   Put Bytes for app packs (`SandOS.Installer`). `connected?/0` says whether the phone's session is
   open; `subscribe/0` gets `{:sandos_phone, :connected | :disconnected}`.
 
@@ -20,6 +20,11 @@ defmodule SandOS.Phone do
 
   # App run state: tells the phone which app runs, for PebbleKit JS.
   @app_run_state 0x0034
+
+  # What we say runs when no app with a UUID does: any watchface of ours. The
+  # phone app does not finish connecting until it is told something. Made up;
+  # phone apps ignore those they do not know.
+  @watchface_uuid SandOS.Phone.AppMessage.uuid("5a4d05fa-ce00-4c0c-9d6e-73616e646f73")
 
   @compile {:no_warn_undefined, [:sandos_bt, :sandos_pp, :sandos_sys]}
 
@@ -78,7 +83,8 @@ defmodule SandOS.Phone do
 
   @impl true
   def handle_info({:sandos_pp, @app_run_state, <<0x03, _::binary>>}, state) do
-    if state.running, do: send_raw(@app_run_state, <<0x01, state.running::binary-size(16)>>)
+    running = state.running || @watchface_uuid
+    send_raw(@app_run_state, <<0x01, running::binary-size(16)>>)
     {:noreply, state}
   end
 
@@ -186,6 +192,8 @@ defmodule SandOS.Phone do
   end
 
   defp handle_message(:version_request), do: reply({:version_response, version_info()})
+  defp handle_message(:color_request), do: reply({:color, :sandos_sys.color()})
+  defp handle_message(:registry_request), do: reply(:registry_error)
 
   # BlobDB: the notification database is ours; the others not yet.
   @notifications 4
@@ -250,6 +258,8 @@ defmodule SandOS.Phone do
       version: "v#{major}.#{minor}.#{patch}-sandos",
       commit: commit,
       timestamp: timestamp,
+      slot: :sandos_sys.firmware_slot(),
+      recovery: :sandos_sys.recovery_version(),
       hw_platform: :sandos_sys.hw_platform(),
       board: :sandos_sys.board(),
       serial: :sandos_sys.serial(),

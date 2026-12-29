@@ -64,6 +64,7 @@ FORWARD(0x0030) // app message
 FORWARD(0x0034) // app run state
 FORWARD(0x07d1) // ping
 FORWARD(0x07d3) // reset
+FORWARD(0x1389) // factory registry
 FORWARD(0xb1db) // blob db
 FORWARD(0xbeef) // put bytes
 

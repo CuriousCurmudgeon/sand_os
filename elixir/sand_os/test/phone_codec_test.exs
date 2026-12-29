@@ -27,6 +27,8 @@ defmodule SandOS.Phone.CodecTest do
       version: "v0.1.0-sandos",
       commit: "abc1234",
       timestamp: 1,
+      slot: 0,
+      recovery: {"v4.9.0", "def5678", 2},
       hw_platform: 0xF5,
       board: "qemu_pebble/m33",
       serial: "POS000000001",
@@ -39,8 +41,21 @@ defmodule SandOS.Phone.CodecTest do
     # command, 2 firmwares of 47 bytes, bootloader 4, board 9, serial 12,
     # bt 6, resources 8, language 6, lang version 2, caps 8, 1 + 2 + 2
     assert byte_size(payload) == 1 + 2 * 47 + 4 + 9 + 12 + 6 + 8 + 6 + 2 + 8 + 5
-    <<1, 1::32, tag::binary-32, _::binary>> = payload
+    <<1, 1::32, tag::binary-32, _::binary-8, flags, _::binary-2, 2::32, "v4.9.0", 0, _::binary>> = payload
     assert String.trim_trailing(tag, <<0>>) == "v0.1.0-sandos"
+    assert flags == 0b1100
+
+    for {slot, expected} <- [{1, 0b0100}, {:undefined, 0}] do
+      {0x10, <<_::binary-45, flags, _::binary>>} = Codec.encode({:version_response, %{info | slot: slot}})
+      assert flags == expected
+    end
+  end
+
+  test "the colour of the case" do
+    assert Codec.decode(0x1389, hex("0009") <> "mfg_color") == :color_request
+    assert Codec.decode(0x1389, hex("0003") <> "abc") == :registry_request
+    assert Codec.encode({:color, 36}) == {0x1389, hex("010400000024")}
+    assert Codec.encode(:registry_error) == {0x1389, hex("ff")}
   end
 
   test "capability bits" do

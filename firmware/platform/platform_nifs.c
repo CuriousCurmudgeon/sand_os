@@ -214,6 +214,52 @@ static term nif_os_version(Context *ctx, int argc, term argv[])
     return t;
 }
 
+// sandos_sys:firmware_slot() -> 0 | 1 | undefined: the bootloader's slot this
+// firmware is linked for, undefined without the bootloader.
+static term nif_firmware_slot(Context *ctx, int argc, term argv[])
+{
+    UNUSED(ctx);
+    UNUSED(argc);
+    UNUSED(argv);
+#ifdef CONFIG_SANDOS_PBLBOOT
+    return term_from_int(CONFIG_FIRMWARE_SLOT);
+#else
+    return UNDEFINED_ATOM;
+#endif
+}
+
+// sandos_sys:color() -> integer(): the case's colour, 0 if unknown.
+static term nif_color(Context *ctx, int argc, term argv[])
+{
+    UNUSED(ctx);
+    UNUSED(argc);
+    UNUSED(argv);
+    return term_from_int(sandos_watch_color());
+}
+
+// sandos_sys:recovery_version() -> {Tag, Commit, Timestamp} | undefined
+static term nif_recovery_version(Context *ctx, int argc, term argv[])
+{
+    UNUSED(argc);
+    UNUSED(argv);
+    struct sandos_fw_version v;
+    if (!sandos_recovery_version(&v)) {
+        return UNDEFINED_ATOM;
+    }
+    size_t tag_len = strlen(v.tag);
+    size_t commit_len = strlen(v.commit);
+    if (UNLIKELY(memory_ensure_free(ctx,
+            TUPLE_SIZE(3) + term_binary_heap_size(tag_len) + term_binary_heap_size(commit_len) + BOXED_INT64_SIZE)
+            != MEMORY_GC_OK)) {
+        RAISE_ERROR(OUT_OF_MEMORY_ATOM);
+    }
+    term t = term_alloc_tuple(3, &ctx->heap);
+    term_put_tuple_element(t, 0, term_from_literal_binary(v.tag, tag_len, &ctx->heap, ctx->global));
+    term_put_tuple_element(t, 1, term_from_literal_binary(v.commit, commit_len, &ctx->heap, ctx->global));
+    term_put_tuple_element(t, 2, term_make_maybe_boxed_int64(v.timestamp, &ctx->heap));
+    return t;
+}
+
 // sandos_sys:crc32_legacy(Binary) -> integer(): Pebble's legacy CRC32 (the
 // STM32 one), as Put Bytes uses.
 static term nif_crc32_legacy(Context *ctx, int argc, term argv[])
@@ -300,6 +346,9 @@ static const struct Nif os_version_nif = { .base.type = NIFFunctionType, .nif_pt
 static const struct Nif print_threads_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_print_threads };
 static const struct Nif hw_platform_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_hw_platform };
 static const struct Nif serial_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_serial };
+static const struct Nif firmware_slot_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_firmware_slot };
+static const struct Nif color_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_color };
+static const struct Nif recovery_version_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_recovery_version };
 static const struct Nif board_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_board };
 static const struct Nif heap_trace_seq_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_heap_trace_seq };
 static const struct Nif heap_trace_dump_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_heap_trace_dump };
@@ -326,6 +375,15 @@ const struct Nif *platform_nifs_get_nif(const char *nifname)
     }
     if (strcmp("sandos_sys:hw_platform/0", nifname) == 0) {
         return &hw_platform_nif;
+    }
+    if (strcmp("sandos_sys:firmware_slot/0", nifname) == 0) {
+        return &firmware_slot_nif;
+    }
+    if (strcmp("sandos_sys:color/0", nifname) == 0) {
+        return &color_nif;
+    }
+    if (strcmp("sandos_sys:recovery_version/0", nifname) == 0) {
+        return &recovery_version_nif;
     }
     if (strcmp("sandos_sys:serial/0", nifname) == 0) {
         return &serial_nif;

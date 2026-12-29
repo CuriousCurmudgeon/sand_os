@@ -14,6 +14,7 @@ defmodule SandOS.Phone.Codec do
   @system_message 0x0012
   @ping 0x07D1
   @reset 0x07D3
+  @factory_registry 0x1389
   @blob_db 0xB1DB
   @put_bytes 0xBEEF
 
@@ -42,6 +43,10 @@ defmodule SandOS.Phone.Codec do
   def decode(@system_version, <<0>>), do: :version_request
 
   def decode(@system_message, <<type, _::binary>>), do: {:system_message, type}
+
+  # The factory registry: only the colour of the case is ever asked for.
+  def decode(@factory_registry, <<0, 9, "mfg_color", _::binary>>), do: :color_request
+  def decode(@factory_registry, <<0, _::binary>>), do: :registry_request
 
   def decode(@reset, <<cmd, _::binary>>), do: {:reset, reset_kind(cmd)}
 
@@ -87,6 +92,8 @@ defmodule SandOS.Phone.Codec do
 
   def encode({:pong, cookie}), do: {@ping, <<1, cookie::32>>}
   def encode({:time, local}), do: {@clock, <<1, local::32>>}
+  def encode({:color, color}), do: {@factory_registry, <<1, 4, color::32>>}
+  def encode(:registry_error), do: {@factory_registry, <<0xFF>>}
   def encode({:version_response, info}), do: {@system_version, version_response(info)}
 
   @blob_statuses %{
@@ -198,6 +205,8 @@ defmodule SandOS.Phone.Codec do
     * `:version` - firmware version tag, e.g. "v0.1.0-sandos"
     * `:commit` - up to 7 characters
     * `:timestamp` - build time, seconds since the epoch
+    * `:slot` - the bootloader's slot the firmware runs from, 0 or 1, or `:undefined`
+    * `:recovery` - the recovery firmware's `{version, commit, timestamp}`, or `:undefined`
     * `:hw_platform` - PebbleOS FirmwareMetadataPlatform number
     * `:board` - hardware version string
     * `:serial` - serial number, 12 characters
@@ -207,9 +216,14 @@ defmodule SandOS.Phone.Codec do
   """
   def version_response(info) do
     running =
-      firmware(info.timestamp, info.version, info.commit, 0, info.hw_platform)
+      firmware(info.timestamp, info.version, info.commit, slot_flags(info.slot), info.hw_platform)
 
-    recovery = firmware(0, "", "", 1, info.hw_platform)
+    # The phone app takes a watch without a recovery version for a broken one.
+    recovery =
+      case info.recovery do
+        {tag, commit, timestamp} -> firmware(timestamp, tag, commit, 1, info.hw_platform)
+        :undefined -> firmware(0, "", "", 1, info.hw_platform)
+      end
 
     <<1>> <>
       running <>
@@ -225,6 +239,13 @@ defmodule SandOS.Phone.Codec do
       # is_unfaithful, activity insights version, javascript bytecode version
       <<0, 0::16, 0::16>>
   end
+
+  # FirmwareMetadata's is_dual_slot and is_slot_0. The phone app picks a
+  # bundle's build by them: without, it cannot read stock's (one per slot), and
+  # thinks any of them may go straight over ours, without asking.
+  defp slot_flags(0), do: 0b1100
+  defp slot_flags(1), do: 0b0100
+  defp slot_flags(:undefined), do: 0
 
   defp firmware(timestamp, tag, commit, flags, hw_platform) do
     <<timestamp::32>> <> fixed(tag, 32) <> fixed(commit, 8) <> <<flags, hw_platform, 1>>

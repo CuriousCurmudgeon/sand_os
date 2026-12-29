@@ -232,6 +232,7 @@ static int set_discovery_data(void)
     } mfg = {
         .company_id = VENDOR_ID,
         .hw_platform = sandos_hw_platform(),
+        .color = sandos_watch_color(),
         .fw_version = { PBL_VERSION_MAJOR, PBL_VERSION_MINOR, PBL_VERSION_PATCH },
     };
     memcpy(mfg.serial, sandos_serial_number(), sizeof(mfg.serial));
