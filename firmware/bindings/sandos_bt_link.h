@@ -67,6 +67,9 @@ void sandos_bt_link_confirm(uint16_t conn, bool accept);
 /** Forget the paired phone, and drop its connection. */
 void sandos_bt_link_forget(void);
 
+/** Tell phones the battery level, 0 to 100. */
+void sandos_bt_link_battery(uint8_t percent);
+
 void sandos_bt_link_info(struct sandos_bt_info *info);
 
 #endif

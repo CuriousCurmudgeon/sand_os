@@ -24,6 +24,7 @@
 #include <string.h>
 
 #include <pbl/bluetooth/adv.h>
+#include <pbl/bluetooth/bas.h>
 #include <pbl/bluetooth/bond.h>
 #include <pbl/bluetooth/clients/service_changed.h>
 #include <pbl/bluetooth/dis.h>
@@ -44,6 +45,7 @@
 #include <host/ble_gap.h>
 #include <host/ble_hs.h>
 #include <services/gap/ble_svc_gap.h>
+#include <services/gatt/ble_svc_gatt.h>
 #include <syscfg/syscfg.h>
 
 #include "board_info.h"
@@ -54,6 +56,10 @@ static_assert(SANDOS_SERIAL_LEN == PBL_PP_GATT_SERIAL_NUMBER_SIZE, "serial size"
 
 #define IRK_FILE "/sandos-bt-irk"
 #define IRK_SIZE 16
+
+// Count this up when a service is added, removed or changed (CONFIG_BT_SERVICE_*).
+#define SERVICES_VERSION 2
+#define SERVICES_FILE "/sandos-bt-services"
 
 // How long the connection stays fast for the phone's services to be found.
 #define DISCOVERY_RESPONSE_TIME_S 30
@@ -380,6 +386,21 @@ static int load_irk(uint8_t irk[IRK_SIZE])
     return ret != 0 ? ret : sandos_storage_file_write(IRK_FILE, irk, IRK_SIZE);
 }
 
+// Paired phones remember where our services are, and would talk to the wrong
+// ones after an update that moved them: tell them to look again.
+static void announce_services(void)
+{
+    uint8_t version = 0;
+    if (sandos_storage_file_size(SERVICES_FILE) == sizeof(version)
+        && sandos_storage_file_read(SERVICES_FILE, &version, sizeof(version)) == 0 && version == SERVICES_VERSION) {
+        return;
+    }
+    ble_svc_gatt_changed(0x0001, 0xFFFF);
+    version = SERVICES_VERSION;
+    (void) sandos_storage_file_write(SERVICES_FILE, &version, sizeof(version));
+    printf("sandos_bt: services changed, phones are told\n");
+}
+
 static void set_identity(void)
 {
     uint8_t type;
@@ -427,6 +448,7 @@ static void start_main(void *data)
 
     (void) ble_gap_event_listener_register(&s_gap_listener, gap_event, NULL);
     set_identity();
+    announce_services();
     pbl_bt_adv_start(&s_adv_config);
     pbl_pp_gatt_reset_disconnect_counter();
     update_reconnect();
@@ -454,6 +476,18 @@ static void set_pairable_main(void *data)
     } else {
         pbl_bt_adv_disable(&s_discovery);
     }
+}
+
+static void battery_main(void *data)
+{
+    if (is_up()) {
+        pbl_bt_bas_handle_update((uint8_t) (uintptr_t) data);
+    }
+}
+
+void sandos_bt_link_battery(uint8_t percent)
+{
+    pbl_pp_main_call(battery_main, (void *) (uintptr_t) percent);
 }
 
 void sandos_bt_link_set_pairable(bool pairable)

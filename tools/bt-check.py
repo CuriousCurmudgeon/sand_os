@@ -225,6 +225,14 @@ def check_protocol(check, watch, phone, what):
         check(f"{what}: notification", False, str(e))
 
 
+async def read_battery(peer):
+    from bumble.core import UUID
+    service, = peer.get_services_by_uuid(UUID.from_16_bits(0x180F))
+    await service.discover_characteristics()
+    level, = service.get_characteristics_by_uuid(UUID.from_16_bits(0x2A19))
+    return bytes(await level.read_value())
+
+
 def refused(connect):
     """The SMP error a pairing ended with, None if it did not fail so."""
     from bumble.core import ProtocolError
@@ -277,6 +285,8 @@ def run(check, watch):
         watch.wait("sandos: phone connected")
         watch.shot("paired")
         check_protocol(check, watch, alice, "watch's service")
+        level = alice.link._run(read_battery(alice.link._peer), 5)
+        check("the phone reads the battery level", len(level) == 1 and 1 <= level[0] <= 100, str(list(level)))
 
         # Again, with the bond
         alice.disconnect()
@@ -339,6 +349,11 @@ def run(check, watch):
         bob.disconnect()
 
         check_memory(check, watch)
+
+        # Gone for 25 s by now, or soon: the first time in this boot
+        watch.wait("sandos: Bluetooth phone out of reach", 27)
+        check("the watch notices that the phone is gone",
+              watch.log().count("sandos: Bluetooth phone out of reach") == 1)
     finally:
         for phone in (alice, bob):
             try:

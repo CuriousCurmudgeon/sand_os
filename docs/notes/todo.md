@@ -82,9 +82,8 @@ order: the first one is what most of the others need.
 - [ ] Phone calls: who calls, accept, decline.
 - [ ] Hands-free calls over Bluetooth Classic, with sound on the watch, and the
       phone's contacts.
-- [ ] Tell the phone our battery level (the Bluetooth battery service is off in
-      our build).
-- [ ] Vibrate when the phone disconnects.
+- [x] Tell the phone our battery level, and vibrate when the phone has been gone
+      for 25 seconds. To confirm on the watch.
 - [ ] Our own watchfaces and apps in the phone app: listing, ordering and
       starting them.
 - [ ] Endpoints for the phone app's tools: screenshots, app and system logs,

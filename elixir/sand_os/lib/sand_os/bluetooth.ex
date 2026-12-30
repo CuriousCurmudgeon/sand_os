@@ -9,6 +9,9 @@ defmodule SandOS.Bluetooth do
   replaces the old one. Every pairing shows a code to compare with the
   phone's (`SandOS.Bluetooth.Pairing`), and only the user accepts it.
 
+  The phone can read the watch's battery level. When it has been gone for
+  25 seconds the watch vibrates; shorter losses go unnoticed, as on Pebble.
+
   `subscribe/0` gets `{:sandos_bluetooth, info}` with `t:info/0` on every
   change.
   """
@@ -26,6 +29,9 @@ defmodule SandOS.Bluetooth do
     here, not yet on the phone), `:paired` or `:not_paired`
   """
   @type info :: map()
+
+  # As PebbleOS's own firmware.
+  @gone_ms 25_000
 
   def start_link(_), do: GenServer.start_link(__MODULE__, [], name: __MODULE__)
 
@@ -62,7 +68,9 @@ defmodule SandOS.Bluetooth do
   @impl true
   def init(_) do
     :ok = :sandos_bt.subscribe()
-    state = %{conn: nil, allowing: [], subs: [], pairing: nil} |> read_info()
+    :ok = SandOS.Power.subscribe()
+    state = %{conn: nil, allowing: [], subs: [], pairing: nil, gone_timer: nil} |> read_info()
+    tell_battery(SandOS.Power.battery())
     {:ok, update_pairable(state)}
   end
 
@@ -95,12 +103,28 @@ defmodule SandOS.Bluetooth do
   @impl true
   def handle_info({:sandos_bt, :state, bt_state}, state) do
     IO.puts("sandos: Bluetooth #{bt_state}")
+    tell_battery(SandOS.Power.battery())
     {:noreply, state |> read_info() |> update_pairable() |> changed()}
   end
 
   def handle_info({:sandos_bt, :connected, connected}, state) do
     IO.puts("sandos: Bluetooth phone #{if connected, do: "connected", else: "gone"}")
-    {:noreply, changed(%{state | connected: connected})}
+    {:noreply, %{state | connected: connected} |> watch_gone() |> changed()}
+  end
+
+  def handle_info(:phone_gone, state) do
+    # Not when the user forgot it.
+    if state.paired and not state.connected do
+      IO.puts("sandos: Bluetooth phone out of reach")
+      SandOS.Power.vibrate(:long)
+    end
+
+    {:noreply, %{state | gone_timer: nil}}
+  end
+
+  def handle_info({:sandos_power, :battery, battery}, state) do
+    tell_battery(battery)
+    {:noreply, state}
   end
 
   def handle_info({:sandos_bt, :bonds, count}, state) do
@@ -137,6 +161,15 @@ defmodule SandOS.Bluetooth do
   end
 
   def handle_info(_, state), do: {:noreply, state}
+
+  defp watch_gone(state) do
+    if state.gone_timer, do: :erlang.cancel_timer(state.gone_timer)
+    timer = if state.connected, do: nil, else: :erlang.send_after(@gone_ms, self(), :phone_gone)
+    %{state | gone_timer: timer}
+  end
+
+  defp tell_battery(%{percent: percent}) when is_integer(percent), do: :sandos_bt.battery(percent)
+  defp tell_battery(_), do: :ok
 
   defp read_info(state) do
     {bt_state, name, address, connected, bonds} = :sandos_bt.info()

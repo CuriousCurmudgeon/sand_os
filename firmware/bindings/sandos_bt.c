@@ -182,6 +182,17 @@ static term nif_forget(Context *ctx, int argc, term argv[])
     return OK_ATOM;
 }
 
+static term nif_battery(Context *ctx, int argc, term argv[])
+{
+    UNUSED(argc);
+    if (!term_is_integer(argv[0]) || term_to_int(argv[0]) < 0 || term_to_int(argv[0]) > 100) {
+        RAISE_ERROR(BADARG_ATOM);
+    }
+    sandos_bt_link_battery((uint8_t) term_to_int(argv[0]));
+    return OK_ATOM;
+}
+
+static const struct Nif battery_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_battery };
 static const struct Nif subscribe_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_subscribe };
 static const struct Nif info_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_info };
 static const struct Nif set_pairable_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_set_pairable };
@@ -201,6 +212,9 @@ const struct Nif *sandos_bt_get_nif(const char *name)
     }
     if (strcmp(name, "sandos_bt:confirm/2") == 0) {
         return &confirm_nif;
+    }
+    if (strcmp(name, "sandos_bt:battery/1") == 0) {
+        return &battery_nif;
     }
     if (strcmp(name, "sandos_bt:forget/0") == 0) {
         return &forget_nif;
