@@ -433,6 +433,7 @@ def run(check, watch):
         bob.disconnect()
 
         # A phone that lost its keys, or a new one: only with the screen open
+        time.sleep(3)  # "Paired", in front of the notification, closes by itself
         watch.press("back")  # the notification
         watch.press("select", "down", "down", "down", "select")
         alice.connect(answer="up")

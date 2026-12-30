@@ -1,10 +1,16 @@
 defmodule SandOS.Apps do
   @moduledoc """
-  The app manager: one watchface, at most one app in front of it.
+  The app manager: one watchface, at most one app in front of it, and popups
+  over both.
 
   The process in front owns the display and, for apps, the input. With the
   watchface in front the manager keeps the input itself (watchfaces get no
   buttons): select opens the launcher. Back closes the app in front.
+
+  A popup (`use SandOS.App, popup: priority`) leaves the app under it running,
+  unseen and without input, and gives the screen back when it closes. Popups
+  queue by priority: one that comes while a more important one is up waits
+  under it. Each kind is up once, the newest replacing the one before.
 
   Options: `watchface` (the default), `watchfaces` (those to choose from)
   and `apps`. The chosen watchface is kept in `SandOS.Storage`.
@@ -19,7 +25,7 @@ defmodule SandOS.Apps do
 
   def start_link(opts), do: GenServer.start_link(__MODULE__, opts, name: __MODULE__)
 
-  @doc "Opens an app module in front."
+  @doc "Opens an app module, in front unless a popup is up."
   def open(module), do: GenServer.call(__MODULE__, {:open, module})
 
   @doc "Like `open/1`, for apps, which cannot call the manager that runs them."
@@ -52,6 +58,8 @@ defmodule SandOS.Apps do
       apps: Keyword.get(opts, :apps, []) ++ for(m <- installed, SandOS.App.type(m) != :watchface, do: m),
       face: nil,
       app: nil,
+      # {priority, {module, pid, ref}}, the one in front first.
+      popups: [],
       face_restarts: []
     }
 
@@ -90,22 +98,35 @@ defmodule SandOS.Apps do
 
   def handle_info({:sandos_input, _}, state), do: {:noreply, state}
 
-  def handle_info({:sandos_app_closed, pid}, %{app: {_, pid, ref}} = state) do
-    Process.demonitor(ref, [:flush])
-    GenServer.stop(pid)
-    {:noreply, bring_face_to_front(%{state | app: nil})}
-  end
+  def handle_info({:sandos_app_closed, pid}, %{app: {_, pid, _}} = state),
+    do: {:noreply, state |> close_app() |> show_front()}
 
-  def handle_info({:sandos_app_closed, _}, state), do: {:noreply, state}
+  def handle_info({:sandos_app_closed, pid}, state) do
+    case Enum.find(state.popups, fn {_, {_, p, _}} -> p == pid end) do
+      {_, {module, _, _}} -> {:noreply, state |> close_popup(module) |> show_front()}
+      nil -> {:noreply, state}
+    end
+  end
 
   def handle_info({:DOWN, ref, :process, _pid, reason}, %{app: {m, _, ref}} = state) do
     IO.puts("sandos: app #{inspect(m)} crashed: #{inspect(reason)}")
-    {:noreply, bring_face_to_front(%{state | app: nil})}
+    {:noreply, show_front(%{state | app: nil})}
   end
 
   def handle_info({:DOWN, ref, :process, _pid, reason}, %{face: {m, _, ref}} = state) do
     IO.puts("sandos: watchface #{inspect(m)} crashed: #{inspect(reason)}")
     {:noreply, restart_face(state)}
+  end
+
+  def handle_info({:DOWN, ref, :process, _pid, reason}, state) do
+    case Enum.split_with(state.popups, fn {_, {_, _, r}} -> r == ref end) do
+      {[{_, {m, _, _}}], popups} ->
+        IO.puts("sandos: popup #{inspect(m)} crashed: #{inspect(reason)}")
+        {:noreply, show_front(%{state | popups: popups})}
+
+      {[], _} ->
+        {:noreply, state}
+    end
   end
 
   def handle_info(_msg, state), do: {:noreply, state}
@@ -115,7 +136,7 @@ defmodule SandOS.Apps do
   defp start_face(state) do
     {:ok, pid} = SandOS.App.Server.start(state.watchface, [], self())
     ref = Process.monitor(pid)
-    bring_face_to_front(%{state | face: {state.watchface, pid, ref}})
+    show_front(%{state | face: {state.watchface, pid, ref}})
   end
 
   defp stop_face(%{face: {_, pid, ref}} = state) do
@@ -142,19 +163,28 @@ defmodule SandOS.Apps do
   end
 
   defp open_app(state, module) do
-    state = close_app(state)
+    priority = SandOS.App.popup(module)
+    state = if priority, do: close_popup(state, module), else: close_app(state)
 
     case SandOS.App.Server.start(module, app_arg(state, module), self()) do
       {:ok, pid} ->
-        ref = Process.monitor(pid)
-        state = %{state | app: {module, pid, ref}}
-        to_front(pid, pid)
-        state
+        running = {module, pid, Process.monitor(pid)}
+
+        if priority,
+          do: show_front(%{state | popups: add_popup({priority, running}, state.popups)}),
+          else: show_front(%{state | app: running})
 
       {:error, reason} ->
         IO.puts("sandos: cannot start #{inspect(module)}: #{inspect(reason)}")
-        bring_face_to_front(state)
+        show_front(state)
     end
+  end
+
+  @doc false
+  # In front of those as important, behind those more important.
+  def add_popup({priority, _} = popup, popups) do
+    {above, below} = Enum.split_with(popups, fn {p, _} -> p > priority end)
+    above ++ [popup | below]
   end
 
   defp app_arg(state, SandOS.Launcher),
@@ -164,18 +194,30 @@ defmodule SandOS.Apps do
 
   defp close_app(%{app: nil} = state), do: state
 
-  defp close_app(%{app: {_, pid, ref}} = state) do
-    Process.demonitor(ref, [:flush])
-    GenServer.stop(pid)
+  defp close_app(%{app: running} = state) do
+    stop(running)
     %{state | app: nil}
   end
 
-  defp bring_face_to_front(%{face: {_, pid, _}} = state) do
-    to_front(pid, self())
-    state
+  defp close_popup(state, module) do
+    {closing, popups} = Enum.split_with(state.popups, fn {_, {m, _, _}} -> m == module end)
+    for {_, running} <- closing, do: stop(running)
+    %{state | popups: popups}
   end
 
-  defp bring_face_to_front(state), do: state
+  defp stop({_, pid, ref}) do
+    Process.demonitor(ref, [:flush])
+    GenServer.stop(pid)
+  end
+
+  defp show_front(%{popups: [], app: nil, face: nil} = state), do: state
+
+  defp show_front(state) do
+    {_, pid} = front_of(state)
+    # The watchface gets no input: it is ours.
+    to_front(pid, if(state.popups == [] and state.app == nil, do: self(), else: pid))
+    state
+  end
 
   defp to_front(display_owner, input_focus) do
     :ok = SandOS.Display.set_owner(display_owner)
@@ -185,6 +227,7 @@ defmodule SandOS.Apps do
 
   defp add_new(list, m), do: if(m in list, do: list, else: list ++ [m])
 
+  defp front_of(%{popups: [{_, {m, pid, _}} | _]}), do: {m, pid}
   defp front_of(%{app: {m, pid, _}}), do: {m, pid}
   defp front_of(%{face: {m, pid, _}}), do: {m, pid}
 end

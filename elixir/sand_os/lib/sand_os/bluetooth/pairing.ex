@@ -4,7 +4,7 @@ defmodule SandOS.Bluetooth.Pairing do
   code must be the one the phone shows. Closes by itself a moment after the
   pairing ends.
   """
-  use SandOS.App, name: "Pair phone"
+  use SandOS.App, name: "Pair phone", popup: 2
 
   alias SandOS.UI.Color
 

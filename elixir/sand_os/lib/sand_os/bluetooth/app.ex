@@ -1,7 +1,7 @@
 defmodule SandOS.Bluetooth.App do
   @moduledoc """
   Bluetooth settings: the watch's name, and its phone. While this is open a
-  new phone can pair. Select, twice, forgets the paired phone.
+  new phone can pair, which closes it. Select, twice, forgets the paired phone.
   """
   use SandOS.App, name: "Bluetooth"
 
@@ -12,6 +12,11 @@ defmodule SandOS.Bluetooth.App do
     :ok = SandOS.Bluetooth.allow_pairing()
     {:ok, %{info: info, sure: false}}
   end
+
+  # One phone at a time: open under the pairing, it would let in the next, and
+  # the phone just replaced asks at once.
+  def handle_info({:sandos_bluetooth, %{pairing: :paired}}, %{info: %{pairing: before}} = s) when before != :paired,
+    do: {:close, s}
 
   def handle_info({:sandos_bluetooth, info}, s), do: {:ok, %{s | info: info, sure: s.sure and info.paired}}
   def handle_info(_, s), do: {:ok, s}

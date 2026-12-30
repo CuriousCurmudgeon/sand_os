@@ -59,8 +59,7 @@ order: the first one is what most of the others need.
 - [ ] Animations and transitions between screens.
 - [ ] The common UI parts: status bar, scrolling text, action menu, option
       list, dialogs, number and time pickers, progress. We have a list menu.
-- [ ] Popups that queue by priority and return to what was open: calls, alarms,
-      reminders, notifications.
+- [x] Popups that queue by priority and return to what was open.
 - [ ] Wake up at a set time for alarms, reminders and apps, also after a
       reboot.
 - [ ] Keep more data in flash: notifications, pins, alarms.

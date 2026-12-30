@@ -31,4 +31,9 @@ defmodule :sandos_display do
   defp update(fun), do: Agent.get_and_update(:persistent_term.get(:fake_display), fun)
 end
 
+# Flash with nothing on it.
+defmodule :sandos_storage do
+  def get(_key), do: :undefined
+end
+
 ExUnit.start()

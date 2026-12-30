@@ -24,6 +24,11 @@ defmodule SandOS.App do
   watch goes back to the watchface and carries on. Its heap is limited to
   `heap_kib` (default 64 KiB): an app that grows past it dies of
   `out_of_memory` instead of starving the system.
+
+  `popup: priority` makes a screen that comes up by itself, over whatever is
+  open, which is there again once it closes. Of several popups the one with
+  the highest priority is in front, the newest of equals. Ours: notifications
+  1, pairing 2; an alarm belongs above both.
   """
 
   @type state :: term()
@@ -42,6 +47,7 @@ defmodule SandOS.App do
     type = Keyword.get(opts, :type, :app)
     name = Keyword.get(opts, :name)
     heap_kib = Keyword.get(opts, :heap_kib, 64)
+    popup = Keyword.get(opts, :popup)
 
     quote do
       @behaviour SandOS.App
@@ -49,7 +55,8 @@ defmodule SandOS.App do
         do: %{
           type: unquote(type),
           name: unquote(name) || inspect(__MODULE__),
-          heap_kib: unquote(heap_kib)
+          heap_kib: unquote(heap_kib),
+          popup: unquote(popup)
         }
     end
   end
@@ -57,4 +64,8 @@ defmodule SandOS.App do
   def type(module), do: module.__sandos_app__().type
   def name(module), do: module.__sandos_app__().name
   def heap_kib(module), do: module.__sandos_app__().heap_kib
+
+  @doc "The priority of a popup, nil for anything else."
+  # Installed packs may be older than this key.
+  def popup(module), do: Map.get(module.__sandos_app__(), :popup)
 end

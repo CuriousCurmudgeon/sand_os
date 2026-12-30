@@ -4,7 +4,7 @@ defmodule SandOS.Notify.Popup do
   clearing the notification on the phone. Select is done with it: it is
   cleared, on an iPhone too.
   """
-  use SandOS.App, name: "Notification"
+  use SandOS.App, name: "Notification", popup: 1
 
   def init(_) do
     :ok = SandOS.Notify.subscribe()

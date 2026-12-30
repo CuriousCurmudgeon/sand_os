@@ -163,6 +163,10 @@ commands), `handle_input/2`, `handle_info/2`. `SandOS.App.Server` runs one
 per process and redraws after every state change. `SandOS.Display` only
 accepts frames from the owner, which `SandOS.Apps` sets.
 
+A popup is an app with `popup: priority`: it comes up over what is open, which
+runs on unseen and is there again when the popup closes. A popup waits under
+more important ones.
+
 ## Installed apps
 
 An app pack holds one mix project's own modules, entry module first and
