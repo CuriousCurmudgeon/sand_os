@@ -58,3 +58,6 @@ if __name__ == "__main__":
         main()
     except pt2lib.Refused as e:
         pt2lib.fail(str(e))
+    except RuntimeError as e:
+        print(f"FAILED: {e}", file=sys.stderr)
+        sys.exit(1)

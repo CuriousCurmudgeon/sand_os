@@ -25,8 +25,6 @@ Done with its commit and date; what we learned goes on that day's page.
 - [ ] Notifications from the phone, for a full day. From an iPhone
       see [Parity](#phone-and-notifications).
 - [ ] Lower `CONFIG_SANDOS_IDLE_CURRENT_UA` once the drain is fixed.
-- [ ] Make the `tools/pt2` scripts give up with a message when the phone does
-      not answer, instead of hanging.
 - [ ] **Buttons go dead if `SandOS.Input` restarts**, and the screen freezes if
       `SandOS.Display` does. Found by reading, not reproduced yet.
       [Details](#focus-lost-on-restart)
@@ -167,6 +165,8 @@ again later.
 
 ## Done
 
+- [x] The `tools/pt2` scripts give up with a message when the phone does not
+      answer (2026-12-29)
 - [x] Pebble iOS app connects, sets the clock, and reconnects after the
       phone's Bluetooth was off, out of range, and after a reboot (`6ce6248`,
       2026-12-29)

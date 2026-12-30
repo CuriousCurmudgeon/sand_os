@@ -193,6 +193,7 @@ packs load again at boot. A loaded pack currently lives in the VM heap.
 | pp-check's emulator, then `tools/jira-phone.py` | Plays the Jira app's phone side over AppMessage with a made-up sprint (`elixir/apps/jira`, a port of jira_pebble's watch app) |
 | Same, then `tools/pp-reset.py` | The phone's "reset into recovery" sets the bootloader's FORCE_PRF bit across a reboot |
 | `tools/alarm-check.py` | Sets an alarm with the buttons: it rings, stays in front of a notification, snoozes, and rings again after a reboot |
+| `tools/pt2/check-timeouts.py` | The flashing tools give up, saying why, when the phone or the watch does not answer |
 | `tools/reset-keys-check.sh` | The reset keys: Back+Select held 3 s does nothing, 6 s reboots, with Up into recovery (held from inside with `sandos_debug:button/2`) |
 | `tools/screenshots.py` | Not a check: takes the README's screenshots again, after the UI changes |
 | `tools/pt2/flash-sandos.sh --build-only` | Builds the Pebble Time 2 firmware and bundle, and runs every check `tools/pt2` does before a flash (docs/flashing.md) |

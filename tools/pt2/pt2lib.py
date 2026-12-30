@@ -10,6 +10,7 @@ the user has typed the confirmation. See docs/flashing.md.
 import json
 import os
 import queue
+import socket
 import struct
 import sys
 import threading
@@ -44,6 +45,8 @@ HW_PLATFORMS = {"obelix_dvt": 17, "obelix_pvt": 18, "obelix_pvt2": 22}
 
 DEV_CONNECTION_PORT = 9000
 INSTALL_FIRMWARE = 0x0D  # Developer Connection: install a firmware bundle
+CONNECT_TIMEOUT = 10  # for the phone to answer
+SEND_TIMEOUT = 3 * 60  # for the phone to take a whole bundle, about 2 MB
 INSTALL_TIMEOUT = 15 * 60
 RECONNECT_INTERVAL = 3
 
@@ -197,19 +200,68 @@ def check_hardware(info, hwrev):
 
 def connect(address):
     """Connect to the Developer Connection at address, and ask the watch the
-    phone is connected to for its version. Returns (connection, info)."""
-    from libpebble2.communication import PebbleConnection
-    from libpebble2.communication.transports.websocket import WebsocketTransport
+    phone is connected to for its version. Returns (connection, info).
 
-    pebble = PebbleConnection(WebsocketTransport(f"ws://{address}:{DEV_CONNECTION_PORT}/"))
-    pebble.connect()
+    Raises RuntimeError, saying what to look at, when either does not answer.
+    """
+    from libpebble2.exceptions import PebbleError, TimeoutError as NoAnswer
+
+    try:
+        pebble = _open(address)
+    except (PebbleError, OSError) as e:
+        raise RuntimeError(
+            f"the Pebble app does not answer at {address} ({e}). Is the app in the "
+            "foreground, its Developer Connection on, this its address, and the phone on "
+            "the same network?") from None
     pebble.run_sync = _quiet_reader(pebble)
     try:
         pebble.run_async()  # fetches the watch's version
         return pebble, watch_info(pebble)
+    except NoAnswer:
+        disconnect(pebble)
+        raise RuntimeError("the Pebble app answers, but no watch does: is the watch "
+                           "connected to the app?") from None
     except Exception:
         disconnect(pebble)
         raise
+
+
+def _open(address):
+    """The Developer Connection, open. The time limit is for opening it only:
+    once open it may be quiet for minutes, during an install."""
+    import websocket
+    from libpebble2.communication import PebbleConnection
+    from libpebble2.communication.transports.websocket import WebsocketTransport
+
+    pebble = PebbleConnection(WebsocketTransport(f"ws://{address}:{DEV_CONNECTION_PORT}/"))
+    websocket.setdefaulttimeout(CONNECT_TIMEOUT)
+    try:
+        pebble.connect()
+    finally:
+        websocket.setdefaulttimeout(None)
+    pebble.transport.ws.settimeout(None)
+    return pebble
+
+
+def _send(pebble, data):
+    """Send to the app, giving up when it stops taking the data."""
+    result = queue.Queue()
+
+    def send():
+        try:
+            pebble.transport.ws.send_binary(data)
+            result.put(None)
+        except Exception as e:
+            result.put(e)
+
+    threading.Thread(target=send, daemon=True).start()
+    try:
+        error = result.get(timeout=SEND_TIMEOUT)
+    except queue.Empty:
+        error = f"not all of it was taken in {SEND_TIMEOUT} s"
+    if error:
+        raise RuntimeError(f"the bundle did not reach the Pebble app whole ({error}), so it "
+                           "has nothing to install. Keep the app in the foreground and try again")
 
 
 def _quiet_reader(pebble):
@@ -229,8 +281,12 @@ def _quiet_reader(pebble):
 
 
 def disconnect(pebble):
+    """Say goodbye, but do not wait for an answer: ws.close() would, for as
+    long as the reader thread waits for a phone that says nothing."""
+    ws = pebble.transport.ws
     try:
-        pebble.transport.ws.close()
+        ws.send_close()
+        ws.sock.shutdown(socket.SHUT_RDWR)
     except Exception:
         pass  # already gone
 
@@ -308,7 +364,7 @@ def install_bundle(address, path, identity):
 
     listen(pebble)
     print(f"Sending {os.path.basename(path)} ({len(data)} bytes) to the Pebble app")
-    pebble.transport.ws.send_binary(bytes([INSTALL_FIRMWARE]) + data)
+    _send(pebble, bytes([INSTALL_FIRMWARE]) + data)
 
     deadline = time.monotonic() + INSTALL_TIMEOUT
     while time.monotonic() < deadline:
@@ -333,14 +389,10 @@ def install_bundle(address, path, identity):
 
 
 def _reconnect(address, deadline):
-    from libpebble2.communication import PebbleConnection
-    from libpebble2.communication.transports.websocket import WebsocketTransport
-
     while time.monotonic() < deadline:
         time.sleep(RECONNECT_INTERVAL)
         try:
-            pebble = PebbleConnection(WebsocketTransport(f"ws://{address}:{DEV_CONNECTION_PORT}/"))
-            pebble.connect()
+            pebble = _open(address)
             threading.Thread(target=_quiet_reader(pebble), daemon=True).start()
             return pebble
         except Exception:
