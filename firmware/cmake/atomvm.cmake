@@ -72,6 +72,8 @@ add_library(libAtomVMpebbleos STATIC
   $<$<BOOL:${CONFIG_PP}>:${CMAKE_CURRENT_LIST_DIR}/../bindings/sandos_pp_link.c>
   $<$<BOOL:${CONFIG_BT_ANCS_CLIENT}>:${CMAKE_CURRENT_LIST_DIR}/../bindings/sandos_ancs.c>
   $<$<BOOL:${CONFIG_BT_ANCS_CLIENT}>:${CMAKE_CURRENT_LIST_DIR}/../bindings/sandos_ancs_link.c>
+  $<$<BOOL:${CONFIG_BT_AMS_CLIENT}>:${CMAKE_CURRENT_LIST_DIR}/../bindings/sandos_ams.c>
+  $<$<BOOL:${CONFIG_BT_AMS_CLIENT}>:${CMAKE_CURRENT_LIST_DIR}/../bindings/sandos_ams_link.c>
   $<$<BOOL:${CONFIG_BT}>:${CMAKE_CURRENT_LIST_DIR}/../bindings/sandos_bt.c>
   $<$<BOOL:${CONFIG_BT}>:${CMAKE_CURRENT_LIST_DIR}/../bindings/sandos_bt_link.c>
 )

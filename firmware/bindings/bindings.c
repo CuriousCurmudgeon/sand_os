@@ -31,6 +31,9 @@ BINDING(sandos_pp)
 #ifdef CONFIG_BT_ANCS_CLIENT
 BINDING(sandos_ancs)
 #endif
+#ifdef CONFIG_BT_AMS_CLIENT
+BINDING(sandos_ams)
+#endif
 #ifdef CONFIG_BT
 BINDING(sandos_bt)
 #endif
@@ -64,6 +67,10 @@ static const struct binding s_bindings[] = {
 #ifdef CONFIG_BT_ANCS_CLIENT
     // Before sandos_bt, which tells it of the phone.
     BINDING(sandos_ancs)
+#endif
+#ifdef CONFIG_BT_AMS_CLIENT
+    // Before sandos_bt, which tells it of the phone.
+    BINDING(sandos_ams)
 #endif
 #ifdef CONFIG_BT
     // Needs the filesystem (sandos_storage) and the protocol's thread (sandos_pp).

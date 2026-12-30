@@ -11,6 +11,7 @@ defmodule Watch do
         Stopwatch,
         SandOS.Bluetooth.App,
         SysInfo,
+        SandOS.Music.App,
         Devtools.HardwareTest,
         Devtools.CrashTest
       ]

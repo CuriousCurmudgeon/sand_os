@@ -52,6 +52,9 @@
 #ifdef CONFIG_BT_ANCS_CLIENT
 #include "sandos_ancs_link.h"
 #endif
+#ifdef CONFIG_BT_AMS_CLIENT
+#include "sandos_ams_link.h"
+#endif
 #include "sandos_storage_flash.h"
 
 static_assert(SANDOS_BT_NAME_SIZE == PBL_BT_DEVICE_NAME_BUFFER_SIZE, "name size");
@@ -107,6 +110,9 @@ static void services_changed_main(void *data)
 #ifdef CONFIG_BT_ANCS_CLIENT
         sandos_ancs_link_rediscover();
 #endif
+#ifdef CONFIG_BT_AMS_CLIENT
+        sandos_ams_link_rediscover();
+#endif
     }
 }
 
@@ -134,6 +140,9 @@ static void protocol_start_main(void *data)
 #ifdef CONFIG_BT_ANCS_CLIENT
     sandos_ancs_link_connected(conn); // last: the phone app comes first
 #endif
+#ifdef CONFIG_BT_AMS_CLIENT
+    sandos_ams_link_connected(conn); // last: the phone app comes first
+#endif
 }
 
 static void protocol_stop_main(void *data)
@@ -147,6 +156,9 @@ static void protocol_stop_main(void *data)
     pbl_pp_gatt_destroy();
 #ifdef CONFIG_BT_ANCS_CLIENT
     sandos_ancs_link_disconnected();
+#endif
+#ifdef CONFIG_BT_AMS_CLIENT
+    sandos_ams_link_disconnected();
 #endif
 }
 

@@ -19,6 +19,7 @@ defmodule SandOS.Supervisor do
       SandOS.Ancs,
       SandOS.Phone,
       SandOS.Bluetooth,
+      SandOS.Music,
       {SandOS.Apps, opts}
     ]
 

@@ -28,8 +28,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(os.environ["PEBBLEOS_BASE"], "tests", "integration"))
 
 from harness.ble import AUTO, FORWARD, REVERSED, BleLink  # noqa: E402
-from harness.ble.apple import (ANCS, WRITE_NOT_PERMITTED, Action, Category, Command,  # noqa: E402
-                               EventFlag)
+from harness.ble.apple import (AMS, ANCS, WRITE_NOT_PERMITTED, Action, Category, Command,  # noqa: E402
+                               EventFlag, PlaybackState, RemoteCommand)
 from harness.ble.transport import BleTransport  # noqa: E402
 from harness.ble.virtual import WATCH_ADDRESS, VirtualLink  # noqa: E402
 from harness.connections import start_protocol  # noqa: E402
@@ -322,6 +322,43 @@ async def read_battery(peer):
     return bytes(await level.read_value())
 
 
+def check_music(check, watch, ams):
+    """What plays on an iPhone (AMS), in the Music app: the launcher's sixth
+    entry. A notification is open."""
+
+    def sent(what, command, act):
+        since = ams.commands.mark()
+        act()
+        try:
+            ams.wait_command(command, 5, since)
+            check(f"music: {what}", True)
+        except Exception as e:  # noqa: BLE001
+            check(f"music: {what}", False, f"{e!r}, sent {ams.commands.since(since)}")
+
+    ams.set_volume(0.6)
+    ams.play("Sinnerman", artist="Nina Simone", album="Pastel Blues", duration=622, elapsed=61)
+    time.sleep(0.5)
+    check("music: nothing is asked for while nobody looks", not ams.registrations.since(0))
+    since = watch.mark()
+    watch.press("back", "select", *["down"] * 5, "select")
+    watch.wait("sandos: playing Sinnerman", 5, since)
+    check("music: what plays", True)
+    watch.shot("music")
+    sent("select plays and pauses", RemoteCommand.TOGGLE_PLAY_PAUSE, lambda: watch.press("select"))
+    ams.set_playback(PlaybackState.PAUSED, elapsed=70)
+    sent("down goes to the next", RemoteCommand.NEXT_TRACK, lambda: watch.press("down"))
+    ams.set_track("Don't Let Me Be Misunderstood, the long version of the title", artist="Nina Simone", duration=165)
+    watch.wait("sandos: playing Don't", 5, since)
+    watch.shot("music-paused")
+    sent("up goes to the one before", RemoteCommand.PREVIOUS_TRACK, lambda: watch.press("up"))
+
+    watch.press("back")
+    since = watch.mark()
+    ams.set_track("Unheard")
+    time.sleep(0.5)
+    check("music: closed, it no longer listens", "Unheard" not in watch.log()[since:])
+
+
 def refused(connect):
     """The SMP error a pairing ended with, None if it did not fail so."""
     from bumble.core import ProtocolError
@@ -355,8 +392,8 @@ def check_memory(check, watch):
 
 
 def run(check, watch):
-    ancs = ANCS()  # Alice has an iPhone, Bob does not
-    alice = Phone(watch, "F0:BB:1E:00:00:01", "Alice's phone", services=[ancs])
+    ancs, ams = ANCS(), AMS()  # Alice has an iPhone, Bob does not
+    alice = Phone(watch, "F0:BB:1E:00:00:01", "Alice's phone", services=[ancs, ams])
     bob = Phone(watch, "F0:BB:1E:00:00:02", "Bob's phone", ppogatt=FORWARD)
     try:
         watch.boot(keep_flash=False)
@@ -378,6 +415,7 @@ def run(check, watch):
         check_iphone(check, watch, alice, ancs)
         level = alice.link._run(read_battery(alice.link._peer), 5)
         check("the phone reads the battery level", len(level) == 1 and 1 <= level[0] <= 100, str(list(level)))
+        check_music(check, watch, ams)
 
         # Again, with the bond
         alice.disconnect()
