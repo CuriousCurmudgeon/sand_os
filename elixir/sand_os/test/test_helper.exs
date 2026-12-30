@@ -47,4 +47,16 @@ defmodule :sandos_power do
   end
 end
 
+# The iPhone's notification service, for whoever calls it.
+defmodule :sandos_ancs do
+  def get_notif(uid), do: said({:get_notif, uid})
+  def listen_again, do: said(:listen_again)
+  def cancel, do: said(:cancel)
+
+  defp said(what) do
+    send(self(), what)
+    :ok
+  end
+end
+
 ExUnit.start()

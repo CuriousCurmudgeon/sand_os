@@ -119,7 +119,16 @@ static term nif_listen(Context *ctx, int argc, term argv[])
     UNUSED(ctx);
     UNUSED(argc);
     UNUSED(argv);
-    sandos_ancs_link_listen();
+    sandos_ancs_link_listen(false);
+    return OK_ATOM;
+}
+
+static term nif_listen_again(Context *ctx, int argc, term argv[])
+{
+    UNUSED(ctx);
+    UNUSED(argc);
+    UNUSED(argv);
+    sandos_ancs_link_listen(true);
     return OK_ATOM;
 }
 
@@ -165,6 +174,7 @@ static term nif_cancel(Context *ctx, int argc, term argv[])
 
 static const struct Nif subscribe_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_subscribe };
 static const struct Nif listen_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_listen };
+static const struct Nif listen_again_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_listen_again };
 static const struct Nif get_notif_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_get_notif };
 static const struct Nif get_app_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_get_app };
 static const struct Nif perform_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_perform };
@@ -177,6 +187,9 @@ const struct Nif *sandos_ancs_get_nif(const char *name)
     }
     if (strcmp(name, "sandos_ancs:listen/0") == 0) {
         return &listen_nif;
+    }
+    if (strcmp(name, "sandos_ancs:listen_again/0") == 0) {
+        return &listen_again_nif;
     }
     if (strcmp(name, "sandos_ancs:get_notif/1") == 0) {
         return &get_notif_nif;

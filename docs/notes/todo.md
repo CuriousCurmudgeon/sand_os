@@ -72,9 +72,9 @@ order: the first one is what most of the others need.
       see [architecture.md](../architecture.md#iphone-notifications). To see
       with a real iPhone: that it asks to share notifications, or shows the
       switch, for a watch paired before; calls; a day of use, and the battery.
-- [ ] Notice when iOS stops sending although connected. Stock asks every 15
-      minutes whether the service answers, and subscribes again after 6 hours
-      of silence.
+- [x] Notice when iOS stops sending although connected: ask every 15 minutes
+      whether the service answers, subscribe again after 6 hours of silence. To
+      confirm on the watch, over a day.
 - [x] With an iPhone: clear a notification on the phone too, answer and decline
       calls. To confirm on the watch.
 - [ ] Actions on a notification of other phones: dismiss, reply, mute an app.

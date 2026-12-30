@@ -139,6 +139,8 @@ request at a time. The result goes to `SandOS.Notify`, like any other.
 
 - A silent notification is listed without popping up. One changed on the phone
   changes in place, one cleared there goes, and its popup closes.
+- Every 15 minutes the watch checks that iOS still answers. If not, or after 6
+  hours without news, it subscribes again.
 - On connecting, iOS announces everything it has again. The watch takes only
   what came while it was away.
 - Select on a notification clears it on the phone too. A call has a screen of

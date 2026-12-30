@@ -11,6 +11,11 @@ defmodule SandOS.Ancs do
   On connecting, iOS tells of everything in its notification center again.
   Those are for the phone to show, except the ones that came while the watch
   was away: see `verdict/4`.
+
+  An iPhone may stop sending although it stays connected. So every 15 minutes
+  the watch asks for a notification that does not exist, to see whether it is
+  answered. If not, or after 6 hours without news, it asks anew to be sent
+  them. Both as in PebbleOS's own firmware.
   """
   use GenServer
 
@@ -24,6 +29,11 @@ defmodule SandOS.Ancs do
 
   # The notification asked about is gone. ATT error of the service.
   @invalid_parameter 0xA2
+
+  # In minutes, and the number of a notification that never exists.
+  @check_every 15
+  @silent_for 6 * 60
+  @no_uid <<0xFFFFFFFF::32>>
 
   # The clocks of phone and watch differ a little.
   @slack_s 60
@@ -67,6 +77,7 @@ defmodule SandOS.Ancs do
   @impl true
   def init(_) do
     :ok = :sandos_ancs.subscribe()
+    :ok = SandOS.Time.subscribe(:minute)
 
     {:ok,
      %{
@@ -78,11 +89,16 @@ defmodule SandOS.Ancs do
        # {uid, action}: these go first.
        actions: [],
        # The request in progress: {:notif, event}, {:app, event, attributes},
-       # {:action, uid}, or :dropped when the notification went meanwhile.
+       # {:action, uid}, :check, or :dropped when the notification went meanwhile.
        request: nil,
        timer: nil,
        names: %{},
-       told_denied: false
+       told_denied: false,
+       # Minutes since the last check, and since the phone last told anything;
+       # when it was last known to.
+       checked: 0,
+       silent: 0,
+       heard: nil
      }}
   end
 
@@ -105,7 +121,7 @@ defmodule SandOS.Ancs do
 
   def handle_info({:sandos_ancs, :listening, 0, _}, state) do
     IO.puts("sandos: iPhone notifications on")
-    {:noreply, %{state | listening: true}}
+    {:noreply, heard(%{state | listening: true})}
   end
 
   def handle_info({:sandos_ancs, :listening, status, _}, state) do
@@ -115,6 +131,8 @@ defmodule SandOS.Ancs do
 
   def handle_info({:sandos_ancs, :notification, _, data}, %{session: session} = state)
       when session != nil do
+    state = heard(state)
+
     case Codec.decode_event(data) do
       {:ok, %{event: :removed, uid: uid}} ->
         SandOS.Notify.delete({:ancs, session, uid})
@@ -140,6 +158,29 @@ defmodule SandOS.Ancs do
     end
   end
 
+  # Any answer will do: this one is an error.
+  def handle_info({:sandos_ancs, :notif_attrs, status, _}, %{request: :check} = state) when status >= 0,
+    do: {:noreply, finished(%{state | heard: :erlang.system_time(:second)})}
+
+  # Not even asked: the connection is on its way out.
+  def handle_info({:sandos_ancs, :notif_attrs, _, _}, %{request: :check} = state), do: {:noreply, finished(state)}
+
+  def handle_info({:sandos_time, :minute, _}, %{listening: true} = state) do
+    state = %{state | checked: state.checked + 1, silent: state.silent + 1}
+
+    cond do
+      state.silent >= @silent_for ->
+        {:noreply, listen_again(state)}
+
+      state.checked >= @check_every and state.request == nil ->
+        :ok = :sandos_ancs.get_notif(@no_uid)
+        {:noreply, request(%{state | checked: 0}, :check)}
+
+      true ->
+        {:noreply, state}
+    end
+  end
+
   def handle_info({:sandos_ancs, :app_attrs, status, data}, %{request: {:app, event, attrs}} = state) do
     name = if status == 0, do: Codec.decode_app_name(data)
     names = if map_size(state.names) >= @max_names, do: %{}, else: state.names
@@ -161,6 +202,7 @@ defmodule SandOS.Ancs do
   def handle_info({:timeout, timer, :request}, %{timer: timer} = state) do
     IO.puts("sandos: the iPhone did not answer")
     :sandos_ancs.cancel()
+    check? = state.request == :check
 
     # Better without the name of its app than not at all.
     case state.request do
@@ -168,10 +210,21 @@ defmodule SandOS.Ancs do
       _ -> :ok
     end
 
-    {:noreply, finished(state)}
+    state = finished(state)
+    {:noreply, if(check?, do: listen_again(state), else: state)}
   end
 
   def handle_info(_, state), do: {:noreply, state}
+
+  defp heard(state), do: %{state | silent: 0, heard: :erlang.system_time(:second)}
+
+  # The phone then tells of all it has, as on connecting: what came since it
+  # was last heard is news.
+  defp listen_again(state) do
+    IO.puts("sandos: asking the iPhone for its notifications again")
+    :ok = :sandos_ancs.listen_again()
+    %{state | lost: state.heard, checked: 0, silent: 0}
+  end
 
   # ---- Requests -------------------------------------------------------------
 

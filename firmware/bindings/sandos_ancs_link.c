@@ -188,7 +188,10 @@ void sandos_ancs_link_ask_found(void)
 
 static void listen_main(void *data)
 {
-    (void) data;
+    if (data) {
+        (void) pbl_bt_ancs_client_subscribe(&s_client, PBL_BT_ANCS_SOURCE_DATA, false);
+        (void) pbl_bt_ancs_client_subscribe(&s_client, PBL_BT_ANCS_SOURCE_NOTIFICATION, false);
+    }
     // The Data Source first, so that no answer is missed.
     int rc = pbl_bt_ancs_client_subscribe(&s_client, PBL_BT_ANCS_SOURCE_DATA, true);
     if (rc == 0) {
@@ -199,9 +202,9 @@ static void listen_main(void *data)
     }
 }
 
-void sandos_ancs_link_listen(void)
+void sandos_ancs_link_listen(bool again)
 {
-    pbl_pp_main_call(listen_main, NULL);
+    pbl_pp_main_call(listen_main, again ? &s_client : NULL);
 }
 
 static void get_notif_main(void *data)

@@ -111,4 +111,42 @@ defmodule SandOS.AncsTest do
     assert SandOS.Notify.View.time(now - 7200, now, -18_000) == "03:09"
     assert SandOS.Notify.View.time(now - 86_400, now, 0) == "Mon 28"
   end
+
+  # The callbacks, called here, with a stand-in for the binding.
+  @listening %{listening: true, checked: 0, silent: 0, heard: 100, lost: nil, request: nil, timer: nil, queue: [], actions: []}
+
+  defp minutes(state, n),
+    do: Enum.reduce(1..n, state, fn _, s -> Ancs.handle_info({:sandos_time, :minute, nil}, s) |> elem(1) end)
+
+  test "an iPhone that answers is asked every 15 minutes, and left alone" do
+    state = minutes(@listening, 14)
+    refute_received {:get_notif, _}
+    state = minutes(state, 1)
+    assert_received {:get_notif, <<0xFFFFFFFF::32>>}
+    {:noreply, state} = Ancs.handle_info({:sandos_ancs, :notif_attrs, 0xA2, <<0xFFFFFFFF::32>>}, state)
+    assert state.request == nil
+    assert state.heard > 100
+    refute_received :listen_again
+  end
+
+  test "one that does not answer is asked for its notifications again" do
+    state = minutes(@listening, 15)
+    {:noreply, state} = Ancs.handle_info({:timeout, state.timer, :request}, state)
+    assert_received :cancel
+    assert_received :listen_again
+    # What came since it was last heard is news.
+    assert %{lost: 100, request: nil, checked: 0} = state
+  end
+
+  test "so is one that was silent for six hours" do
+    answered = fn state ->
+      state = minutes(state, 15)
+      if state.request, do: elem(Ancs.handle_info({:sandos_ancs, :notif_attrs, 0xA2, <<0::32>>}, state), 1), else: state
+    end
+
+    state = Enum.reduce(1..23, @listening, fn _, s -> answered.(s) end)
+    refute_received :listen_again
+    assert %{silent: 0} = answered.(state)
+    assert_received :listen_again
+  end
 end

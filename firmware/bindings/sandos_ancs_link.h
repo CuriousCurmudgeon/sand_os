@@ -43,8 +43,8 @@ void sandos_ancs_link_rediscover(void);
 
 /** Tell SANDOS_ANCS_FOUND again, if the service is there. */
 void sandos_ancs_link_ask_found(void);
-/** Have the phone send its notifications. */
-void sandos_ancs_link_listen(void);
+/** Have the phone send its notifications. `again` tells it to stop first: it may have forgotten that it should. */
+void sandos_ancs_link_listen(bool again);
 /** Get what a notification says. One request at a time, this or one of the next two. */
 void sandos_ancs_link_get_notif(const uint8_t uid[SANDOS_ANCS_UID_SIZE]);
 /** Get the name of an app. */
