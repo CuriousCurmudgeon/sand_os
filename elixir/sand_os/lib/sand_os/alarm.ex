@@ -5,8 +5,8 @@ defmodule SandOS.Alarm do
   set them, `SandOS.Alarm.Ring` the one that shows when one rings.
 
   An alarm is `{id, {hour, minute}, days, on?}` with days one of `:once`,
-  `:daily`, `:weekdays`, `:weekends`, in local time. One that rings `:once` is
-  turned off when it does.
+  `:daily`, `:weekdays`, `:weekends` or a list of days, 1 for Monday to 7, in
+  local time. One that rings `:once` is turned off when it does.
 
   It vibrates until answered, for at most 5 minutes; then it snoozes by
   itself, three times. A ringing or snoozed alarm is kept in flash too, so
@@ -62,6 +62,18 @@ defmodule SandOS.Alarm do
   defp on_day?(days, day) when days in [:once, :daily], do: day > 0
   defp on_day?(:weekdays, day), do: weekday(day) <= 5
   defp on_day?(:weekends, day), do: weekday(day) > 5
+  defp on_day?(days, day) when is_list(days), do: weekday(day) in days
+
+  @doc "Chosen days, by their name if they have one."
+  def days([]), do: :once
+  def days(days) when is_list(days) do
+    case Enum.sort(days) do
+      [1, 2, 3, 4, 5, 6, 7] -> :daily
+      [1, 2, 3, 4, 5] -> :weekdays
+      [6, 7] -> :weekends
+      sorted -> sorted
+    end
+  end
 
   # 1 is Monday. Day 0 of the Gregorian count was a Saturday.
   defp weekday(day), do: rem(day + 5, 7) + 1

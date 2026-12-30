@@ -48,4 +48,28 @@ defmodule SandOS.AlarmTest do
     assert SandOS.UI.TimePicker.change({23, 0}, :hour, 1) == {0, 0}
     assert SandOS.UI.TimePicker.change({0, 0}, :minute, -1) == {0, 59}
   end
+
+  test "on chosen days" do
+    weekends = for day <- 1..7, Alarm.due?(alarm(:weekends), at(day, 7, 29), at(day, 7, 30)), do: day
+    assert weekends == for(day <- 1..7, Alarm.due?(alarm([7, 6]), at(day, 7, 29), at(day, 7, 30)), do: day)
+    [saturday, _] = weekends
+    monday = saturday + 2
+    assert Alarm.due?(alarm([1]), at(monday, 7, 29), at(monday, 7, 30))
+    refute Alarm.due?(alarm([1]), at(saturday, 7, 29), at(saturday, 7, 30))
+  end
+
+  test "days have a name" do
+    assert Alarm.days([]) == :once
+    assert Alarm.days([7, 6]) == :weekends
+    assert Alarm.days([5, 1, 3]) == [1, 3, 5]
+    assert Alarm.App.days_name([1, 3, 5]) == "Mo We Fr"
+    assert Alarm.App.days_name([3]) == "Wednesday"
+    assert Alarm.App.days_name([1, 2, 3, 6]) == "4 days"
+  end
+
+  test "what can be chosen, whatever it was" do
+    assert for(days <- [:once, :daily, :weekdays, :weekends, [1, 3]], do: Alarm.App.ring(days)) == [0, 1, 2, 3, 4]
+    # Choosing days starts from those it has.
+    for days <- [:once, :daily, :weekdays, :weekends, [1, 3]], do: assert(Alarm.days(Alarm.App.chosen(days)) == days)
+  end
 end

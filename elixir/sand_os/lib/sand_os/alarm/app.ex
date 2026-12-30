@@ -8,15 +8,25 @@ defmodule SandOS.Alarm.App do
   alias SandOS.UI.Menu
   alias SandOS.UI.TimePicker
 
-  @days [:once, :daily, :weekdays, :weekends]
+  @rings [:once, :daily, :weekdays, :weekends, :choose]
+  @names ~w(Monday Tuesday Wednesday Thursday Friday Saturday Sunday)
 
-  # :view is :list, {:alarm, alarm} or
+  # :view is :list, {:alarm, alarm}, {:rings, alarm} for when it rings,
+  # {:days, alarm} with its days as a list, or
   # {:time, alarm, picker}, where a new alarm has id nil.
   def init(_), do: {:ok, list(0)}
 
   defp list(selected), do: %{view: :list, alarms: SandOS.Alarm.list(), selected: selected}
 
   def handle_back(%{view: :list}), do: :close
+
+  def handle_back(%{view: {:rings, {id, _, _, _}}} = s), do: {:ok, alarm(s, id)}
+
+  def handle_back(%{view: {:days, {id, time, days, _}}} = s) do
+    # Days that were chosen are meant to ring.
+    SandOS.Alarm.save(id, time, SandOS.Alarm.days(days), true)
+    {:ok, alarm(s, id)}
+  end
 
   def handle_back(%{view: {:time, {id, _, _, _} = a, picker}} = s) do
     case TimePicker.back(picker) do
@@ -63,6 +73,23 @@ defmodule SandOS.Alarm.App do
     end
   end
 
+  defp select(%{view: {:rings, {id, time, days, on}}, selected: selected} = s) do
+    case Enum.at(@rings, selected) do
+      :choose ->
+        %{s | view: {:days, {id, time, chosen(days), on}}, selected: 0}
+
+      days ->
+        SandOS.Alarm.save(id, time, days, on)
+        alarm(s, id)
+    end
+  end
+
+  defp select(%{view: {:days, {id, time, days, on}}, selected: selected} = s) do
+    day = selected + 1
+    days = if day in days, do: List.delete(days, day), else: [day | days]
+    %{s | view: {:days, {id, time, days, on}}}
+  end
+
   defp select(%{view: {:alarm, {id, time, days, on}}, selected: selected} = s) do
     case selected do
       0 ->
@@ -70,8 +97,7 @@ defmodule SandOS.Alarm.App do
         %{alarm(s, id) | selected: 0}
 
       1 ->
-        SandOS.Alarm.save(id, time, next(days), on)
-        %{alarm(s, id) | selected: 1}
+        %{s | view: {:rings, {id, time, days, on}}, selected: ring(days)}
 
       2 ->
         %{s | view: {:time, {id, time, days, on}, TimePicker.new(time)}}
@@ -101,10 +127,16 @@ defmodule SandOS.Alarm.App do
     end
   end
 
-  defp next(days) do
-    index = Enum.find_index(@days, fn d -> d == days end)
-    Enum.at(@days, rem(index + 1, length(@days)))
-  end
+  @doc "The line of the choices that `days` are."
+  def ring(days) when is_list(days), do: length(@rings) - 1
+  def ring(days), do: Enum.find_index(@rings, fn d -> d == days end)
+
+  @doc "The days to start from in choosing them."
+  def chosen(days) when is_list(days), do: days
+  def chosen(:once), do: []
+  def chosen(:daily), do: [1, 2, 3, 4, 5, 6, 7]
+  def chosen(:weekdays), do: [1, 2, 3, 4, 5]
+  def chosen(:weekends), do: [6, 7]
 
   def render(%{view: {:time, _, picker}}), do: TimePicker.render(picker, SandOS.Display.size())
   def render(s), do: Menu.render(menu(s), SandOS.Display.size())
@@ -123,10 +155,37 @@ defmodule SandOS.Alarm.App do
     %{title: clock(time) <> if(on, do: "", else: "  Off"), items: items, selected: s.selected}
   end
 
-  defp days_name(:once), do: "Once"
-  defp days_name(:daily), do: "Every day"
-  defp days_name(:weekdays), do: "Weekdays"
-  defp days_name(:weekends), do: "Weekends"
+  defp menu(%{view: {:rings, {_, _, days, _}}} = s) do
+    items = for ring <- @rings, do: if(ring == :choose, do: choose_name(days), else: days_name(ring))
+    %{title: "Rings", items: items, selected: s.selected}
+  end
+
+  defp menu(%{view: {:days, {_, _, days, _}}} = s) do
+    items =
+      for {name, i} <- Enum.with_index(@names),
+          do: if((i + 1) in days, do: "+  ", else: "-  ") <> name
+
+    %{title: "Rings on", items: items, selected: s.selected}
+  end
+
+  defp choose_name(days) when is_list(days), do: "Days: " <> days_name(days)
+  defp choose_name(_), do: "Choose days"
+
+  @doc false
+  def days_name([day]), do: Enum.at(@names, day - 1)
+
+  def days_name(days) when is_list(days) do
+    if length(days) <= 3,
+      do: Enum.reduce(days, "", fn day, text -> text <> :binary.part(Enum.at(@names, day - 1), 0, 2) <> " " end) |> trim(),
+      else: Integer.to_string(length(days)) <> " days"
+  end
+
+  def days_name(:once), do: "Once"
+  def days_name(:daily), do: "Every day"
+  def days_name(:weekdays), do: "Weekdays"
+  def days_name(:weekends), do: "Weekends"
+
+  defp trim(text), do: :binary.part(text, 0, byte_size(text) - 1)
 
   defp clock({h, m}), do: SandOS.Time.clock_text({h, m, 0})
 end

@@ -62,7 +62,7 @@ def main():
         shot("time")
         watch.press("select", "select")
         shot("alarm")
-        watch.press("select", "back")
+        watch.press("select", "down", "select", "back")  # every day
         shot("list")
         watch.press("back")
 

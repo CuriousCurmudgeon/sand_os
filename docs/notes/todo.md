@@ -104,7 +104,8 @@ that are not among stock's: stopwatch, system information, Jira.
 - [ ] Music of other phones, by the Pebble protocol's music endpoint.
 - [x] **Alarms:** once, every day, weekdays, weekends; snooze. To confirm on the
       watch.
-- [ ] Alarms on chosen days, the smart alarm, and an alarm tone.
+- [x] Alarms on chosen days. To confirm on the watch.
+- [ ] The smart alarm, and an alarm tone.
 - [ ] **Timeline,** future and past, with pins, reminders and a peek at what is
       next on the watchface (Quick View).
 - [ ] **Weather,** from the phone.
