@@ -1,18 +1,25 @@
 defmodule SandOS.Notify do
   @moduledoc """
-  Notifications from the phone, newest first, at most 20 kept in memory. They
+  Notifications from the phone, newest first, at most 20. They
   come from the Pebble app (BlobDB's notification database, `SandOS.Phone`) or
   from iOS itself (`SandOS.Ancs`).
 
   A notification is a map: `:id`, `:timestamp`, `:attributes` (`:title`,
   `:subtitle`, `:body`, `:app`, ...) and `:actions`.
 
+  They are kept in flash, for after a restart.
+
   `subscribe/0` gets `{:sandos_notify, :removed, id}` and
   `{:sandos_notify, :changed, id, item}`, whose item may have a new id.
   """
   use GenServer
 
+  @compile {:no_warn_undefined, :sandos_storage}
+
   @max 20
+  @file_name "sandos-notify"
+  # Several in a row are one write.
+  @write_after_ms 5000
 
   def start_link(_), do: GenServer.start_link(__MODULE__, [], name: __MODULE__)
 
@@ -45,7 +52,7 @@ defmodule SandOS.Notify do
   def subscribe, do: GenServer.call(__MODULE__, {:subscribe, self()})
 
   @impl true
-  def init(_), do: {:ok, %{items: [], subs: []}}
+  def init(_), do: {:ok, %{items: load(), subs: [], write: nil}}
 
   @impl true
   def handle_call({:insert, item, how}, _from, state) do
@@ -78,7 +85,7 @@ defmodule SandOS.Notify do
         :ok
     end
 
-    {:reply, :ok, %{state | items: items}}
+    {:reply, :ok, changed(state, items)}
   end
 
   def handle_call({:delete, id}, _from, state) do
@@ -87,12 +94,12 @@ defmodule SandOS.Notify do
       tell(state, {:sandos_notify, :removed, id})
     end
 
-    {:reply, :ok, %{state | items: Enum.reject(state.items, fn i -> i.id == id end)}}
+    {:reply, :ok, changed(state, Enum.reject(state.items, fn i -> i.id == id end))}
   end
 
   def handle_call(:clear, _from, state) do
     for i <- state.items, do: tell(state, {:sandos_notify, :removed, i.id})
-    {:reply, :ok, %{state | items: []}}
+    {:reply, :ok, changed(state, [])}
   end
 
   def handle_call(:list, _from, state), do: {:reply, state.items, state}
@@ -109,7 +116,43 @@ defmodule SandOS.Notify do
   def handle_info({:DOWN, _, :process, pid, _}, state),
     do: {:noreply, %{state | subs: List.delete(state.subs, pid)}}
 
+  def handle_info(:write, state) do
+    case :sandos_storage.write_file(@file_name, :erlang.term_to_binary({1, to_keep(state.items)})) do
+      :ok -> :ok
+      {:error, errno} -> IO.puts("sandos: cannot keep the notifications (#{errno})")
+    end
+
+    {:noreply, %{state | write: nil}}
+  end
+
   def handle_info(_, state), do: {:noreply, state}
+
+  defp changed(%{items: items} = state, items), do: state
+
+  defp changed(state, items),
+    do: %{state | items: items, write: state.write || :erlang.send_after(@write_after_ms, self(), :write)}
+
+  defp load do
+    with {:ok, bin} <- :sandos_storage.read_file(@file_name),
+         {1, items} <- :erlang.binary_to_term(bin) do
+      items
+    else
+      _ -> []
+    end
+  end
+
+  @doc """
+  What of the notifications is worth keeping: a call is over by then, and the
+  connection an iPhone's belong to, by which it knows them, is gone.
+  """
+  def to_keep(items) do
+    for i <- items, not call?(i) do
+      case i do
+        %{id: {:ancs, _, uid}} -> Map.merge(i, %{id: {:ancs, :kept, {i.timestamp, uid}}, offers: []})
+        _ -> i
+      end
+    end
+  end
 
   defp tell(state, message), do: for(pid <- state.subs, do: send(pid, message))
 

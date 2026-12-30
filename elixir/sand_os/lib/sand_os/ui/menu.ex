@@ -2,7 +2,8 @@ defmodule SandOS.UI.Menu do
   @moduledoc """
   A vertical list menu: a title bar and rows, one highlighted, scrolled to
   keep it visible. Pure: `render/2` gives canvas commands, `move/3` the
-  new selection.
+  new selection. An item is its label, or `{label, value}` with the value at
+  the right.
 
       menu = %{title: "Apps", items: ["System", "Stopwatch"], selected: 0}
       SandOS.UI.Menu.render(menu, {200, 228})
@@ -46,7 +47,7 @@ defmodule SandOS.UI.Menu do
         selected? = i == selected
         bg = if selected?, do: Color.vivid_cerulean(), else: Color.white()
         fg = if selected?, do: Color.white(), else: Color.black()
-        [{:rect, 0, y, w, @row_h, bg}, {:text, 10, y + 6, label, :gothic_24_bold, fg}]
+        [{:rect, 0, y, w, @row_h, bg} | row(label, y, w, fg)]
       end)
 
     scroll =
@@ -60,4 +61,10 @@ defmodule SandOS.UI.Menu do
 
     header ++ body ++ scroll
   end
+
+  defp row({label, value}, y, w, fg) do
+    row(label, y, w, fg) ++ [{:text, 10, y + 10, w - 18, value, :gothic_18, fg, :right}]
+  end
+
+  defp row(label, y, _w, fg), do: [{:text, 10, y + 6, label, :gothic_24_bold, fg}]
 end

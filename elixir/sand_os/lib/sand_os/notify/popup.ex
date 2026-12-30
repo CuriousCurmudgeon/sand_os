@@ -2,12 +2,15 @@ defmodule SandOS.Notify.Popup do
   @moduledoc """
   Shows the newest notification. Down scrolls; back closes, and so does
   clearing the notification on the phone. Select is done with it: it is
-  cleared, on an iPhone too.
+  cleared, on an iPhone too. Left alone it closes after 3 minutes, as stock's.
   """
   use SandOS.App, name: "Notification", popup: 1
 
+  @close_after_ms 180_000
+
   def init(_) do
     :ok = SandOS.Notify.subscribe()
+    :erlang.send_after(@close_after_ms, self(), :close)
 
     case SandOS.Notify.list() do
       [item | _] -> {:ok, %{item: item, scroll: 0}}
@@ -17,6 +20,7 @@ defmodule SandOS.Notify.Popup do
 
   def handle_info({:sandos_notify, :removed, id}, %{item: %{id: id}} = s), do: {:close, s}
   def handle_info({:sandos_notify, :changed, id, item}, %{item: %{id: id}} = s), do: {:ok, %{s | item: item}}
+  def handle_info(:close, s), do: {:close, s}
   def handle_info(_, s), do: {:ok, s}
 
   def handle_input({:button, :down, :pressed}, s), do: {:ok, %{s | scroll: s.scroll + 1}}

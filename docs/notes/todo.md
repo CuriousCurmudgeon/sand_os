@@ -84,8 +84,10 @@ order: the first one is what most of the others need.
 - [ ] Actions on a notification of other phones: dismiss, reply, mute an app.
       Needs the timeline action endpoint.
 - [ ] Canned, emoji and dictated replies.
-- [ ] Notifications as stock shows them: app icons and colours, images, time,
-      grouping by sender, timeout, kept across reboots, clear all.
+- [x] Notifications: when they came, clear all, closing by themselves, kept
+      across reboots. To confirm on the watch.
+- [ ] Notifications as stock shows them: app icons and colours, images,
+      grouping by sender.
 - [ ] Phone calls of other phones: who calls, accept, decline.
 - [ ] Hands-free calls over Bluetooth Classic, with sound on the watch, and the
       phone's contacts.

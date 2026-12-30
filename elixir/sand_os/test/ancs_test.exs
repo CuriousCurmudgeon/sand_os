@@ -90,4 +90,23 @@ defmodule SandOS.AncsTest do
     assert texts.(call) == ["Phone", "Mum", "Down: decline"]
     assert "Up: answer" in texts.(%{call | offers: [:positive, :negative]})
   end
+
+  test "what is kept for after a restart" do
+    item = %{id: {:ancs, make_ref(), <<1>>}, timestamp: 5, attributes: %{title: "Alice"}, actions: [], offers: [:negative]}
+    call = Map.merge(item, %{id: {:ancs, make_ref(), <<2>>}, category: :incoming_call})
+    pebble = %{id: <<3>>, timestamp: 4, attributes: %{title: "Bob"}, actions: []}
+    assert [kept, ^pebble] = Notify.to_keep([call, item, pebble])
+    # The phone's own, once it connects again, takes its place.
+    assert Notify.offers(kept) == []
+    assert Notify.put([kept], item, :known) == {[item], {:changed, kept.id}}
+  end
+
+  test "when it came" do
+    now = 1_798_538_976
+    assert SandOS.Notify.View.time(now, now, 0) == "now"
+    assert SandOS.Notify.View.time(now - 300, now, 0) == "5 min"
+    assert SandOS.Notify.View.time(now - 7200, now, 0) == "08:09"
+    assert SandOS.Notify.View.time(now - 7200, now, -18_000) == "03:09"
+    assert SandOS.Notify.View.time(now - 86_400, now, 0) == "Mon 28"
+  end
 end

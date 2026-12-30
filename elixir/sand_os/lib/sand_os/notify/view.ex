@@ -27,6 +27,22 @@ defmodule SandOS.Notify.View do
     header ++ Enum.reverse(body_cmds)
   end
 
+  @doc """
+  When it came, in a word: `"now"`, `"5 min"`, today's `"14:05"`, else
+  `"Mon 28"`. Both times in UTC seconds, `offset` the local time's.
+  """
+  def time(timestamp, now, offset) do
+    {today, _} = SandOS.Time.to_local(now, offset)
+    {{_, _, d} = date, {h, m, _}} = SandOS.Time.to_local(timestamp, offset)
+
+    cond do
+      now - timestamp in 0..59 -> "now"
+      now - timestamp in 60..3599 -> Integer.to_string(div(now - timestamp, 60)) <> " min"
+      date == today -> SandOS.UI.two_digits(h) <> ":" <> SandOS.UI.two_digits(m)
+      true -> :binary.part(SandOS.Time.day_name(date), 0, 3) <> " " <> Integer.to_string(d)
+    end
+  end
+
   @doc "Splits text into lines that fit `width` pixels in `font`, at spaces."
   def wrap("", _font, _width), do: []
 
