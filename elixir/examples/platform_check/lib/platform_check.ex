@@ -1,6 +1,6 @@
 defmodule PlatformCheck do
   @moduledoc """
-  M2 platform checks, run on the watch (or the emulator) as the whole
+  Platform checks, run on the watch (or the emulator) as the whole
   system: wall clock ticks from a kernel work queue, timers, 10,000 spawned
   processes and the VM heap coming back to its baseline.
 

@@ -1,69 +1,119 @@
 # <img src="art/icon.png" width="48" alt=""> SandOS
 
-An Elixir watch OS for the Pebble Time 2: [AtomVM](https://github.com/atomvm/AtomVM)
-running as the application on [PebbleOS](https://github.com/coredevices/PebbleOS)'s
-kernel and drivers. Sand is what lies between a pebble and an atom. It replaces the stock watch firmware, with the UI,
-apps and services written in Elixir.
+PebbleOS + AtomVM = SandOS, a watch OS for the Pebble Time 2, written in Elixir.
 
-Unofficial: not made or endorsed by Core Devices, the makers of the watch.
-Flashing it is at your own risk.
+SandOS replaces the watch's stock firmware. The watchfaces, the launcher, the
+apps and the services behind them are Elixir processes under a supervisor,
+running on [AtomVM](https://github.com/atomvm/AtomVM). Below that are the
+kernel, drivers and Bluetooth stack of
+[PebbleOS](https://github.com/coredevices/PebbleOS), unmodified.
 
-Status: working in the emulator (`qemu_pebble/m33`); first boots on a watch
-([what works there](docs/hardware.md#seen-on-the-dev-watch)). See
-[SPEC.md](SPEC.md) and [docs/building.md](docs/building.md).
+![Loading screen](docs/images/loading.gif) ![Digital watchface](docs/images/watchface_digital.png) ![Notification](docs/images/notification.png) ![System app](docs/images/app_sysinfo.png)
 
-| Milestone | State |
-|---|---|
-| M0 baseline | done |
-| M1 AtomVM boots on PebbleOS | done |
-| M2 platform completeness | done: AtomVM's erlang_tests pass (458, 0 leaks), cross-thread events, 10k-process check |
-| M3 real hardware | builds for `obelix@pvt` and fits; bootloader handshake and reset-to-recovery done. Boots on a dev watch: read [docs/hardware.md](docs/hardware.md) first. |
-| M4 display, input, time | in the emulator: canvas with PebbleOS fonts, Elixir system tree, digital watchface, second screen |
-| M5 system services | in the emulator: backlight, vibration, battery, settings across reboots, shake |
-| M6 phone link | in the emulator, over Bluetooth with virtual phones (`tools/bt-check.py`: pairing, bonds, PPoGATT) and over console frames: ping, versions, time |
-| M7 app model | in the emulator: launcher, 2 watchfaces, 3 apps, crash isolation, per-app heap limit |
-| M8 notifications | in the emulator: BlobDB notifications, popup, list, dismiss |
-| M9 installable apps | in the emulator: `tools/sandos-app.sh` builds a pack, `tools/sandos-install.py` sends it over Put Bytes, it shows up in the launcher and survives reboots. Packs are loaded into RAM for now (PFS cannot map files; see docs/hardware.md). |
-| M10 daily driver | needs hardware |
+> **Unofficial and experimental.** Not made or endorsed by Core Devices, the
+> makers of the watch. It replaces your firmware, at your own risk: read
+> [docs/flashing.md](docs/flashing.md) first. There are no builds to download;
+> [docs/licensing.md](docs/licensing.md) says why.
 
-![Loading screen](docs/images/loading.gif) ![Digital watchface](docs/images/watchface_digital.png) ![System app](docs/images/app_sysinfo.png) ![Notification](docs/images/notification.png)
+## What works
 
-![Launcher, analog watchface, crash test](docs/images/m7_flow.png)
+On a Pebble Time 2:
 
-How it fits together: [docs/architecture.md](docs/architecture.md).
-Work log and to-do list: [docs/notes](docs/notes/README.md).
-`../atomvm` must be on branch `pebble_atomvm`: see
-[docs/atomvm-patches.md](docs/atomvm-patches.md).
+- Buttons, touch, backlight, vibration, waking the backlight with a shake,
+  charging and the battery percentage.
+- Two watchfaces, a launcher and a few apps. An app that crashes, or uses too
+  much memory, closes; the watch carries on.
+- Pairing with the Pebble app on an iPhone, which sets the clock, and
+  reconnecting to it.
+- Deep sleep. Battery life is still being measured.
 
-Quick start (after [docs/building.md](docs/building.md)):
+In the emulator, not yet confirmed on a watch:
+
+- Notifications sent over the Pebble protocol. An iPhone sends its own another
+  way, which SandOS doesn't support yet.
+- Installing apps over the phone link, without flashing the firmware again.
+
+Alarms, music, a settings app and much else are missing: the
+[to-do list](docs/notes/todo.md) compares SandOS with stock. It doesn't run
+existing Pebble apps, and has no health tracking.
+
+## An app
+
+A module with a state and a function that draws it. This watchface is
+[`big_seconds`](elixir/examples/big_seconds), shortened:
+
+```elixir
+defmodule BigSeconds do
+  use SandOS.App, type: :watchface, name: "Big Seconds"
+
+  alias SandOS.UI.Color
+
+  def init(_) do
+    :ok = SandOS.Time.subscribe(:second)
+    {:ok, SandOS.Time.now()}
+  end
+
+  def handle_info({:sandos_time, :second, now}, _), do: {:ok, now}
+  def handle_info(_, now), do: {:ok, now}
+
+  def render({_date, {_h, _m, s}}) do
+    {w, _} = SandOS.Display.size()
+
+    [
+      {:fill, Color.islamic_green()},
+      {:text, 0, 70, w, Integer.to_string(s), :leco_60_numbers_am_pm, Color.yellow(), :center}
+    ]
+  end
+end
+```
+
+![Analog watchface, crash test, the watchface again, launcher](docs/images/apps.png)
+
+## Try it in the emulator
+
+No watch needed. Set up the toolchain and the two checkouts next to this one
+([docs/building.md](docs/building.md)), then:
 
 ```shell
 . tools/env.sh
-tools/run-elixir.sh Watch elixir/watch 10        # the watch, headless
-SHOTS=5 KEYS=3:select tools/run-elixir.sh Watch elixir/watch 6   # with a screenshot
-tools/run-erlang-tests.sh                        # AtomVM's test suite on the emulator
-(cd elixir/sand_os && mix test)                      # host tests
+tools/run-elixir.sh Watch elixir/watch 10       # build it, run it for 10 s
+SHOTS=5 KEYS=3:select tools/run-elixir.sh Watch elixir/watch 6
+                                                # press Select, take a screenshot
+```
 
-# Play the phone: ping, versions, time, a notification; then install an app
+Play the phone: send a notification, then install the watchface above.
+
+```shell
 CONSOLE_PORT=23456 tools/qemu-headless.sh build/qemu_watch 30 &
 tools/pp-check.py localhost:23456
 tools/sandos-app.sh elixir/examples/big_seconds BigSeconds
 tools/sandos-install.py build/apps/Elixir.BigSeconds.avm localhost:23456
 ```
 
-## Layout
+The unit tests run on the computer: `(cd elixir/sand_os && mix test)`.
 
-This repo expects its sibling checkouts:
+## Finding your way
 
-```
-dev/
-├── sand_os/         this repo (spec, firmware, Elixir system and apps, tools)
-├── pebbleos/        coredevices/PebbleOS
-└── atomvm/          atomvm/AtomVM
-```
+| | |
+|---|---|
+| `elixir/sand_os` | The system: services, app model, phone protocol |
+| `elixir/apps` | Built-in watchfaces and apps |
+| `elixir/watch` | What goes into the firmware |
+| `elixir/examples` | Small programs, and an app to install |
+| `firmware` | The C below: AtomVM's port to PebbleOS, and the bindings to its drivers |
+| `tools` | Building, running, testing, flashing |
+
+| | |
+|---|---|
+| [design.md](docs/design.md) | What SandOS is for, and why it is built this way |
+| [architecture.md](docs/architecture.md) | How the code fits together, and the tests |
+| [building.md](docs/building.md) | From a fresh machine to the emulator |
+| [hardware.md](docs/hardware.md) | The Pebble Time 2: memory, flash, bootloader, hazards |
+| [flashing.md](docs/flashing.md) | Putting it on a watch, and going back to stock |
+| [atomvm-patches.md](docs/atomvm-patches.md) | Our changes to AtomVM |
+| [notes](docs/notes/README.md) | Work log and to-do list |
 
 ## License
 
 Apache-2.0: see [LICENSE](LICENSE) and [NOTICE](NOTICE). Built firmware contains
-parts under other licences, and should not be published yet: see
-[docs/licensing.md](docs/licensing.md).
+parts under other licences: see [docs/licensing.md](docs/licensing.md).

@@ -1,7 +1,7 @@
 # Building
 
 How to go from a fresh Ubuntu 26.04 machine to PebbleOS samples and
-SandOS running in the emulator. Recorded during M0 (2026-11-27).
+SandOS running in the emulator.
 
 ## 1. System packages (sudo)
 
@@ -19,7 +19,7 @@ This is PebbleOS's list (`../pebbleos/docs/getting_started/index.md`) minus
 
 ## 2. Languages via asdf
 
-`~/.tool-versions` (versions used for M0):
+`~/.tool-versions` (the versions we use):
 
 ```
 erlang 28.4.1
@@ -37,14 +37,17 @@ rebar 3.28.0
 dev/
 ├── sand_os/         this repo
 ├── pebbleos/        https://github.com/coredevices/PebbleOS
-└── atomvm/          https://github.com/atomvm/AtomVM
+└── atomvm/          https://github.com/CuriousCurmudgeon/AtomVM (our fork)
 ```
 
 ```shell
-git -C ../pebbleos fetch --unshallow
-git -C ../pebbleos submodule update --init --recursive --depth 1
-git -C ../atomvm fetch --unshallow
+git clone --recurse-submodules --shallow-submodules https://github.com/coredevices/PebbleOS pebbleos
+git clone -b pebble_atomvm https://github.com/CuriousCurmudgeon/AtomVM atomvm
 ```
+
+AtomVM has to be our fork's branch `pebble_atomvm`, until
+[our changes](atomvm-patches.md) are upstream. PebbleOS moves fast: if its
+`main` doesn't build, `70b6c051b` (2026-12-26) is the commit we last used.
 
 ## 4. PebbleOS SDK (ARM toolchain, QEMU, sftool)
 
@@ -79,9 +82,9 @@ Every shell:
 It sources the newest SDK's `env.sh`, activates `../pebbleos/.venv` and
 exports `PEBBLEOS_BASE` and `ATOMVM_BASE`.
 
-## 7. Baseline checks (M0)
+## 7. Check the toolchain
 
-### PebbleOS samples
+### PebbleOS samples (optional)
 
 From `../pebbleos`, each with its own build directory:
 
@@ -96,21 +99,13 @@ pbl configure -b build-native --board native_emery samples/hello_world && pbl bu
 runs use `tools/qemu-headless.sh <build-dir> [seconds]`, which captures the
 UARTs to `<build-dir>/qemu-out/` and prints them. The console is UART3.
 
-Results at M0 (PebbleOS `94e3d98`):
-
-| Sample | Board | Result |
-|---|---|---|
-| `hello_world` | `qemu_emery` | `Hello World! qemu_emery` |
-| `third_party/lvgl/hello_world` | `qemu_emery` | `lvgl: 9.6.0, showing for 5 s` / `Sample done` |
-| `subsys/pp/gatt` | `qemu_emery` | `pp_gatt: advertising as PebbleOS` |
-| `hello_world` | `native_emery` | `Hello World! native_emery` |
-| `third_party/lvgl/hello_world` | `native_emery` | builds |
-
 `native_emery` runs as a host process: `SDL_VIDEODRIVER=dummy
 build-native/pebbleos > out.txt` works headless. Its stdout is
 block-buffered when not a terminal.
 
-### AtomVM generic_unix
+### AtomVM
+
+Needed: the firmware takes its libraries and `packbeam` from this build.
 
 ```shell
 cd ../atomvm && mkdir -p build && cd build
@@ -121,7 +116,7 @@ cmake .. -G Ninja && ninja
 This also produces `libs/atomvmlib.avm` (estdlib, eavmlib, …) and the
 `packbeam` escript used to build our packs.
 
-## 8. SandOS firmware (M1)
+## 8. SandOS firmware
 
 Build the system pack from Elixir, then the firmware, then run it:
 
@@ -151,21 +146,14 @@ compile`). Their beams go into the pack ahead of AtomVM's `exavmlib`
 (the Elixir stdlib on AtomVM), `estdlib` and `eavmlib`. Protocols are not
 consolidated (`consolidate_protocols: false`).
 
-Results at M1 (`qemu_emery`):
+`hello` prints a few lines, among them:
 
 ```
-sandos: AtomVM 0.8.0-dev on PebbleOS qemu_emery
 sandos: system pack 424456 bytes, starting Elixir.Hello.beam
 hello from Elixir on pebbleos
-sum of squares 1..10 = 385
-slept 251 ms
-odd squares: [1, 9, 25]
 hello done
 ```
 
-| | |
-|---|---|
-| Flash | 740 KB total: ~305 KB PebbleOS + libAtomVM, 424 KB pack (exavmlib 191 KB, estdlib 214 KB) |
-| Static RAM | 22 KB |
-| Kernel heap | 128 KiB (its maximum), 24 B used |
-| VM heap | 317 KiB (`CONFIG_SANDOS_VM_HEAP_SIZE` = 320 KiB minus TLSF overhead); hello peaks at 44 KB |
+`tools/run-elixir.sh` does all of this in one go, see
+[architecture.md](architecture.md#tests-and-tools). To play the phone over
+Bluetooth, see [Bluetooth](architecture.md#bluetooth).

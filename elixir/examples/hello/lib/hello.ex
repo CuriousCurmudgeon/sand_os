@@ -1,6 +1,6 @@
 defmodule Hello do
   @moduledoc """
-  M1 smoke test: prints, spawns, sends messages and sleeps on a timer.
+  Smoke test: prints, spawns, sends messages and sleeps on a timer.
   """
 
   @compile {:no_warn_undefined, :atomvm}

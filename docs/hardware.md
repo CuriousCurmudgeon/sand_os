@@ -1,8 +1,20 @@
 # Pebble Time 2 (obelix): fit, flash layout, flashing and recovery
 
-What we know before running on a real watch, from building for `obelix@pvt`
-and reading PebbleOS and the stock bootloader's source, and what the first
-flashes showed. Read this before flashing a watch.
+What we know from building for `obelix@pvt`, from the source of PebbleOS and
+the stock bootloader, and from the dev watch. Read this before flashing a
+watch.
+
+## The watch
+
+PebbleOS calls the board `obelix@pvt` and the platform `emery`.
+
+| | |
+|---|---|
+| Chip | SiFli SF32LB52J: Cortex-M33-class core with FPU, 240 MHz. A second core runs the Bluetooth controller, reached through a mailbox. |
+| Memory | 512 KiB SRAM, external RAM (off by default), 32 MiB flash that code runs from |
+| Display | 200×228, 64 colours, memory-in-pixel, touch (CST816) |
+| Sensors | LSM6DSO motion, MMC5603NJ magnetometer, W1160 light, GH3x2x heart rate |
+| Other | 4 buttons, AW86225 vibration, microphone, speaker, nPM1300 power and charging |
 
 ## Seen on the dev watch
 
@@ -46,8 +58,9 @@ Second flash, the same day, with the Hardware test app
   the fuel gauge library PebbleOS's own firmware uses (`bindings/gauge.c`),
   and no longer jumps on the watch.
 - A night on a desk took about 160 mV, by the battery's model some 16 % in
-  12 hours: roughly 2 mA, where stock expects 0.13. Not explained yet; the
-  Hardware test app's Sleep log is there to find out.
+  12 hours: roughly 2 mA, where stock expects 0.13. The Bluetooth core kept
+  waking the chip; fixed on 2026-12-29 ([notes](notes/2026-12-29.md)), with
+  the battery life still to be measured.
 - The battery voltage moves with the load: 4100 mV, later 4169 mV with no
   charge in between. Compare readings taken with the backlight off.
 
@@ -108,7 +121,7 @@ There is room. Two caveats:
   VM runs. Its size is read from the chip at boot. This can be prototyped in
   the emulator; the power cost needs hardware.
 
-## Flash layout (Q1)
+## Flash layout
 
 The stock layout (PebbleOS's `pebble/apps/normal/boards/flash-32m.dtsi`, copied into
 `firmware/boards/obelix.overlay`), with what each partition is to us:

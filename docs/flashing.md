@@ -2,9 +2,8 @@
 
 How to put our firmware on the dev watch and take it off again, without a
 programmer, through the Pebble app on the iPhone. Background (flash layout,
-bootloader, hazards) is in [hardware.md](hardware.md). Nothing here has run
-on a watch yet: the first session is the rehearsal in [Before the first
-flash](#before-the-first-flash).
+bootloader, hazards) is in [hardware.md](hardware.md). With a new watch, start
+with the rehearsal in [Before the first flash](#before-the-first-flash).
 
 **Never on the primary watch.** It is paired with the same iPhone. Turn its
 Bluetooth off (Airplane Mode on the watch) for every session below, and the

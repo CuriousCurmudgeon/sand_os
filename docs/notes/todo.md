@@ -1,7 +1,7 @@
 # To do
 
-What to do next, in order. The milestones and their goals are in
-[SPEC.md](../../SPEC.md#5-milestones). A finished item is ticked and moves to
+What to do next, in order. What it is all for is in
+[design.md](../design.md#goals). A finished item is ticked and moves to
 Done with its commit and date; what we learned goes on that day's page.
 
 ## Now
@@ -22,7 +22,7 @@ Done with its commit and date; what we learned goes on that day's page.
 
 - [ ] Install over Bluetooth from our own firmware, without going through the
       recovery firmware first.
-- [ ] Notifications from the phone, for a full day (M8). From an iPhone they
+- [ ] Notifications from the phone, for a full day. From an iPhone they
       need ANCS, see [Parity](#phone-and-notifications).
 - [ ] Lower `CONFIG_SANDOS_IDLE_CURRENT_UA` once the drain is fixed.
 - [ ] Make the `tools/pt2` scripts give up with a message when the phone does
@@ -36,7 +36,10 @@ Done with its commit and date; what we learned goes on that day's page.
 - [ ] Scroll the app list by touch.
 - [ ] Rehearse the bootloader's own way into recovery (Back + Up + Select while
       booting) on the watch.
-- [ ] Run app packs from flash instead of loading them into RAM (SPEC Q1).
+- [ ] Run app packs from flash instead of loading them into RAM
+      ([hardware.md](../hardware.md#flash-layout)).
+- [ ] Tell Core Devices about the project, with the font question and what we
+      found in PebbleOS.
 - [ ] Send our AtomVM changes upstream
       ([atomvm-patches.md](../atomvm-patches.md)).
 - [ ] Before giving anyone a build: replace the fonts with openly licensed
@@ -102,7 +105,7 @@ that are not among stock's: stopwatch, system information, Jira.
 - [ ] **Watchfaces:** a chooser of its own; ours are at the end of the launcher.
 - [ ] **Send Text.**
 - [ ] Watchfaces like stock's TicToc and Kickstart, without the health data.
-- [ ] Battery on the watchface (M5).
+- [ ] Battery on the watchface.
 - [ ] Launcher: icons, app glances, the order chosen on the phone.
 - [ ] Quick launch: hold or tap a button on the watchface to open an app, with
       its setup.
@@ -126,7 +129,7 @@ that are not among stock's: stopwatch, system information, Jira.
 
 ### Hardware and system
 
-- [ ] Light sensor: backlight only when it is dark (M5), and brightness that
+- [ ] Light sensor: backlight only when it is dark, and brightness that
       follows the light.
 - [ ] Speaker: alarm tones and notification sounds.
 - [ ] Microphone: dictation through the phone.
@@ -137,11 +140,11 @@ that are not among stock's: stopwatch, system information, Jira.
 - [ ] Doing less while the watch lies still.
 - [ ] Crashes: core dumps kept and sent to the phone.
 - [ ] Touch throughout: scrolling, swipes and taps, with haptics.
-- [ ] Battery life of at least 7 days (M10).
+- [ ] Battery life of at least 7 days.
 
 ### Out of scope
 
-Decided on 2026-12-29, as [SPEC.md](../../SPEC.md#non-goals) has it. To look at
+Decided on 2026-12-29, see [design.md](../design.md#out-of-scope). To look at
 again later.
 
 - Health: steps, sleep, heart rate, SpO2, workouts, and stock's Health and
@@ -190,8 +193,8 @@ It no longer jumps when the charger is connected.
 
 ### Bluetooth
 
-Works on the watch with the Pebble iOS app, which accepts our firmware (SPEC
-Q3) once it gets the case's colour, the running app, the recovery firmware's
+Works on the watch with the Pebble iOS app, which accepts our firmware
+once it gets the case's colour, the running app, the recovery firmware's
 version and our slot. Open: what it costs in power, and whether the app starts
 updates by itself with automatic updates on: it should not, by its source.
 

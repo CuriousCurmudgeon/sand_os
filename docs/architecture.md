@@ -1,7 +1,7 @@
-# Architecture, as built
+# Architecture
 
-What exists, how the pieces connect, and where to look. The design and its
-reasons are in [SPEC.md](../SPEC.md). This page describes the code.
+What exists, how the pieces connect, and where to look. The goals, and the
+reasons for the design, are in [design.md](design.md).
 
 ```
 ┌─────────────────────────── Elixir (elixir/) ─────────────────────────────────┐
