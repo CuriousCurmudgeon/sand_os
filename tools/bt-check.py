@@ -36,6 +36,7 @@ from harness.connections import start_protocol  # noqa: E402
 from libpebble2.protocol.system import (Ping, PingPong, SetUTC, TimeMessage,  # noqa: E402
                                         WatchVersion, WatchVersionRequest)
 from libpebble2.services.notifications import Notifications  # noqa: E402
+from libpebble2.services.screenshot import Screenshot  # noqa: E402
 
 KEYS = {"up": "up", "down": "down", "select": "right", "back": "left"}
 PAIRING_NOT_SUPPORTED = 5  # SMP
@@ -224,6 +225,10 @@ def check_protocol(check, watch, phone, what):
     try:
         watch.wait("sandos: notification from Alice", 5, since)
         check(f"{what}: notification", True)
+        started = time.time()
+        rows = Screenshot(pebble).grab_image()
+        check(f"{what}: screenshot", len(rows) == 228 and len(set(map(bytes, rows))) > 5,
+              f"{time.time() - started:.1f} s")
     except TimeoutError as e:
         check(f"{what}: notification", False, str(e))
 

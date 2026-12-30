@@ -652,9 +652,34 @@ static term nif_font_height(Context *ctx, int argc, term argv[])
     return term_from_int(font->max_height);
 }
 
+// A copy of the frame, one byte per pixel, as PebbleOS's screenshots have
+// them: ARGB2222.
+static term nif_pixels(Context *ctx, int argc, term argv[])
+{
+    UNUSED(argc);
+    UNUSED(argv);
+    size_t size = (size_t) s_w * s_h;
+    if (UNLIKELY(memory_ensure_free(ctx, term_binary_heap_size(size)) != MEMORY_GC_OK)) {
+        RAISE_ERROR(OUT_OF_MEMORY_ATOM);
+    }
+    term bin = term_create_uninitialized_binary(size, &ctx->heap, ctx->global);
+    if (UNLIKELY(term_is_invalid_term(bin))) {
+        RAISE_ERROR(OUT_OF_MEMORY_ATOM);
+    }
+    uint8_t *out = (uint8_t *) term_binary_data(bin);
+    for (int y = 0; y < s_h; y++) {
+        const uint8_t *row = &s_fb.data[y * s_fb.pitch];
+        for (int x = 0; x < s_w; x++) {
+            *out++ = row[x] | 0xC0;
+        }
+    }
+    return bin;
+}
+
 static const struct Nif info_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_info };
 static const struct Nif render_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_render };
 static const struct Nif flush_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_flush };
+static const struct Nif pixels_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_pixels };
 static const struct Nif text_width_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_text_width };
 static const struct Nif font_height_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_font_height };
 
@@ -672,6 +697,9 @@ const struct Nif *sandos_display_get_nif(const char *name)
     }
     if (strcmp(name, "flush/0") == 0) {
         return &flush_nif;
+    }
+    if (strcmp(name, "pixels/0") == 0) {
+        return &pixels_nif;
     }
     if (strcmp(name, "text_width/2") == 0) {
         return &text_width_nif;

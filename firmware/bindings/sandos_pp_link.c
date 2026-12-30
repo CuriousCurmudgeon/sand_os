@@ -65,6 +65,7 @@ FORWARD(0x0034) // app run state
 FORWARD(0x07d1) // ping
 FORWARD(0x07d3) // reset
 FORWARD(0x1389) // factory registry
+FORWARD(0x1f40) // screenshot
 FORWARD(0xb1db) // blob db
 FORWARD(0xbeef) // put bytes
 
@@ -109,4 +110,20 @@ int sandos_pp_link_send(uint16_t endpoint, const uint8_t *data, size_t length)
         return -ENOTCONN;
     }
     return pbl_pp_send(session, endpoint, data, length, SEND_TIMEOUT_MS);
+}
+
+int sandos_pp_link_send_bulk(uint16_t endpoint, const uint8_t *data, size_t length)
+{
+    struct pbl_pp_session *session = pbl_pp_session_get_system();
+    if (!session) {
+        return -ENOTCONN;
+    }
+    struct pbl_pp_send_buffer *sb = pbl_pp_send_buffer_begin_bulk(session, endpoint, length, 0);
+    if (!sb) {
+        size_t max = pbl_pp_send_buffer_max_payload(session);
+        return max == 0 ? -ENOTCONN : length > max ? -EMSGSIZE : -EAGAIN;
+    }
+    pbl_pp_send_buffer_write(sb, data, length);
+    pbl_pp_send_buffer_end(sb);
+    return 0;
 }

@@ -31,4 +31,10 @@ void sandos_pp_link_start(sandos_pp_link_cb_t cb);
 /** Queue a message on the system session. 0 or a negative errno. */
 int sandos_pp_link_send(uint16_t endpoint, const uint8_t *data, size_t length);
 
+/**
+ * As sandos_pp_link_send(), for one message of many: without waiting for room
+ * (-EAGAIN: try again later) and leaving room for other messages.
+ */
+int sandos_pp_link_send_bulk(uint16_t endpoint, const uint8_t *data, size_t length);
+
 #endif

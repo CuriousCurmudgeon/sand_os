@@ -104,6 +104,20 @@ defmodule SandOS.Phone.BlobDBTest do
     assert Codec.decode_timeline_item(<<1, 2, 3>>) == :error
   end
 
+  test "a screenshot, as libpebble2 reads it" do
+    assert Codec.decode(0x1F40, <<0>>) == :screenshot_request
+
+    assert Codec.encode({:screenshot, {200, 228}, "pixels"}) ==
+             {0x1F40, <<0, 0, 0, 0, 2, 0, 0, 0, 200, 0, 0, 0, 228, "pixels">>}
+
+    assert {0x1F40, <<3, _::binary-size(12)>>} = Codec.encode({:screenshot_error, :busy})
+
+    pixels = :binary.copy(<<1, 2, 3, 4>>, 11_400)
+    chunks = SandOS.Phone.Screenshot.chunks(pixels)
+    assert length(chunks) == 46
+    assert IO.iodata_to_binary(chunks) == pixels
+  end
+
   test "reset commands, as libpebble2 numbers them" do
     assert Codec.decode(0x07D3, <<0x00>>) == {:reset, :reset}
     assert Codec.decode(0x07D3, <<0xFF>>) == {:reset, :prf}

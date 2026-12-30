@@ -90,7 +90,9 @@ order: the first one is what most of the others need.
       for 25 seconds. To confirm on the watch.
 - [ ] Our own watchfaces and apps in the phone app: listing, ordering and
       starting them.
-- [ ] Endpoints for the phone app's tools: screenshots, app and system logs,
+- [x] Screenshots for the phone app and `pebble screenshot`. To confirm on the
+      watch.
+- [ ] Endpoints for the phone app's tools: app and system logs,
       getting files (core dumps), data logging, remote input.
 
 ### Apps

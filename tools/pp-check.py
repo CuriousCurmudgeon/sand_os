@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Talk to the watch as the phone would, over the emulator's console:
-ping, read the watch's versions, set and read its time.
+ping, read the watch's versions, set and read its time, take a screenshot.
 
     CONSOLE_PORT=23456 tools/qemu-headless.sh build/qemu_watch 40 &
     tools/pp-check.py localhost:23456
@@ -16,6 +16,7 @@ warnings.simplefilter("ignore", SyntaxWarning)
 
 from libpebble2.communication import PebbleConnection
 from libpebble2.services.notifications import Notifications
+from libpebble2.services.screenshot import Screenshot
 from libpebble2.protocol.system import (GetTimeRequest, GetTimeResponse, Ping, PingPong,
                                         SetUTC, TimeMessage, WatchVersion, WatchVersionRequest)
 from pblconsole.link import ConsoleLink
@@ -82,6 +83,17 @@ check("time", abs(t.time - local) <= 2, f"watch local {t.time}, expected {local}
 Notifications(pebble).send_notification(subject="Plans", message="Lunch at noon? We could try the new place on Main Street.", sender="Alice")
 time.sleep(1)
 check("notification", any("sandos: notification from Alice" in line for line in logs))
+
+# The popup is on the screen. A second screenshot while the first is sent is
+# turned down, so ask one at a time.
+started = time.time()
+rows = Screenshot(pebble).grab_image()
+colors = {bytes(row[i:i + 3]) for row in rows for i in range(0, len(row), 3)}
+check("screenshot", len(rows) == 228 and len(rows[0]) == 200 * 3 and len(colors) > 2,
+      f"{len(rows[0]) // 3}x{len(rows)}, {len(colors)} colours, {time.time() - started:.1f} s")
+if len(sys.argv) > 2:
+    with open(sys.argv[2], "wb") as f:
+        f.write(b"P6 200 228 255\n" + b"".join(bytes(row) for row in rows))
 
 time.sleep(0.5)
 dump_logs()

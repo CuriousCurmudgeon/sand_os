@@ -147,14 +147,13 @@ static term nif_subscribe(Context *ctx, int argc, term argv[])
     return OK_ATOM;
 }
 
-static term nif_send(Context *ctx, int argc, term argv[])
+static term send_with(Context *ctx, term argv[], int (*send)(uint16_t, const uint8_t *, size_t))
 {
-    UNUSED(argc);
     if (!term_is_integer(argv[0]) || term_to_int(argv[0]) < 0 || term_to_int(argv[0]) > 0xFFFF
         || !term_is_binary(argv[1])) {
         RAISE_ERROR(BADARG_ATOM);
     }
-    int ret = sandos_pp_link_send((uint16_t) term_to_int(argv[0]),
+    int ret = send((uint16_t) term_to_int(argv[0]),
         (const uint8_t *) term_binary_data(argv[1]), term_binary_size(argv[1]));
     if (ret == 0) {
         return OK_ATOM;
@@ -168,8 +167,21 @@ static term nif_send(Context *ctx, int argc, term argv[])
     return err;
 }
 
+static term nif_send(Context *ctx, int argc, term argv[])
+{
+    UNUSED(argc);
+    return send_with(ctx, argv, sandos_pp_link_send);
+}
+
+static term nif_send_bulk(Context *ctx, int argc, term argv[])
+{
+    UNUSED(argc);
+    return send_with(ctx, argv, sandos_pp_link_send_bulk);
+}
+
 static const struct Nif subscribe_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_subscribe };
 static const struct Nif send_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_send };
+static const struct Nif send_bulk_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_send_bulk };
 
 const struct Nif *sandos_pp_get_nif(const char *name)
 {
@@ -178,6 +190,9 @@ const struct Nif *sandos_pp_get_nif(const char *name)
     }
     if (strcmp(name, "sandos_pp:send/2") == 0) {
         return &send_nif;
+    }
+    if (strcmp(name, "sandos_pp:send_bulk/2") == 0) {
+        return &send_bulk_nif;
     }
     return NULL;
 }

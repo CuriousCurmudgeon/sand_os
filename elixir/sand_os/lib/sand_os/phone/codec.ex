@@ -15,6 +15,7 @@ defmodule SandOS.Phone.Codec do
   @ping 0x07D1
   @reset 0x07D3
   @factory_registry 0x1389
+  @screenshot 0x1F40
   @blob_db 0xB1DB
   @put_bytes 0xBEEF
 
@@ -47,6 +48,8 @@ defmodule SandOS.Phone.Codec do
   # The factory registry: only the colour of the case is ever asked for.
   def decode(@factory_registry, <<0, 9, "mfg_color", _::binary>>), do: :color_request
   def decode(@factory_registry, <<0, _::binary>>), do: :registry_request
+
+  def decode(@screenshot, <<0, _::binary>>), do: :screenshot_request
 
   def decode(@reset, <<cmd, _::binary>>), do: {:reset, reset_kind(cmd)}
 
@@ -95,6 +98,18 @@ defmodule SandOS.Phone.Codec do
   def encode({:color, color}), do: {@factory_registry, <<1, 4, color::32>>}
   def encode(:registry_error), do: {@factory_registry, <<0xFF>>}
   def encode({:version_response, info}), do: {@system_version, version_response(info)}
+
+  # Version 2 is a byte per pixel. The pixels follow, over as many messages as
+  # it takes.
+  def encode({:screenshot, {width, height}, pixels}),
+    do: {@screenshot, <<0, 2::32, width::32, height::32, pixels::binary>>}
+
+  def encode({:screenshot_more, pixels}), do: {@screenshot, pixels}
+
+  def encode({:screenshot_error, reason}) do
+    code = Map.fetch!(%{malformed: 1, no_memory: 2, busy: 3}, reason)
+    {@screenshot, <<code, 1::32, 0::32, 0::32>>}
+  end
 
   @blob_statuses %{
     success: 0x01,

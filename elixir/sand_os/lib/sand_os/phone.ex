@@ -4,7 +4,8 @@ defmodule SandOS.Phone do
   (`:sandos_pp`). Payloads are decoded and encoded by `SandOS.Phone.Codec`.
 
   Handled so far: ping, time (get, set local, set UTC and time zone), the
-  watch's versions and colour, which app runs, BlobDB's notification database (`SandOS.Notify`) and
+  watch's versions and colour, which app runs, BlobDB's notification
+  database (`SandOS.Notify`), screenshots (`SandOS.Phone.Screenshot`) and
   Put Bytes for app packs (`SandOS.Installer`). `connected?/0` says whether the phone's session is
   open; `subscribe/0` gets `{:sandos_phone, :connected | :disconnected}`.
 
@@ -55,7 +56,8 @@ defmodule SandOS.Phone do
        transfer: SandOS.Phone.PutBytes.new(),
        apps: apps,
        txid: 0,
-       running: running
+       running: running,
+       screenshot: nil
      }}
   end
 
@@ -130,13 +132,21 @@ defmodule SandOS.Phone do
   def handle_info({:sandos_pp, endpoint, payload}, state) do
     msg = Codec.decode(endpoint, payload)
 
-    if put_bytes?(msg) do
-      {:noreply, put_bytes(msg, state)}
-    else
-      handle_message(msg)
-      {:noreply, state}
+    cond do
+      put_bytes?(msg) ->
+        {:noreply, put_bytes(msg, state)}
+
+      msg == :screenshot_request ->
+        {:noreply, screenshot(state)}
+
+      true ->
+        handle_message(msg)
+        {:noreply, state}
     end
   end
+
+  def handle_info({:DOWN, _, :process, pid, _}, %{screenshot: pid} = state),
+    do: {:noreply, %{state | screenshot: nil}}
 
   def handle_info({:DOWN, _, :process, pid, _}, state) do
     apps = for {uuid, p} <- state.apps, p != pid, into: %{}, do: {uuid, p}
@@ -151,6 +161,16 @@ defmodule SandOS.Phone do
   defp keep(state) do
     SandOS.Keep.put({:phone, :subs}, state.subs)
     SandOS.Keep.put({:phone, :apps}, {state.apps, state.running})
+    state
+  end
+
+  defp screenshot(%{screenshot: nil} = state) do
+    {pid, _} = SandOS.Phone.Screenshot.start()
+    %{state | screenshot: pid}
+  end
+
+  defp screenshot(state) do
+    reply({:screenshot_error, :busy})
     state
   end
 
