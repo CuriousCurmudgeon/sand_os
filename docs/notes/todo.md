@@ -95,7 +95,7 @@ order: the first one is what most of the others need.
 
 ### Apps
 
-We have a launcher, notifications, Bluetooth, two watchfaces, and three apps
+We have a launcher, notifications, Bluetooth, four watchfaces, and three apps
 that are not among stock's: stopwatch, system information, Jira.
 
 - [ ] **Settings.** Its parts are [below](#settings).
@@ -108,7 +108,7 @@ that are not among stock's: stopwatch, system information, Jira.
 - [ ] **Timeline,** future and past, with pins, reminders and a peek at what is
       next on the watchface (Quick View).
 - [ ] **Weather,** from the phone.
-- [ ] **Watchfaces:** a chooser of its own; ours are at the end of the launcher.
+- [x] **Watchfaces:** a chooser of its own, showing each as it looks.
 - [ ] **Send Text.**
 - [ ] Watchfaces like stock's TicToc and Kickstart, without the health data.
 - [x] Battery on the watchface: when low, always or never. To confirm on the

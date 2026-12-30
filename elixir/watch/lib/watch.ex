@@ -4,7 +4,7 @@ defmodule Watch do
   def start do
     SandOS.run(
       watchface: Clock.Digital,
-      watchfaces: [Clock.Digital, Clock.Analog],
+      watchfaces: [Clock.Digital, Clock.Analog, Clock.Dial, Clock.Words],
       apps: [
         Jira,
         SandOS.Notify.App,
@@ -14,6 +14,7 @@ defmodule Watch do
         SandOS.Settings.App,
         SandOS.Music.App,
         SandOS.Alarm.App,
+        SandOS.Watchfaces,
         Devtools.HardwareTest,
         Devtools.CrashTest
       ]

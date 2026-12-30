@@ -6,7 +6,7 @@ reasons for the design, are in [design.md](design.md).
 ```
 ┌─────────────────────────── Elixir (elixir/) ─────────────────────────────────┐
 │ watch/          the image: Watch.start/0 → SandOS.run(watchface:, apps: ...) │
-│ apps/           Clock.Digital, Clock.Analog, Stopwatch, SysInfo, CrashTest,  │
+│ apps/           watchfaces (Clock.*), Stopwatch, SysInfo, CrashTest,         │
 │                 HardwareTest, Jira (AppMessage, a port of jira_pebble's app) │
 │ sand_os/        the system library                                           │
 │   SandOS.Supervisor ─┬─ SandOS.Settings what the user can set                │
@@ -19,11 +19,12 @@ reasons for the design, are in [design.md](design.md).
 │                      ├─ SandOS.Alarm    alarms, snooze                       │
 │                      ├─ SandOS.Phone    Pebble protocol endpoints (+ Codec)  │
 │                      ├─ SandOS.Bluetooth  who may pair, pairing, its app     │
+│                      ├─ SandOS.Music    what plays on an iPhone              │
 │                      └─ SandOS.Apps     watchface, one app in front, launcher│
 ├──────────────────── NIFs: Erlang modules implemented in C ───────────────────┤
 │ firmware/bindings/  sandos_time  sandos_display  sandos_input  sandos_power  │
 │                     sandos_storage  sandos_accel  sandos_pp  sandos_bt       │
-│                     sandos_ancs                                              │
+│                     sandos_ancs  sandos_ams                                  │
 │                     (+ sandos_sys, sandos_debug in platform/platform_nifs.c) │
 ├──────────────────── AtomVM "pebbleos" platform (firmware/platform/) ─────────┤
 │ sys.c        sys_poll_events on a kernel msgq; sys_signal; time; NIF lookup  │

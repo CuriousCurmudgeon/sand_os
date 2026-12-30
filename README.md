@@ -29,7 +29,7 @@ On a Pebble Time 2:
 
 - Buttons, touch, backlight, vibration, waking the backlight with a shake,
   charging and the battery percentage.
-- Two watchfaces, a launcher and a few apps. An app that crashes, or uses too
+- Four watchfaces, a launcher and a few apps. An app that crashes, or uses too
   much memory, closes; the watch carries on.
 - Pairing with the Pebble app on an iPhone, which sets the clock, and
   reconnecting to it.

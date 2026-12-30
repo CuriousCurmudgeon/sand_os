@@ -1,27 +1,14 @@
 defmodule SandOS.Launcher do
-  @moduledoc """
-  The launcher: the apps, then the watchfaces. Selecting an app opens it;
-  selecting a watchface makes it the one shown (and kept across reboots).
-  """
+  @moduledoc "The launcher: the apps; select opens one."
   use SandOS.App, name: "Launcher"
 
   alias SandOS.UI.Menu
 
   # SandOS.Apps starts the launcher with what to list: it cannot be called
   # back while it does.
-  def init(%{apps: apps, watchfaces: faces, watchface: current}) do
-    entries =
-      for(m <- apps, do: {:app, m}) ++ for(m <- faces, do: {:watchface, m})
-
-    labels =
-      for {kind, m} <- entries do
-        case kind do
-          :app -> SandOS.App.name(m)
-          :watchface -> if(m == current, do: "• ", else: "  ") <> SandOS.App.name(m)
-        end
-      end
-
-    {:ok, %{menu: %{title: "Apps", items: labels, selected: 0}, entries: entries}}
+  def init(%{apps: apps}) do
+    labels = for m <- apps, do: SandOS.App.name(m)
+    {:ok, %{menu: %{title: "Apps", items: labels, selected: 0}, apps: apps}}
   end
 
   def handle_input({:button, dir, :pressed}, state) when dir in [:up, :down] do
@@ -29,11 +16,7 @@ defmodule SandOS.Launcher do
   end
 
   def handle_input({:button, :select, :pressed}, state) do
-    case Enum.at(state.entries, state.menu.selected) do
-      {:app, m} -> SandOS.Apps.open_async(m)
-      {:watchface, m} -> SandOS.Apps.set_watchface_async(m)
-    end
-
+    SandOS.Apps.open_async(Enum.at(state.apps, state.menu.selected))
     {:ok, state}
   end
 

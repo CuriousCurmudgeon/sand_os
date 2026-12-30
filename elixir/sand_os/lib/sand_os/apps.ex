@@ -38,7 +38,7 @@ defmodule SandOS.Apps do
   def watchfaces, do: GenServer.call(__MODULE__, :watchfaces)
   def watchface, do: GenServer.call(__MODULE__, :watchface)
 
-  @doc "Adds an installed app or watchface to the launcher."
+  @doc "Adds an installed app to the launcher, or a watchface to those to choose from."
   def add(module), do: GenServer.cast(__MODULE__, {:add, module})
 
   @doc "Shows `module` as the watchface from now on, across reboots too."
@@ -187,8 +187,10 @@ defmodule SandOS.Apps do
     above ++ [popup | below]
   end
 
-  defp app_arg(state, SandOS.Launcher),
-    do: %{apps: state.apps, watchfaces: state.watchfaces, watchface: state.watchface}
+  defp app_arg(state, SandOS.Launcher), do: %{apps: state.apps}
+
+  defp app_arg(state, SandOS.Watchfaces),
+    do: %{watchfaces: state.watchfaces, watchface: state.watchface}
 
   defp app_arg(_state, _module), do: []
 

@@ -133,18 +133,19 @@ class Watch:
 
 
 def entries():
-    """The launcher's order: apps, then watchfaces, as in elixir/watch."""
+    """The apps in the launcher's order, and the watchfaces, as in elixir/watch."""
     source = open(os.path.join(ROOT, "elixir", "watch", "lib", "watch.ex")).read()
     lists = {key: [m.strip() for m in source.split(f"{key}: [")[1].split("]")[0].split(",")]
              for key in ("watchfaces", "apps")}
-    return lists["apps"] + lists["watchfaces"]
+    return lists["apps"], lists["watchfaces"]
 
 
 def main():
     for path in (APP, PAIRING):
         if not os.path.exists(path):
             sys.exit(f"screenshots: no {path}, see the top of this script")
-    order = entries()
+    order, faces = entries()
+    chooser = order.index("SandOS.Watchfaces")
     watch = Watch()
     try:
         watch.set_clock()
@@ -162,14 +163,17 @@ def main():
         save("stopwatch", watch.shot())
         watch.press("back")
 
-        watch.open(order.index("Clock.Analog"))
+        watch.open(chooser)
+        watch.press(*["down"] * faces.index("Clock.Analog"), "select")
         watch.set_clock()
         save("analog", watch.shot())
 
         PutBytes(watch.phone, PutBytesType.File, open(APP, "rb").read(), bank=0,
                  filename=os.path.basename(APP)).send()
         watch.wait_log("sandos: installed")
-        watch.open(len(order))
+        # The new one is the last, up from the first; the one shown is Analog.
+        watch.open(chooser)
+        watch.press(*["up"] * (faces.index("Clock.Analog") + 1), "select")
         watch.set_clock()
         save("big_seconds", watch.shot())
     finally:

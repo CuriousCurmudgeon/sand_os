@@ -55,7 +55,7 @@ def main():
     watch = screenshots.Watch()
     try:
         clock(29, 6, 50, 0)
-        watch.open(screenshots.entries().index("SandOS.Alarm.App"))
+        watch.open(screenshots.entries()[0].index("SandOS.Alarm.App"))
         shot("empty")
         watch.press("select")
         watch.press("up", "down")
