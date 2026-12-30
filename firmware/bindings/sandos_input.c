@@ -22,6 +22,7 @@
 #include <pbl/drivers/input/touch.h>
 #endif
 #include <pbl/input/input.h>
+#include <pbl/kernel/reboot.h>
 
 #include <context.h>
 #include <defaultatoms.h>
@@ -190,6 +191,19 @@ static term nif_touch(Context *ctx, int argc, term argv[])
     return ERROR_ATOM;
 #endif
 }
+
+#ifdef CONFIG_TOUCH
+// The touchscreen has power when the SoC is off.
+static void power_off_prepare(enum pbl_sys_off_mode mode, void *user_data)
+{
+    UNUSED(mode);
+    UNUSED(user_data);
+    (void) pbl_touch_disable(TOUCH);
+}
+
+PBL_SYS_OFF_HANDLER_DEFINE(sandos_input, PBL_SYS_OFF_POWER_OFF_PREPARE, PBL_SYS_OFF_PRIO_HIGH, power_off_prepare,
+    NULL);
+#endif
 
 static const struct Nif touch_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_touch };
 

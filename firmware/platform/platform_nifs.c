@@ -14,6 +14,7 @@
 #include <pbl/kernel/debug.h>
 #include <pbl/kernel/heap.h>
 #include <pbl/kernel/malloc.h>
+#include <pbl/kernel/reboot.h>
 #include <pbl/kernel/time.h>
 #include <pbl/crc/crc.h>
 #include <pbl/version.h>
@@ -306,6 +307,17 @@ static term nif_reboot(Context *ctx, int argc, term argv[])
     RAISE_ERROR(BADARG_ATOM);
 }
 
+// sandos_sys:power_off(): turn the watch off, as stock's Shut Down does. The
+// back button turns it on again. Where the chip cannot (QEMU), it reboots.
+static term nif_power_off(Context *ctx, int argc, term argv[])
+{
+    UNUSED(ctx);
+    UNUSED(argc);
+    UNUSED(argv);
+    printf("sandos: turning off\n");
+    pbl_power_off();
+}
+
 #ifdef CONFIG_SOC_QEMU_PEBBLE
 // sandos_debug:button(back | select | up | down, Pressed :: boolean()) -> ok:
 // report a button press or release as the button driver does, to every input
@@ -340,6 +352,7 @@ static const struct Nif debug_button_nif = { .base.type = NIFFunctionType, .nif_
 #endif
 
 static const struct Nif boot_bits_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_boot_bits };
+static const struct Nif power_off_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_power_off };
 static const struct Nif reboot_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_reboot };
 static const struct Nif crc32_legacy_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_crc32_legacy };
 static const struct Nif os_version_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_os_version };
@@ -357,6 +370,9 @@ const struct Nif *platform_nifs_get_nif(const char *nifname)
 {
     if (strcmp("sandos_sys:boot_bits/0", nifname) == 0) {
         return &boot_bits_nif;
+    }
+    if (strcmp("sandos_sys:power_off/0", nifname) == 0) {
+        return &power_off_nif;
     }
     if (strcmp("sandos_sys:reboot/1", nifname) == 0) {
         return &reboot_nif;

@@ -48,6 +48,7 @@
 #ifdef CONFIG_CHARGER
 #include <pbl/drivers/power/charger.h>
 #endif
+#include <pbl/kernel/reboot.h>
 
 #include <context.h>
 #include <defaultatoms.h>
@@ -100,6 +101,22 @@ static term nif_backlight(Context *ctx, int argc, term argv[])
     return result(ctx, -134 /* ENOTSUP */);
 #endif
 }
+
+// Both have their own chips, which carry on when the SoC is off.
+static void power_off_prepare(enum pbl_sys_off_mode mode, void *user_data)
+{
+    UNUSED(mode);
+    UNUSED(user_data);
+#ifdef CONFIG_BACKLIGHT
+    printf("sandos_power: backlight off (%d)\n", pbl_backlight_set_brightness(BACKLIGHT, 0));
+#endif
+#ifdef CONFIG_HAPTICS
+    printf("sandos_power: vibration off (%d)\n", pbl_haptics_off(HAPTICS));
+#endif
+}
+
+PBL_SYS_OFF_HANDLER_DEFINE(sandos_power, PBL_SYS_OFF_POWER_OFF_PREPARE, PBL_SYS_OFF_PRIO_HIGH, power_off_prepare,
+    NULL);
 
 static term nif_vibe(Context *ctx, int argc, term argv[])
 {

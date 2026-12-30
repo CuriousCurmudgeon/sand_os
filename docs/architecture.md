@@ -105,7 +105,7 @@ Each binding is an Erlang module whose functions are NIFs, listed once in
 | `sandos_bt` | Bluetooth state, pairing requests and answers, forgetting the phone (see [Bluetooth](#bluetooth)) |
 | `sandos_ancs` | An iPhone's own notifications: events, and requests for what they say (see [iPhone notifications](#iphone-notifications)) |
 | `sandos_ams` | What plays on an iPhone (Apple Media Service), and commands for it. `SandOS.Music` listens only while the Music app is open |
-| `sandos_sys` | `board/0`, `hw_platform/0`, `serial/0`, `os_version/0`, `crc32_legacy/1`, `reboot/1` (`normal` or `recovery`), `boot_bits/0` |
+| `sandos_sys` | `board/0`, `hw_platform/0`, `serial/0`, `os_version/0`, `crc32_legacy/1`, `reboot/1` (`normal` or `recovery`), `power_off/0`, `boot_bits/0` |
 
 PebbleOS's `settings`, `pp` and Bluetooth headers clash with AtomVM's `list.h`, so
 those bindings are split. The `*_flash.c` / `*_link.c` file sees only

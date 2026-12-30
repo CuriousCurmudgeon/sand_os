@@ -144,8 +144,9 @@ that are not among stock's: stopwatch, system information, Jira.
       orientation (left-handed), touch.
 - [ ] Themes: accent colour, dark mode and its schedule.
 - [ ] Timeline.
-- [ ] System: information, motion sensitivity, stand-by, shut down, factory
-      reset, legal notices.
+- [x] Restart, shut down, erase all data (the Power app). To confirm on the
+      watch.
+- [ ] System: information, motion sensitivity, stand-by, legal notices.
 
 ### Hardware and system
 

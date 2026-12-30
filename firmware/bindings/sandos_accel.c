@@ -14,6 +14,7 @@
 #include <string.h>
 
 #include <pbl/drivers/sensor.h>
+#include <pbl/kernel/reboot.h>
 
 #include <context.h>
 #include <defaultatoms.h>
@@ -103,6 +104,18 @@ static term nif_shake(Context *ctx, int argc, term argv[])
     int ret = pbl_sensor_set_event(ACCEL, PBL_SENSOR_EVENT_SHAKE, argv[0] == TRUE_ATOM);
     return ret == 0 ? OK_ATOM : ERROR_ATOM;
 }
+
+// The sensor has power when the SoC is off.
+static void power_off_prepare(enum pbl_sys_off_mode mode, void *user_data)
+{
+    UNUSED(mode);
+    UNUSED(user_data);
+    (void) pbl_sensor_set_event(ACCEL, PBL_SENSOR_EVENT_SHAKE, false);
+    (void) pbl_sensor_set_event(ACCEL, PBL_SENSOR_EVENT_DOUBLE_TAP, false);
+}
+
+PBL_SYS_OFF_HANDLER_DEFINE(sandos_accel, PBL_SYS_OFF_POWER_OFF_PREPARE, PBL_SYS_OFF_PRIO_HIGH, power_off_prepare,
+    NULL);
 
 static const struct Nif shake_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_shake };
 static const struct Nif subscribe_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_subscribe };
