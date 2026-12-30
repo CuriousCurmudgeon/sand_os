@@ -1,13 +1,17 @@
 defmodule SandOS.Notify.View do
-  @moduledoc "Draws one notification: a header, then wrapped text."
+  @moduledoc "Draws one notification: who, in a header, then the app and the wrapped text."
 
   alias SandOS.UI.Color
 
   def render(item, scroll, {w, h}) do
     {title, subtitle, body} = SandOS.Notify.summary(item)
 
+    app = Map.get(item.attributes, :app)
+
     lines =
-      wrap(subtitle || "", :gothic_24_bold, w - 12) ++ wrap(body || "", :gothic_24, w - 12)
+      if(app && app != title, do: [{app, :gothic_18}], else: []) ++
+        wrap(subtitle || "", :gothic_24_bold, w - 12) ++
+        wrap(body || "", :gothic_24, w - 12)
 
     header = [
       {:fill, Color.white()},

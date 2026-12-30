@@ -37,8 +37,8 @@ On a Pebble Time 2:
 
 In the emulator, not yet confirmed on a watch:
 
-- Notifications sent over the Pebble protocol. An iPhone sends its own another
-  way, which SandOS doesn't support yet.
+- Notifications: an iPhone's own (through Apple's ANCS), and those the Pebble
+  app sends.
 - Installing apps over the phone link, without flashing the firmware again.
 
 Alarms, music, a settings app and much else are missing: the

@@ -22,8 +22,8 @@ Done with its commit and date; what we learned goes on that day's page.
 
 - [ ] Install over Bluetooth from our own firmware, without going through the
       recovery firmware first.
-- [ ] Notifications from the phone, for a full day. From an iPhone they
-      need ANCS, see [Parity](#phone-and-notifications).
+- [ ] Notifications from the phone, for a full day. From an iPhone
+      see [Parity](#phone-and-notifications).
 - [ ] Lower `CONFIG_SANDOS_IDLE_CURRENT_UA` once the drain is fixed.
 - [ ] Make the `tools/pt2` scripts give up with a message when the phone does
       not answer, instead of hanging.
@@ -73,7 +73,13 @@ order: the first one is what most of the others need.
 
 ### Phone and notifications
 
-- [ ] **iPhone notifications (ANCS).** PebbleOS has a client, off in our build.
+- [ ] **iPhone notifications (ANCS)** on the watch. They work in the emulator,
+      see [architecture.md](../architecture.md#iphone-notifications). To see
+      with a real iPhone: that it asks to share notifications, or shows the
+      switch, for a watch paired before; calls; a day of use, and the battery.
+- [ ] Notice when iOS stops sending although connected. Stock asks every 15
+      minutes whether the service answers, and subscribes again after 6 hours
+      of silence.
 - [ ] Actions on a notification: dismiss on the phone too, reply, mute an app.
       Needs the timeline action endpoint, and ANCS actions for an iPhone.
 - [ ] Canned, emoji and dictated replies.

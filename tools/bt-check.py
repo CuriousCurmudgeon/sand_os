@@ -28,11 +28,12 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(os.environ["PEBBLEOS_BASE"], "tests", "integration"))
 
 from harness.ble import AUTO, FORWARD, REVERSED, BleLink  # noqa: E402
+from harness.ble.apple import ANCS, WRITE_NOT_PERMITTED, Command, EventFlag  # noqa: E402
 from harness.ble.transport import BleTransport  # noqa: E402
 from harness.ble.virtual import WATCH_ADDRESS, VirtualLink  # noqa: E402
 from harness.connections import start_protocol  # noqa: E402
-from libpebble2.protocol.system import (Ping, PingPong, WatchVersion,  # noqa: E402
-                                        WatchVersionRequest)
+from libpebble2.protocol.system import (Ping, PingPong, SetUTC, TimeMessage,  # noqa: E402
+                                        WatchVersion, WatchVersionRequest)
 from libpebble2.services.notifications import Notifications  # noqa: E402
 
 KEYS = {"up": "up", "down": "down", "select": "right", "back": "left"}
@@ -59,7 +60,7 @@ class Watch:
         if os.path.exists(self.log_path):
             os.remove(self.log_path)
         self.process = subprocess.Popen(
-            [os.path.join(ROOT, "tools", "qemu-headless.sh"), self.build, "150"],
+            [os.path.join(ROOT, "tools", "qemu-headless.sh"), self.build, "200"],
             env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         self.wait("sandos: system up", 20)
         self.wait("sandos: Bluetooth up", 20)
@@ -125,7 +126,7 @@ class Phone:
     """A phone with the Pebble app. `answer` is the button pressed on the
     watch when it asks to confirm, None if it must not ask."""
 
-    def __init__(self, watch, address, name, ppogatt=REVERSED):
+    def __init__(self, watch, address, name, ppogatt=REVERSED, services=()):
         self.watch, self.name = watch, name
         self.asked = []  # (code on the phone, code on the watch)
         self.answer = None
@@ -133,6 +134,7 @@ class Phone:
         tag = address.replace(":", "")
         self.link = BleLink(
             AUTO, watch.link.host_controller, address=address, name=name, ppogatt=ppogatt,
+            services=services,
             keystore=os.path.join(watch.out, f"keys-{tag}.json"),
             snoop=os.path.join(watch.out, f"btsnoop-{tag}-{{instance}}.log"))
         self.link.compare_numbers = self._compare
@@ -225,6 +227,71 @@ def check_protocol(check, watch, phone, what):
         check(f"{what}: notification", False, str(e))
 
 
+def check_iphone(check, watch, phone, ancs):
+    """Notifications of iOS itself (ANCS), the phone connected and left so."""
+
+    def logs(what, pattern, act, timeout=5):
+        since = watch.mark()
+        result = act()
+        try:
+            watch.wait(pattern, timeout, since)
+            check(f"iPhone: {what}", True)
+        except TimeoutError as e:
+            check(f"iPhone: {what}", False, str(e))
+        return result
+
+    def posted(sender):
+        return f"sandos: notification from {sender}\n"
+
+    def set_clock():
+        phone.pebble.send_packet(TimeMessage(kind=3, message=SetUTC(
+            unix_time=int(time.time()), utc_offset=0, tz_name="UTC")))
+        time.sleep(0.5)
+
+    ancs.clock = time.time
+    set_clock()
+    ancs.wait_subscribed()
+    asked = ancs.requests.mark()
+    first = logs("a message", posted("Carol"), lambda: ancs.post(
+        "Dinner at eight? I found a place with a garden \u2068right\u2069 by the river.", title="\u2068Carol\u2069"))
+    watch.shot("iphone")
+    logs("cleared on the phone", "sandos: notification removed", lambda: ancs.remove(first.uid))
+    watch.shot("iphone-cleared")
+    second = logs("another", posted("Dan"), lambda: ancs.post("On my way", title="Dan"))
+    names = [r for r in ancs.requests.since(asked) if r.command == Command.GET_APP_ATTRIBUTES]
+    check("iPhone: the app's name is asked once", len(names) == 1)
+    logs("changed on the phone", "sandos: notification changed",
+         lambda: ancs.modify(second.uid, message="Running late"))
+    logs("a silent one", r"notification from Erin \(quiet\)",
+         lambda: ancs.post("Shh", title="Erin", flags=EventFlag.SILENT))
+    logs("without a title, the app's name", posted("WhatsApp"),
+         lambda: ancs.post("Backup finished", app_id="net.whatsapp.WhatsApp"))
+    logs("a long one", posted("Frank"), lambda: ancs.post("All work and no play. " * 60, title="Frank"))
+
+    def burst():
+        for i in range(60):
+            ancs.post("One of many", title=f"Burst {i}")
+    logs("the last of 60 at once", posted("Burst 59"), burst, 20)
+
+    # While away. iOS then tells of all it has, as there before.
+    phone.disconnect()
+    watch.wait("sandos: phone disconnected", 5, phone.since)
+    phone.connect()
+    ancs.wait_subscribed()
+    since = watch.mark()
+    ancs.post("Long gone", title="Old", flags=EventFlag.PRE_EXISTING, date=time.time() - 3600)
+    ancs.post("You were away", title="Missed", flags=EventFlag.PRE_EXISTING)
+    watch.wait(posted("Missed"), 5, since)
+    check("iPhone: what came while away, and nothing older", "from Old" not in watch.log()[since:])
+
+    # The user does not share notifications with the watch
+    ancs.control_point_error = WRITE_NOT_PERMITTED
+    logs("not shared: the watch says so", posted("No notifications"), lambda: ancs.post("?", title="Gina"))
+    watch.shot("iphone-denied")
+    ancs.control_point_error = None
+    logs("shared again", posted("Heidi"), lambda: ancs.post("Hello", title="Heidi"))
+
+
 async def read_battery(peer):
     from bumble.core import UUID
     service, = peer.get_services_by_uuid(UUID.from_16_bits(0x180F))
@@ -266,7 +333,8 @@ def check_memory(check, watch):
 
 
 def run(check, watch):
-    alice = Phone(watch, "F0:BB:1E:00:00:01", "Alice's phone")
+    ancs = ANCS()  # Alice has an iPhone, Bob does not
+    alice = Phone(watch, "F0:BB:1E:00:00:01", "Alice's phone", services=[ancs])
     bob = Phone(watch, "F0:BB:1E:00:00:02", "Bob's phone", ppogatt=FORWARD)
     try:
         watch.boot(keep_flash=False)
@@ -285,6 +353,7 @@ def run(check, watch):
         watch.wait("sandos: phone connected")
         watch.shot("paired")
         check_protocol(check, watch, alice, "watch's service")
+        check_iphone(check, watch, alice, ancs)
         level = alice.link._run(read_battery(alice.link._peer), 5)
         check("the phone reads the battery level", len(level) == 1 and 1 <= level[0] <= 100, str(list(level)))
 
@@ -308,6 +377,11 @@ def run(check, watch):
         alice.connect()
         check("the phone reconnects after a reboot", not alice.asked)
         check_protocol(check, watch, alice, "after a reboot")
+        ancs.wait_subscribed()
+        since = watch.mark()
+        ancs.post("All work and no play. " * 60, title="Ivan")
+        watch.wait("sandos: notification from Ivan", 5, since)
+        check("after a reboot: iPhone notification", True)
 
         # Forgotten from the Bluetooth screen: the launcher's fifth entry
         watch.press("back")  # the notification

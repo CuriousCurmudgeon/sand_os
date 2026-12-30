@@ -16,6 +16,7 @@ defmodule SandOS.Supervisor do
       SandOS.Display,
       SandOS.Input,
       SandOS.Notify,
+      SandOS.Ancs,
       SandOS.Phone,
       SandOS.Bluetooth,
       {SandOS.Apps, opts}

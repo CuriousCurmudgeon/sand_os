@@ -49,6 +49,9 @@
 #include <syscfg/syscfg.h>
 
 #include "board_info.h"
+#ifdef CONFIG_BT_ANCS_CLIENT
+#include "sandos_ancs_link.h"
+#endif
 #include "sandos_storage_flash.h"
 
 static_assert(SANDOS_BT_NAME_SIZE == PBL_BT_DEVICE_NAME_BUFFER_SIZE, "name size");
@@ -101,6 +104,9 @@ static void services_changed_main(void *data)
 {
     if (s_protocol_up && (uintptr_t) data == s_generation) {
         pbl_pp_gatt_handle_services_changed();
+#ifdef CONFIG_BT_ANCS_CLIENT
+        sandos_ancs_link_rediscover();
+#endif
     }
 }
 
@@ -125,6 +131,9 @@ static void protocol_start_main(void *data)
     if (rc != 0) {
         printf("sandos_bt: cannot follow the phone's services (%d)\n", rc);
     }
+#ifdef CONFIG_BT_ANCS_CLIENT
+    sandos_ancs_link_connected(conn); // last: the phone app comes first
+#endif
 }
 
 static void protocol_stop_main(void *data)
@@ -136,6 +145,9 @@ static void protocol_stop_main(void *data)
     s_protocol_up = false;
     pbl_bt_service_changed_client_stop(&s_service_changed);
     pbl_pp_gatt_destroy();
+#ifdef CONFIG_BT_ANCS_CLIENT
+    sandos_ancs_link_disconnected();
+#endif
 }
 
 static void phone_connected(uint16_t conn)

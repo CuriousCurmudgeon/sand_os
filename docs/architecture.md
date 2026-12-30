@@ -14,12 +14,14 @@ reasons for the design, are in [design.md](design.md).
 │                      ├─ SandOS.Display  owns the canvas, paces flushes       │
 │                      ├─ SandOS.Input    buttons/touch → focus; shake → light │
 │                      ├─ SandOS.Notify   notifications, popup                 │
+│                      ├─ SandOS.Ancs     an iPhone's own notifications        │
 │                      ├─ SandOS.Phone    Pebble protocol endpoints (+ Codec)  │
 │                      ├─ SandOS.Bluetooth  who may pair, pairing, its app     │
 │                      └─ SandOS.Apps     watchface, one app in front, launcher│
 ├──────────────────── NIFs: Erlang modules implemented in C ───────────────────┤
 │ firmware/bindings/  sandos_time  sandos_display  sandos_input  sandos_power  │
 │                     sandos_storage  sandos_accel  sandos_pp  sandos_bt       │
+│                     sandos_ancs                                              │
 │                     (+ sandos_sys, sandos_debug in platform/platform_nifs.c) │
 ├──────────────────── AtomVM "pebbleos" platform (firmware/platform/) ─────────┤
 │ sys.c        sys_poll_events on a kernel msgq; sys_signal; time; NIF lookup  │
@@ -97,6 +99,7 @@ Each binding is an Erlang module whose functions are NIFs, listed once in
 | `sandos_accel` | shake and double-tap detection |
 | `sandos_pp` | Pebble protocol: forwarded endpoints → `{sandos_pp, Endpoint, Payload}`, `send/2`, session open/close. Holds a backlog until `SandOS.Phone` subscribes. |
 | `sandos_bt` | Bluetooth state, pairing requests and answers, forgetting the phone (see [Bluetooth](#bluetooth)) |
+| `sandos_ancs` | An iPhone's own notifications: events, and requests for what they say (see [iPhone notifications](#iphone-notifications)) |
 | `sandos_sys` | `board/0`, `hw_platform/0`, `serial/0`, `os_version/0`, `crc32_legacy/1`, `reboot/1` (`normal` or `recovery`), `boot_bits/0` |
 
 PebbleOS's `settings`, `pp` and Bluetooth headers clash with AtomVM's `list.h`, so
@@ -119,6 +122,24 @@ six-digit code and accepts with Up (`SandOS.Bluetooth.Pairing`). LE Secure
 Connections with that comparison is the only kind of pairing accepted.
 
 ![Pairing and the Bluetooth app](images/bluetooth.png)
+
+### iPhone notifications
+
+iOS gives its notifications to a paired watch itself, through the Apple
+Notification Center Service (ANCS): the Pebble app has no part in it.
+PebbleOS's ANCS client talks to it, `bindings/sandos_ancs_link.c` only carries,
+and `SandOS.Ancs` decides. The phone announces a notification by number; the
+watch then asks what it says, and once per app what the app is called, one
+request at a time. The result goes to `SandOS.Notify`, like any other.
+
+- A silent notification is listed without popping up. One changed on the phone
+  changes in place, one cleared there goes, and its popup closes.
+- On connecting, iOS announces everything it has again. The watch takes only
+  what came while it was away.
+- If the user does not share notifications with the watch, it says once how to
+  turn that on.
+
+### Testing it
 
 The emulator has no radio. By default a fake controller lets the stack start
 and nothing connect. A build with `-DCONFIG_NIMBLE_HCI_DRIVER=y` talks to a
@@ -159,7 +180,7 @@ packs load again at boot. A loaded pack currently lives in the VM heap.
 | `tools/run-elixir.sh PlatformCheck elixir/examples/platform_check 60` | Timers, cross-thread ticks, 10,000 processes back to the heap baseline, event queue |
 | `tools/run-elixir.sh Watch elixir/watch 10` | The watch, headless. `SHOTS="3 5"` screenshots, `KEYS="4:select 5:touch=20,30"` presses buttons and touches, `KEEP_FLASH=1` keeps settings. |
 | `CONSOLE_PORT=23456 tools/qemu-headless.sh build/qemu_watch 30 &` then `tools/pp-check.py` | Plays the phone with libpebble2 over the console: ping, versions, time, a notification |
-| `tools/bt-check.py` (build above) | Bluetooth with virtual phones (Bumble): pairing accepted and refused, the bond across a reboot, strangers turned away, forgetting, PPoGATT hosted by either side, dropped links, and the stack left in every thread |
+| `tools/bt-check.py` (build above) | Bluetooth with virtual phones (Bumble): pairing accepted and refused, the bond across a reboot, strangers turned away, forgetting, PPoGATT hosted by either side, dropped links, an iPhone's notifications, and the stack left in every thread |
 | pp-check's emulator, then `tools/jira-phone.py` | Plays the Jira app's phone side over AppMessage with a made-up sprint (`elixir/apps/jira`, a port of jira_pebble's watch app) |
 | Same, then `tools/pp-reset.py` | The phone's "reset into recovery" sets the bootloader's FORCE_PRF bit across a reboot |
 | `tools/reset-keys-check.sh` | The reset keys: Back+Select held 3 s does nothing, 6 s reboots, with Up into recovery (held from inside with `sandos_debug:button/2`) |

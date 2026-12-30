@@ -1,11 +1,14 @@
 defmodule SandOS.Notify do
   @moduledoc """
-  Notifications from the phone (BlobDB's notification database), newest
-  first, at most #{20} kept in memory. A new one vibrates and pops up.
+  Notifications from the phone, newest first, at most 20 kept in memory. They
+  come from the Pebble app (BlobDB's notification database, `SandOS.Phone`) or
+  from iOS itself (`SandOS.Ancs`).
 
-  A notification is the decoded timeline item (`SandOS.Phone.Codec`): `:id`,
-  `:timestamp`, `:attributes` (`:title`, `:subtitle`, `:body`, ...) and
-  `:actions`.
+  A notification is a map: `:id`, `:timestamp`, `:attributes` (`:title`,
+  `:subtitle`, `:body`, `:app`, ...) and `:actions`.
+
+  `subscribe/0` gets `{:sandos_notify, :removed, id}` and
+  `{:sandos_notify, :changed, id, item}`, whose item may have a new id.
   """
   use GenServer
 
@@ -13,7 +16,12 @@ defmodule SandOS.Notify do
 
   def start_link(_), do: GenServer.start_link(__MODULE__, [], name: __MODULE__)
 
-  def insert(item), do: GenServer.call(__MODULE__, {:insert, item})
+  @doc """
+  Adds a notification, or changes the one it is already here as. A new one
+  vibrates and pops up with `:alert`, is only listed with `:quiet`, and is
+  left out with `:known`.
+  """
+  def insert(item, how \\ :alert), do: GenServer.call(__MODULE__, {:insert, item, how})
   def delete(id), do: GenServer.call(__MODULE__, {:delete, id})
   def clear, do: GenServer.call(__MODULE__, :clear)
 
@@ -21,33 +29,92 @@ defmodule SandOS.Notify do
   def list, do: GenServer.call(__MODULE__, :list)
 
   def get(id), do: GenServer.call(__MODULE__, {:get, id})
+  def subscribe, do: GenServer.call(__MODULE__, {:subscribe, self()})
 
   @impl true
-  def init(_), do: {:ok, []}
+  def init(_), do: {:ok, %{items: [], subs: []}}
 
   @impl true
-  def handle_call({:insert, item}, _from, items) do
-    items = [item | without(items, item.id)] |> Enum.slice(0, @max)
-    {title, _, _} = summary(item)
-    IO.puts("sandos: notification from #{title}")
-    SandOS.Power.vibrate(:double)
-    SandOS.Power.light_on()
-    SandOS.Apps.open_async(SandOS.Notify.Popup)
-    {:reply, :ok, items}
+  def handle_call({:insert, item, how}, _from, state) do
+    {items, what} = put(state.items, item, how)
+
+    case what do
+      :new ->
+        {title, _, _} = summary(item)
+        IO.puts("sandos: notification from #{title}#{if how == :quiet, do: " (quiet)"}")
+
+        if how == :alert do
+          SandOS.Power.vibrate(:double)
+          SandOS.Power.light_on()
+          SandOS.Apps.open_async(SandOS.Notify.Popup)
+        end
+
+      {:changed, id} ->
+        IO.puts("sandos: notification changed")
+        tell(state, {:sandos_notify, :changed, id, item})
+
+      :left_out ->
+        :ok
+    end
+
+    {:reply, :ok, %{state | items: items}}
   end
 
-  def handle_call({:delete, id}, _from, items), do: {:reply, :ok, without(items, id)}
-  def handle_call(:clear, _from, _items), do: {:reply, :ok, []}
-  def handle_call(:list, _from, items), do: {:reply, items, items}
+  def handle_call({:delete, id}, _from, state) do
+    if Enum.any?(state.items, fn i -> i.id == id end) do
+      IO.puts("sandos: notification removed")
+      tell(state, {:sandos_notify, :removed, id})
+    end
 
-  def handle_call({:get, id}, _from, items),
-    do: {:reply, Enum.find(items, fn i -> i.id == id end), items}
+    {:reply, :ok, %{state | items: Enum.reject(state.items, fn i -> i.id == id end)}}
+  end
 
-  defp without(items, id), do: Enum.reject(items, fn i -> i.id == id end)
+  def handle_call(:clear, _from, state) do
+    for i <- state.items, do: tell(state, {:sandos_notify, :removed, i.id})
+    {:reply, :ok, %{state | items: []}}
+  end
+
+  def handle_call(:list, _from, state), do: {:reply, state.items, state}
+
+  def handle_call({:get, id}, _from, state),
+    do: {:reply, Enum.find(state.items, fn i -> i.id == id end), state}
+
+  def handle_call({:subscribe, pid}, _from, state) do
+    Process.monitor(pid)
+    {:reply, :ok, %{state | subs: [pid | state.subs]}}
+  end
+
+  @impl true
+  def handle_info({:DOWN, _, :process, pid, _}, state),
+    do: {:noreply, %{state | subs: List.delete(state.subs, pid)}}
+
+  def handle_info(_, state), do: {:noreply, state}
+
+  defp tell(state, message), do: for(pid <- state.subs, do: send(pid, message))
+
+  @doc """
+  The list with a notification added: `{items, :new}`, `{items, {:changed, id}}`
+  if it was there as `id`, or `{items, :left_out}`.
+  """
+  def put(items, item, how) do
+    case Enum.find(items, fn i -> same?(i, item) end) do
+      nil when how == :known -> {items, :left_out}
+      nil -> {Enum.slice([item | items], 0, @max), :new}
+      %{id: id} -> {Enum.map(items, fn i -> if i.id == id, do: item, else: i end), {:changed, id}}
+    end
+  end
+
+  # An iPhone numbers its notifications anew on every connection.
+  defp same?(%{id: id}, %{id: id}), do: true
+
+  defp same?(%{id: {:ancs, s1, _}} = a, %{id: {:ancs, s2, _}} = b) when s1 != s2,
+    do: a.timestamp == b.timestamp and a.attributes == b.attributes
+
+  defp same?(_, _), do: false
 
   @doc "The lines a notification shows: who, about what, the text."
   def summary(%{attributes: a}) do
-    {Map.get(a, :title) || Map.get(a, :sender) || "Notification", Map.get(a, :subtitle),
+    {Map.get(a, :title) || Map.get(a, :sender) || Map.get(a, :app) || "Notification", Map.get(a, :subtitle),
      Map.get(a, :body)}
   end
 end
