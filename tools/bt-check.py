@@ -444,6 +444,7 @@ def run(check, watch):
         check("after a reboot: iPhone notification", True)
 
         # Forgotten from the Bluetooth screen: the launcher's fifth entry
+        time.sleep(0.5)  # it is told of before it shows
         watch.press("back")  # the notification
         since = watch.mark()
         watch.press("select", "down", "down", "down", "select")
