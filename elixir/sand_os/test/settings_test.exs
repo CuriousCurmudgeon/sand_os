@@ -26,6 +26,9 @@ defmodule SandOS.SettingsTest do
       assert SandOS.Time.clock({h, 5, 0}, :h24) == {h24, ""}
       assert SandOS.Time.clock({h, 5, 0}, :h12) == h12
     end
+
+    assert SandOS.Time.clock_text({17, 5, 0}, :h24) == "17:05"
+    assert SandOS.Time.clock_text({17, 5, 0}, :h12) == "5:05 PM"
   end
 
   test "the battery shows when asked for" do

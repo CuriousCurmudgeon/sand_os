@@ -1,5 +1,5 @@
 defmodule SandOS.AncsTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case
 
   alias SandOS.Ancs
   alias SandOS.Ancs.Codec
@@ -102,6 +102,8 @@ defmodule SandOS.AncsTest do
   end
 
   test "when it came" do
+    # 12 or 24 h is a setting.
+    start_supervised!(%{id: SandOS.Settings, start: {SandOS.Settings, :start_link, [[]]}})
     now = 1_798_538_976
     assert SandOS.Notify.View.time(now, now, 0) == "now"
     assert SandOS.Notify.View.time(now - 300, now, 0) == "5 min"

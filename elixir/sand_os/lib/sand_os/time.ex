@@ -53,6 +53,14 @@ defmodule SandOS.Time do
     end
   end
 
+  @doc ~s(The same in one piece: `"17:05"` or `"5:05 PM"`.)
+  def clock_text(time, format \\ nil) do
+    case clock(time, format) do
+      {time, ""} -> time
+      {time, half} -> time <> " " <> half
+    end
+  end
+
   def to_local(utc_seconds, offset),
     do: :calendar.system_time_to_universal_time(utc_seconds + offset, :second)
 

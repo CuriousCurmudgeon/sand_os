@@ -132,7 +132,7 @@ defmodule SandOS.Alarm.App do
   defp days_name(:weekdays), do: "Weekdays"
   defp days_name(:weekends), do: "Weekends"
 
-  defp clock({h, m}), do: UI.two_digits(h) <> ":" <> UI.two_digits(m)
+  defp clock({h, m}), do: SandOS.Time.clock_text({h, m, 0})
 
   defp draw_time(h, m, part, {w, height}) do
     half = div(w, 2)

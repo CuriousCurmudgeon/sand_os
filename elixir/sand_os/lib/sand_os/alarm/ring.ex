@@ -2,7 +2,6 @@ defmodule SandOS.Alarm.Ring do
   @moduledoc "An alarm rings: up or back snoozes, down or select dismisses."
   use SandOS.App, name: "Alarm", popup: 4
 
-  alias SandOS.UI
   alias SandOS.UI.Color
 
   def init(_) do
@@ -41,11 +40,13 @@ defmodule SandOS.Alarm.Ring do
   def draw(nil, _), do: [{:fill, Color.black()}]
 
   def draw({h, m}, {w, height}) do
+    {time, _} = SandOS.Time.clock({h, m, 0})
+
     [
       {:fill, Color.orange()},
       {:text, 0, 14, w - 10, "Snooze #{SandOS.Alarm.snooze_minutes()} min", :gothic_18_bold, Color.black(), :right},
       {:text, 0, 56, w, "Alarm", :gothic_28_bold, Color.black(), :center},
-      {:text, 0, 88, w, UI.two_digits(h) <> ":" <> UI.two_digits(m), :leco_60_numbers_am_pm, Color.white(), :center},
+      {:text, 0, 88, w, time, :leco_60_numbers_am_pm, Color.white(), :center},
       {:text, 0, height - 38, w - 10, "Dismiss", :gothic_18_bold, Color.black(), :right}
     ]
   end

@@ -38,7 +38,7 @@ defmodule SandOS.Notify.View do
     cond do
       now - timestamp in 0..59 -> "now"
       now - timestamp in 60..3599 -> Integer.to_string(div(now - timestamp, 60)) <> " min"
-      date == today -> SandOS.UI.two_digits(h) <> ":" <> SandOS.UI.two_digits(m)
+      date == today -> SandOS.Time.clock_text({h, m, 0})
       true -> :binary.part(SandOS.Time.day_name(date), 0, 3) <> " " <> Integer.to_string(d)
     end
   end
