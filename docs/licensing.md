@@ -9,7 +9,7 @@ licences, AtomVM. [NOTICE](../NOTICE) lists what is adapted from others. TLSF,
 in `firmware/third_party/tlsf`, is BSD-3-Clause.
 
 It holds no fonts, vendor code or built firmware: the build takes those from
-the PebbleOS checkout next to it. The screenshots show text drawn in
+PebbleOS, a submodule. The screenshots show text drawn in
 PebbleOS's fonts.
 
 ## Built firmware

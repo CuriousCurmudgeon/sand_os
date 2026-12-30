@@ -1,0 +1,9 @@
+[submodule "third_party/pebbleos"]
+	path = third_party/pebbleos
+	url = https://github.com/coredevices/PebbleOS.git
+	branch = main
+	ignore = untracked
+[submodule "third_party/atomvm"]
+	path = third_party/atomvm
+	url = https://github.com/CuriousCurmudgeon/AtomVM.git
+	branch = pebble_atomvm

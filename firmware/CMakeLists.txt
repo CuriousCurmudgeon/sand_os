@@ -4,20 +4,28 @@
 #
 #   pbl configure --board qemu_pebble/m33 $SANDOS_ROOT/firmware
 #
-# ATOMVM_BASE (env or -D) points at the AtomVM checkout (default ../../atomvm).
+# ATOMVM_BASE (env or -D) points at the AtomVM checkout (default
+# ../third_party/atomvm).
 # SANDOS_AVM (-D) is the system AVM pack embedded in the image; it defaults to
 # the hello example built by tools/build-avm.sh.
 
 cmake_minimum_required(VERSION 3.20)
 
 find_package(PebbleOS REQUIRED HINTS $ENV{PEBBLEOS_BASE})
+# A build directory keeps the toolchain file and Python of the PebbleOS it was
+# first configured with, and would go on using them after a move to another.
+cmake_path(IS_PREFIX PBL_BASE "${CMAKE_TOOLCHAIN_FILE}" NORMALIZE _same_pebbleos)
+if(NOT _same_pebbleos)
+  message(FATAL_ERROR "${CMAKE_BINARY_DIR} was configured with another PebbleOS "
+    "(${CMAKE_TOOLCHAIN_FILE}), not ${PBL_BASE}: use a new build directory")
+endif()
 project(sandos C ASM)
 
 if(NOT DEFINED ATOMVM_BASE)
   if(DEFINED ENV{ATOMVM_BASE})
     set(ATOMVM_BASE $ENV{ATOMVM_BASE})
   else()
-    get_filename_component(ATOMVM_BASE ${CMAKE_CURRENT_LIST_DIR}/../../atomvm ABSOLUTE)
+    get_filename_component(ATOMVM_BASE ${CMAKE_CURRENT_LIST_DIR}/../third_party/atomvm ABSOLUTE)
   endif()
 endif()
 message(STATUS "AtomVM: ${ATOMVM_BASE}")

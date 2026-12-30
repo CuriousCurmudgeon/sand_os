@@ -2,7 +2,7 @@
  * AtomVM's erlang_tests on PebbleOS.
  *
  * Built in place of main.c with -DSANDOS_MAIN=test_runner. A port of
- * test_atom() in ../atomvm/tests/test.c: every test module runs in a fresh
+ * test_atom() in third_party/atomvm/tests/test.c: every test module runs in a fresh
  * GlobalContext, its start/0 must return the integer the upstream table
  * expects. The table itself is extracted from test.c at configure time.
  *

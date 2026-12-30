@@ -26,7 +26,7 @@ reasons for the design, are in [design.md](design.md).
 │ vm_heap.c    TLSF over RAM reserved at the end of SRAM (linker/vm_ram.ld)    │
 │ main.c       boot: VM heap, RTC → wall clock, console input, bindings, run   │
 │ boot_bits.c  handshake with the stock bootloader (docs/hardware.md)          │
-├──────────────────── PebbleOS (../pebbleos, unmodified) ──────────────────────┤
+├──────────────────── PebbleOS (third_party/pebbleos, unmodified) ─────────────┤
 │ kernel, drivers (display, input, rtc, rng, backlight, vibe, charger, accel), │
 │ subsys (bluetooth/NimBLE, pp + GATT and console transports, fs/PFS,          │
 │ settings, console)                                                           │
@@ -76,7 +76,7 @@ wakeup and skipped on the scheduler's own thread.
 `erlang:system_info(sandos_vm_heap | sandos_kernel_heap | sandos_events)` reports
 usage. `CONFIG_SANDOS_VM_HEAP_TRACE=y` records each allocation's caller, and
 `sandos_debug:heap_trace_dump/1` lists the live ones. That found the libAtomVM
-leaks fixed on `../atomvm` branch `pebble_atomvm`.
+leaks fixed in our [AtomVM branch](atomvm-patches.md).
 
 Each app process gets a heap limit (`use SandOS.App, heap_kib: 64`). An app
 that exceeds it dies of `out_of_memory`; the watch goes back to the

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Pack AtomVM's compiled erlang_tests beams (from ../atomvm/build) into
+# Pack AtomVM's compiled erlang_tests beams (from third_party/atomvm/build) into
 # build/avm/erlang_tests.avm for the test_runner firmware.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"

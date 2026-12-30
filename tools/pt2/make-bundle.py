@@ -36,7 +36,7 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 import pt2lib  # noqa: E402
 
-PEBBLEOS = os.environ.get("PEBBLEOS_BASE", os.path.join(os.path.dirname(ROOT), "pebbleos"))
+PEBBLEOS = os.environ.get("PEBBLEOS_BASE", os.path.join(ROOT, "third_party", "pebbleos"))
 HWREV = "obelix_pvt"
 
 REQUIRED = {
@@ -112,7 +112,7 @@ def main():
         pt2lib.fail(f"no stock bundle in {args.stock}: run its 'bundle' target")
     stock_commit = pt2lib.check_bundle(stock_bundles[-1])[0].get("commit")
     if stock_commit != os_commit:
-        pt2lib.fail(f"stock build is of PebbleOS {stock_commit}, ../pebbleos is at {os_commit}: "
+        pt2lib.fail(f"stock build is of PebbleOS {stock_commit}, ours of {os_commit}: "
                     "rebuild it")
 
     # mkbundle and the stm32_crc it imports, as pebble/tools/cmake/bundle.py has them

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 #
-# AtomVM's erlang_tests table, extracted from ../atomvm/tests/test.c, for
+# AtomVM's erlang_tests table, extracted from third_party/atomvm/tests/test.c, for
 # src/test_runner.c. The pack of test beams comes from
 # tools/build-erlang-tests.sh (SANDOS_AVM).
 

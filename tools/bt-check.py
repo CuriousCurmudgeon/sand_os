@@ -7,7 +7,7 @@ simulated radio, find the watch, pair with it and speak the Pebble protocol.
 
 The build needs the emulator's HCI port: pbl configure ... -DCONFIG_NIMBLE_HCI_DRIVER=y.
 The virtual controllers and the phone are those of PebbleOS's integration
-tests (../pebbleos/tests/integration/harness/ble). They cover both hosts and
+tests (third_party/pebbleos/tests/integration/harness/ble). They cover both hosts and
 the protocols above them, not a radio.
 
 Logs, HCI traces (btsnoop) and screenshots go to BUILD/bt-check.

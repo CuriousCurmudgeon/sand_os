@@ -71,8 +71,7 @@ end
 
 ## Try it in the emulator
 
-No watch needed. Set up the toolchain and the two checkouts next to this one
-([docs/building.md](docs/building.md)), then:
+No watch needed. Set up the toolchain first ([docs/building.md](docs/building.md)), then:
 
 ```shell
 . tools/env.sh
@@ -101,6 +100,7 @@ The unit tests run on the computer: `(cd elixir/sand_os && mix test)`.
 | `elixir/watch` | What goes into the firmware |
 | `elixir/examples` | Small programs, and an app to install |
 | `firmware` | The C below: AtomVM's port to PebbleOS, and the bindings to its drivers |
+| `third_party` | PebbleOS and our fork of AtomVM, as submodules |
 | `tools` | Building, running, testing, flashing |
 
 | | |

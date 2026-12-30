@@ -1,9 +1,12 @@
 # Changes to AtomVM
 
-The firmware builds libAtomVM and the Elixir/Erlang libraries from
-`../atomvm`, which must be on branch **`pebble_atomvm`** (based on AtomVM
-`main` at `3a9ea46b`). Rebuild its host build (`cd ../atomvm/build && ninja`)
-after switching: the system pack is assembled from `build/libs/*.avm`.
+The firmware builds libAtomVM and the Elixir/Erlang libraries from the
+submodule `third_party/atomvm`: branch **`pebble_atomvm`** of
+[our fork](https://github.com/CuriousCurmudgeon/AtomVM), based on AtomVM `main`
+at `3a9ea46b`. After changing it, run `tools/deps.sh`, or
+`ninja -C third_party/atomvm/build`: the system pack is assembled from
+`build/libs/*.avm` there. How to record a new commit:
+[building.md](building.md#8-moving-to-another-pebbleos-or-atomvm).
 
 Each change is meant to go upstream. None is specific to PebbleOS.
 

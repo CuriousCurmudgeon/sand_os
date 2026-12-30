@@ -13,7 +13,7 @@ sudo apt update && sudo apt install -y \
     zlib1g-dev libmbedtls-dev ninja-build
 ```
 
-This is PebbleOS's list (`../pebbleos/docs/getting_started/index.md`) minus
+This is PebbleOS's list (`third_party/pebbleos/docs/getting_started/index.md`) minus
 `python3-venv` (we use `uv`) and `nodejs` (asdf), plus `zlib1g-dev`,
 `libmbedtls-dev` and `ninja-build` for AtomVM.
 
@@ -31,23 +31,23 @@ rebar 3.28.0
 `rebar` comes from `asdf plugin add rebar`. AtomVM needs `rebar3` to build
 `packbeam`.
 
-## 3. Checkouts
-
-```
-dev/
-├── sand_os/         this repo
-├── pebbleos/        https://github.com/coredevices/PebbleOS
-└── atomvm/          https://github.com/CuriousCurmudgeon/AtomVM (our fork)
-```
+## 3. This repository, PebbleOS and AtomVM
 
 ```shell
-git clone --recurse-submodules --shallow-submodules https://github.com/coredevices/PebbleOS pebbleos
-git clone -b pebble_atomvm https://github.com/CuriousCurmudgeon/AtomVM atomvm
+git clone https://github.com/CuriousCurmudgeon/sand_os
+cd sand_os
+tools/deps.sh
 ```
 
-AtomVM has to be our fork's branch `pebble_atomvm`, until
-[our changes](atomvm-patches.md) are upstream. PebbleOS moves fast: if its
-`main` doesn't build, `70b6c051b` (2026-12-26) is the commit we last used.
+PebbleOS and AtomVM (our fork, with [our changes](atomvm-patches.md)) are git
+submodules in `third_party/`, so every commit of SandOS records which commits
+of them it was built with. `tools/deps.sh` fetches those, sets up PebbleOS's
+Python environment with `pbl`, and builds AtomVM for the computer: the
+firmware takes its libraries and `packbeam` from that build. Run it again when
+the recorded commits change; `tools/env.sh` says so when they don't match.
+
+Don't clone with `--shallow-submodules`: the version SandOS reports to the
+phone comes from PebbleOS's tags, which a shallow clone doesn't have.
 
 ## 4. PebbleOS SDK (ARM toolchain, QEMU, sftool)
 
@@ -63,15 +63,7 @@ curl -LsSf -o /tmp/pebbleos-sdk-installer.sh \
 sh /tmp/pebbleos-sdk-installer.sh --defaults
 ```
 
-## 5. Python venv with `pbl`
-
-```shell
-cd ../pebbleos
-uv venv --python 3.13 .venv
-VIRTUAL_ENV=.venv uv pip install -r requirements.txt
-```
-
-## 6. Environment
+## 5. Environment
 
 Every shell:
 
@@ -79,14 +71,14 @@ Every shell:
 . tools/env.sh
 ```
 
-It sources the newest SDK's `env.sh`, activates `../pebbleos/.venv` and
-exports `PEBBLEOS_BASE` and `ATOMVM_BASE`.
+It sources the newest SDK's `env.sh`, activates PebbleOS's Python
+environment and exports `PEBBLEOS_BASE` and `ATOMVM_BASE`. Set those two
+beforehand to build with checkouts elsewhere, in new build directories: one
+remembers the PebbleOS it was configured with.
 
-## 7. Check the toolchain
+## 6. Check the toolchain (optional)
 
-### PebbleOS samples (optional)
-
-From `../pebbleos`, each with its own build directory:
+From `third_party/pebbleos`, each with its own build directory:
 
 ```shell
 pbl configure -b build-hello  --board qemu_pebble/m33 samples/hello_world && pbl build -b build-hello
@@ -103,20 +95,7 @@ The `native` board runs as a host process: `SDL_VIDEODRIVER=dummy
 build-native/pebbleos > out.txt` works headless. Its stdout is
 block-buffered when not a terminal.
 
-### AtomVM
-
-Needed: the firmware takes its libraries and `packbeam` from this build.
-
-```shell
-cd ../atomvm && mkdir -p build && cd build
-cmake .. -G Ninja && ninja
-./src/AtomVM examples/erlang/hello_world.avm
-```
-
-This also produces `libs/atomvmlib.avm` (estdlib, eavmlib, …) and the
-`packbeam` escript used to build our packs.
-
-## 8. SandOS firmware
+## 7. SandOS firmware
 
 Build the system pack from Elixir, then the firmware, then run it:
 
@@ -138,7 +117,7 @@ linked into flash (`firmware/src/avm_blob.S`) and used in place.
 The same pack runs on host AtomVM, which is the quickest check:
 
 ```shell
-../atomvm/build/src/AtomVM build/avm/hello.avm
+third_party/atomvm/build/src/AtomVM build/avm/hello.avm
 ```
 
 Elixir projects are compiled with the host Elixir (`MIX_ENV=prod mix
@@ -156,3 +135,20 @@ hello done
 `tools/run-elixir.sh` does all of this in one go, see
 [architecture.md](architecture.md#tests-and-tools). To play the phone over
 Bluetooth, see [Bluetooth](architecture.md#bluetooth).
+
+## 8. Moving to another PebbleOS or AtomVM
+
+Check out the commit you want in the submodule, build, run the
+[tests](architecture.md#tests-and-tools), then commit the move here:
+
+```shell
+git -C third_party/pebbleos fetch
+git -C third_party/pebbleos checkout COMMIT
+git add third_party/pebbleos      # recorded; deps.sh would put the old one back
+tools/deps.sh
+```
+
+To change AtomVM itself, first switch to its branch, since a submodule starts
+on no branch: `git -C third_party/atomvm switch pebble_atomvm`. Push the
+commit to the fork before recording it here: one that only you have breaks
+everyone else's clone. Changes to PebbleOS go upstream, not in the submodule.

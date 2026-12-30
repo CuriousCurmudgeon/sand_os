@@ -12,7 +12,7 @@
 	partitions {
 		/delete-node/ partition@10000;
 
-		// Copied from ../pebbleos/pebble/apps/normal/boards/flash-32m.dtsi (not on
+		// Copied from third_party/pebbleos/pebble/apps/normal/boards/flash-32m.dtsi (not on
 		// an out-of-tree app's include path). Keep in sync.
 		partition@10000 {
 			label = "bootloader";
