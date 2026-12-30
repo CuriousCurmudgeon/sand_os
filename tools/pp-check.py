@@ -1,24 +1,29 @@
 #!/usr/bin/env python3
 """Talk to the watch as the phone would, over the emulator's console:
-ping, read the watch's versions, set and read its time, take a screenshot.
+ping, read the watch's versions, set and read its time, take a screenshot,
+send a notification, timeline pins and a reminder that comes due.
 
     CONSOLE_PORT=23456 tools/qemu-headless.sh build/qemu_watch 40 &
     tools/pp-check.py localhost:23456
 
 Run with PebbleOS's venv (tools/env.sh): libpebble2 and pbl-console.
 """
-import struct
 import sys
+import threading
 import time
+import uuid
 import warnings
 
 warnings.simplefilter("ignore", SyntaxWarning)
 
 from libpebble2.communication import PebbleConnection
+from libpebble2.services.blobdb import BlobDBClient
 from libpebble2.services.notifications import Notifications
 from libpebble2.services.screenshot import Screenshot
+from libpebble2.protocol.blobdb import BlobDatabaseID, BlobStatus
 from libpebble2.protocol.system import (GetTimeRequest, GetTimeResponse, Ping, PingPong,
                                         SetUTC, TimeMessage, WatchVersion, WatchVersionRequest)
+from libpebble2.protocol.timeline import TimelineAttribute, TimelineItem
 from pblconsole.link import ConsoleLink
 from pblconsole.protocol import FrameTransport
 
@@ -78,6 +83,47 @@ t = pebble.send_and_read(TimeMessage(kind=0, message=GetTimeRequest()), TimeMess
                          timeout=5).message
 local = now - 300 * 60
 check("time", abs(t.time - local) <= 2, f"watch local {t.time}, expected {local}")
+
+# Timeline items, as the phone app sends calendar events. The clock is set
+# close to a full minute, when reminders are looked at.
+blobdb = BlobDBClient(pebble)
+minute = now - now % 60 + 60
+
+
+CALENDAR_APP = uuid.UUID("6c6c6fc2-1912-4d25-8396-3547d1dfac5b")
+
+
+def insert(database, start, title, minutes=0, **attributes):
+    """Sends an item and returns the watch's answer."""
+    ids = {"title": 1, "subtitle": 2, "body": 3, "location": 11, "headings": 25, "paragraphs": 26}
+    key, answer, answered = uuid.uuid4(), [], threading.Event()
+    item = TimelineItem(
+        item_id=key, parent_id=CALENDAR_APP, timestamp=start, duration=minutes,
+        type=TimelineItem.Type.Pin if database == BlobDatabaseID.Pin else TimelineItem.Type.Reminder,
+        flags=0, layout=1, actions=[],
+        attributes=[TimelineAttribute(attribute_id=ids[k], content=v.encode())
+                    for k, v in dict(attributes, title=title).items()])
+    blobdb.insert(database, key, item.serialise(), lambda status: (answer.append(status), answered.set()))
+    answered.wait(5)
+    return answer[0] if answer else None
+
+
+answers = [
+    insert(BlobDatabaseID.Pin, minute - 5 * 3600, "Breakfast", 30),
+    insert(BlobDatabaseID.Pin, minute + 600, "Stand-up", 15, location="Room 2",
+           headings="\0Attendees\0Calendar",
+           paragraphs="What we did.\nWhat is next, and what is in the way.\0Alice, Bob\0Work"),
+    insert(BlobDatabaseID.Pin, minute + 86400, "Dentist", 60, location="Main Street 5", body="Bring the card.",
+           headings="Calendar", paragraphs="Family and friends"),
+    insert(BlobDatabaseID.Reminder, minute, "Stand-up", location="Room 2"),
+]
+check("timeline", answers == [BlobStatus.Success] * 4, answers)
+pebble.send_packet(TimeMessage(kind=3, message=SetUTC(unix_time=minute - 2, utc_offset=-300,
+                                                      tz_name="America/New_York")))
+deadline = time.time() + 6
+while time.time() < deadline and not any("sandos: reminder" in line for line in logs):
+    time.sleep(0.1)
+check("reminder", any("sandos: reminder" in line for line in logs))
 
 # A notification, as libpebble2 sends one (BlobDB insert, notification db).
 Notifications(pebble).send_notification(subject="Plans", message="Lunch at noon? We could try the new place on Main Street.", sender="Alice")

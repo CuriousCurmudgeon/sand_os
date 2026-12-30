@@ -22,6 +22,7 @@ defmodule SandOS.Supervisor do
       SandOS.Notify,
       SandOS.Ancs,
       SandOS.Alarm,
+      SandOS.Timeline,
       SandOS.Phone,
       SandOS.Bluetooth,
       SandOS.Music,

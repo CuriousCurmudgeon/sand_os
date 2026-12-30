@@ -58,8 +58,8 @@ order: the first one is what most of the others need.
 - [ ] Wake up at a set time for alarms, reminders and apps, also after a
       reboot.
 - [ ] Keep more data in flash: notifications, pins, alarms.
-- [ ] The rest of BlobDB: we take notifications only. Also pins, apps,
-      reminders, weather, iOS notification settings, preferences, contacts,
+- [ ] The rest of BlobDB: we take notifications, pins and reminders. Also apps,
+      weather, iOS notification settings, preferences, contacts,
       app glances and settings; and BlobDB2, by which the watch sends
       its own changes to the phone.
 - [ ] Report the capabilities we have to the phone; we report none.
@@ -108,8 +108,10 @@ that are not among stock's: stopwatch, system information, Jira.
       watch.
 - [x] Alarms on chosen days. To confirm on the watch.
 - [ ] The smart alarm, and an alarm tone.
-- [ ] **Timeline,** future and past, with pins, reminders and a peek at what is
-      next on the watchface (Quick View).
+- [x] **Timeline,** future and past, with pins and reminders. To confirm with
+      the phone app's calendar.
+- [ ] Timeline: icons, colours and layouts (weather, sports), actions, and a peek
+      at what is next on the watchface (Quick View).
 - [ ] **Weather,** from the phone.
 - [x] **Watchfaces:** a chooser of its own, showing each as it looks.
 - [ ] **Send Text.**

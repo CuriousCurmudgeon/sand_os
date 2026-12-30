@@ -12,6 +12,7 @@ defmodule RestartCheck do
     SandOS.Settings,
     SandOS.Ancs,
     SandOS.Alarm,
+    SandOS.Timeline,
     SandOS.Music,
     SandOS.Display,
     SandOS.Input,

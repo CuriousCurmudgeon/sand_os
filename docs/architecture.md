@@ -17,6 +17,7 @@ reasons for the design, are in [design.md](design.md).
 │                      ├─ SandOS.Notify   notifications, popup                 │
 │                      ├─ SandOS.Ancs     an iPhone's own notifications        │
 │                      ├─ SandOS.Alarm    alarms, snooze                       │
+│                      ├─ SandOS.Timeline pins, reminders                      │
 │                      ├─ SandOS.Phone    Pebble protocol endpoints (+ Codec)  │
 │                      ├─ SandOS.Bluetooth  who may pair, pairing, its app     │
 │                      ├─ SandOS.Music    what plays on an iPhone              │
@@ -189,7 +190,7 @@ packs load again at boot. A loaded pack currently lives in the VM heap.
 | `tools/run-erlang-tests.sh` | AtomVM's own erlang_tests on `qemu_pebble/m33`, with a VM heap leak check per test |
 | `tools/run-elixir.sh PlatformCheck elixir/examples/platform_check 60` | Timers, cross-thread ticks, 10,000 processes back to the heap baseline, event queue |
 | `tools/run-elixir.sh Watch elixir/watch 10` | The watch, headless. `SHOTS="3 5"` screenshots, `KEYS="4:select 5:touch=20,30"` presses buttons and touches, `KEEP_FLASH=1` keeps settings. |
-| `CONSOLE_PORT=23456 tools/qemu-headless.sh build/qemu_watch 30 &` then `tools/pp-check.py` | Plays the phone with libpebble2 over the console: ping, versions, time, a notification, a screenshot |
+| `CONSOLE_PORT=23456 tools/qemu-headless.sh build/qemu_watch 30 &` then `tools/pp-check.py` | Plays the phone with libpebble2 over the console: ping, versions, time, a notification, a screenshot, the timeline |
 | `tools/bt-check.py` (build above) | Bluetooth with virtual phones (Bumble): pairing accepted and refused, the bond across a reboot, strangers turned away, forgetting, PPoGATT hosted by either side, dropped links, an iPhone's notifications, and the stack left in every thread |
 | pp-check's emulator, then `tools/jira-phone.py` | Plays the Jira app's phone side over AppMessage with a made-up sprint (`elixir/apps/jira`, a port of jira_pebble's watch app) |
 | Same, then `tools/pp-reset.py` | The phone's "reset into recovery" sets the bootloader's FORCE_PRF bit across a reboot |

@@ -4,8 +4,9 @@ defmodule SandOS.Phone do
   (`:sandos_pp`). Payloads are decoded and encoded by `SandOS.Phone.Codec`.
 
   Handled so far: ping, time (get, set local, set UTC and time zone), the
-  watch's versions and colour, which app runs, BlobDB's notification
-  database (`SandOS.Notify`), screenshots (`SandOS.Phone.Screenshot`) and
+  watch's versions and colour, which app runs, BlobDB's databases of
+  notifications (`SandOS.Notify`), pins and reminders (`SandOS.Timeline`),
+  screenshots (`SandOS.Phone.Screenshot`) and
   Put Bytes for app packs (`SandOS.Installer`). `connected?/0` says whether the phone's session is
   open; `subscribe/0` gets `{:sandos_phone, :connected | :disconnected}`.
 
@@ -225,8 +226,33 @@ defmodule SandOS.Phone do
   defp handle_message(:color_request), do: reply({:color, :sandos_sys.color()})
   defp handle_message(:registry_request), do: reply(:registry_error)
 
-  # BlobDB: the notification database is ours; the others not yet.
+  # BlobDB: databases of pins, reminders and notifications; the others not yet.
+  @timeline %{1 => :pin, 3 => :reminder}
   @notifications 4
+
+  defp handle_message({:blob_insert, token, db, _key, value}) when is_map_key(@timeline, db) do
+    status =
+      with {:ok, decoded} <- Codec.decode_timeline_item(value),
+           {:ok, item} <- SandOS.Timeline.item(decoded),
+           :ok <- SandOS.Timeline.insert(item) do
+        :success
+      else
+        {:error, :full} -> :database_full
+        _ -> :invalid_data
+      end
+
+    reply({:blob_response, token, status})
+  end
+
+  defp handle_message({:blob_delete, token, db, key}) when is_map_key(@timeline, db) do
+    SandOS.Timeline.delete(@timeline[db], key)
+    reply({:blob_response, token, :success})
+  end
+
+  defp handle_message({:blob_clear, token, db}) when is_map_key(@timeline, db) do
+    SandOS.Timeline.clear(@timeline[db])
+    reply({:blob_response, token, :success})
+  end
 
   defp handle_message({:blob_insert, token, @notifications, _key, value}) do
     case Codec.decode_timeline_item(value) do

@@ -149,6 +149,8 @@ defmodule SandOS.Phone.Codec do
     9 => :short_title,
     11 => :location_name,
     12 => :sender,
+    25 => :headings,
+    26 => :paragraphs,
     28 => :background_color,
     51 => :timestamp
   }
