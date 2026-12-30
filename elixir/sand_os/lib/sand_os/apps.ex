@@ -5,7 +5,8 @@ defmodule SandOS.Apps do
 
   The process in front owns the display and, for apps, the input. With the
   watchface in front the manager keeps the input itself (watchfaces get no
-  buttons): select opens the launcher. Back closes the app in front.
+  buttons): select opens the launcher, the others what the user chose
+  (`SandOS.QuickLaunch`). Back closes the app in front.
 
   A popup (`use SandOS.App, popup: priority`) leaves the app under it running,
   unseen and without input, and gives the screen back when it closes. Popups
@@ -22,6 +23,7 @@ defmodule SandOS.Apps do
   use GenServer
 
   @max_watchface_restarts 5
+  @hold_ms 500
 
   def start_link(opts), do: GenServer.start_link(__MODULE__, opts, name: __MODULE__)
 
@@ -44,6 +46,9 @@ defmodule SandOS.Apps do
   @doc "Shows `module` as the watchface from now on, across reboots too."
   def set_watchface_async(module), do: GenServer.cast(__MODULE__, {:set_watchface, module})
 
+  @doc "The app a button opens from the watchface from now on; see `SandOS.QuickLaunch`."
+  def set_quick_launch_async(slot, module), do: GenServer.cast(__MODULE__, {:set_quick_launch, slot, module})
+
   @impl true
   def init(opts) do
     installed = SandOS.Installer.load_installed()
@@ -60,7 +65,10 @@ defmodule SandOS.Apps do
       app: nil,
       # {priority, {module, pid, ref}}, the one in front first.
       popups: [],
-      face_restarts: []
+      face_restarts: [],
+      quick_launch: SandOS.QuickLaunch.load(),
+      # The button that may be held: {button, timer}.
+      waiting: nil
     }
 
     {:ok, start_face(state)}
@@ -92,9 +100,30 @@ defmodule SandOS.Apps do
     {:noreply, start_face(%{state | watchface: module, face_restarts: []})}
   end
 
+  def handle_cast({:set_quick_launch, slot, module}, state) do
+    chosen = SandOS.QuickLaunch.choose(state.quick_launch, slot, module)
+    :ok = SandOS.QuickLaunch.save(chosen)
+    {:noreply, %{state | quick_launch: chosen}}
+  end
+
+  # Buttons on the watchface.
   @impl true
-  def handle_info({:sandos_input, {:button, :select, :pressed}}, %{app: nil} = state),
-    do: {:noreply, open_app(state, SandOS.Launcher)}
+  def handle_info({:sandos_input, {:button, button, :pressed}}, %{app: nil} = state) do
+    state = stop_waiting(state)
+
+    case SandOS.QuickLaunch.pressed(button, state.quick_launch) do
+      :wait -> {:noreply, %{state | waiting: {button, :erlang.send_after(@hold_ms, self(), {:held, button})}}}
+      action -> {:noreply, launch(action, state)}
+    end
+  end
+
+  def handle_info({:sandos_input, {:button, button, :released}}, %{app: nil, waiting: {waiting, _}} = state) do
+    action = SandOS.QuickLaunch.released(button, waiting, state.quick_launch)
+    {:noreply, launch(action, if(button == waiting, do: stop_waiting(state), else: state))}
+  end
+
+  def handle_info({:held, button}, %{app: nil, waiting: {button, _}} = state),
+    do: {:noreply, launch(SandOS.QuickLaunch.held(button, state.quick_launch), stop_waiting(state))}
 
   def handle_info({:sandos_input, _}, state), do: {:noreply, state}
 
@@ -133,6 +162,20 @@ defmodule SandOS.Apps do
 
   # ---
 
+  defp launch({:open, module}, state) do
+    # It may have been chosen in another firmware.
+    if module == SandOS.Launcher or module in state.apps, do: open_app(state, module), else: state
+  end
+
+  defp launch(nil, state), do: state
+
+  defp stop_waiting(%{waiting: nil} = state), do: state
+
+  defp stop_waiting(%{waiting: {_, timer}} = state) do
+    :erlang.cancel_timer(timer)
+    %{state | waiting: nil}
+  end
+
   defp start_face(state) do
     {:ok, pid} = SandOS.App.Server.start(state.watchface, [], self())
     ref = Process.monitor(pid)
@@ -163,6 +206,7 @@ defmodule SandOS.Apps do
   end
 
   defp open_app(state, module) do
+    state = stop_waiting(state)
     priority = SandOS.App.popup(module)
     state = if priority, do: close_popup(state, module), else: close_app(state)
 
@@ -191,6 +235,8 @@ defmodule SandOS.Apps do
 
   defp app_arg(state, SandOS.Watchfaces),
     do: %{watchfaces: state.watchfaces, watchface: state.watchface}
+
+  defp app_arg(state, SandOS.QuickLaunch.App), do: %{apps: state.apps, quick_launch: state.quick_launch}
 
   defp app_arg(_state, _module), do: []
 

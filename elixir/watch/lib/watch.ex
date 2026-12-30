@@ -14,6 +14,7 @@ defmodule Watch do
         SandOS.Settings.App,
         SandOS.Music.App,
         SandOS.Alarm.App,
+        SandOS.QuickLaunch.App,
         SandOS.Watchfaces,
         Devtools.HardwareTest,
         Devtools.CrashTest

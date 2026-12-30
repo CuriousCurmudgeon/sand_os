@@ -114,8 +114,8 @@ that are not among stock's: stopwatch, system information, Jira.
 - [x] Battery on the watchface: when low, always or never. To confirm on the
       watch.
 - [ ] Launcher: icons, app glances, the order chosen on the phone.
-- [ ] Quick launch: hold or tap a button on the watchface to open an app, with
-      its setup.
+- [x] Quick launch: hold or press a button on the watchface to open an app, with
+      its setup. To confirm on the watch.
 - [ ] Toggles for quick launch: quiet time, airplane mode, backlight, wake on
       motion, touch.
 
@@ -132,7 +132,7 @@ that are not among stock's: stopwatch, system information, Jira.
 - [ ] Display: wake on touch, text size,
       orientation (left-handed), touch.
 - [ ] Themes: accent colour, dark mode and its schedule.
-- [ ] Quick launch and timeline.
+- [ ] Timeline.
 - [ ] System: information, motion sensitivity, stand-by, shut down, factory
       reset, legal notices.
 
