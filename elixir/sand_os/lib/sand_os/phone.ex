@@ -43,15 +43,19 @@ defmodule SandOS.Phone do
 
   @impl true
   def init(_) do
+    # Tells us if a session is open.
     :ok = :sandos_pp.subscribe()
+    {apps, running} = SandOS.Keep.get({:phone, :apps}, {%{}, nil})
+    for {_uuid, pid} <- apps, do: Process.monitor(pid)
+
     {:ok,
      %{
        connected: false,
-       subs: [],
+       subs: SandOS.Keep.pids({:phone, :subs}),
        transfer: SandOS.Phone.PutBytes.new(),
-       apps: %{},
+       apps: apps,
        txid: 0,
-       running: nil
+       running: running
      }}
   end
 
@@ -60,12 +64,12 @@ defmodule SandOS.Phone do
 
   def handle_call({:subscribe, pid}, _from, state) do
     Process.monitor(pid)
-    {:reply, :ok, %{state | subs: [pid | state.subs]}}
+    {:reply, :ok, keep(%{state | subs: [pid | state.subs]})}
   end
 
   def handle_call({:app_subscribe, uuid, pid}, _from, state) do
     Process.monitor(pid)
-    {:reply, :ok, %{state | apps: Map.put(state.apps, uuid, pid)}}
+    {:reply, :ok, keep(%{state | apps: Map.put(state.apps, uuid, pid)})}
   end
 
   @impl true
@@ -78,7 +82,7 @@ defmodule SandOS.Phone do
   # The phone learns which app runs from this, now and when it asks.
   def handle_cast({:app_started, uuid}, state) do
     send_raw(@app_run_state, <<0x01, uuid::binary-size(16)>>)
-    {:noreply, %{state | running: uuid}}
+    {:noreply, keep(%{state | running: uuid})}
   end
 
   @impl true
@@ -137,12 +141,18 @@ defmodule SandOS.Phone do
   def handle_info({:DOWN, _, :process, pid, _}, state) do
     apps = for {uuid, p} <- state.apps, p != pid, into: %{}, do: {uuid, p}
     running = if Map.get(state.apps, state.running) == pid, do: nil, else: state.running
-    {:noreply, %{state | subs: List.delete(state.subs, pid), apps: apps, running: running}}
+    {:noreply, keep(%{state | subs: List.delete(state.subs, pid), apps: apps, running: running})}
   end
 
   def handle_info(_, state), do: {:noreply, state}
 
   # ---
+
+  defp keep(state) do
+    SandOS.Keep.put({:phone, :subs}, state.subs)
+    SandOS.Keep.put({:phone, :apps}, {state.apps, state.running})
+    state
+  end
 
   defp put_bytes?(msg) when is_tuple(msg),
     do: elem(msg, 0) in [:put_init, :put_data, :put_commit, :put_abort, :put_install]

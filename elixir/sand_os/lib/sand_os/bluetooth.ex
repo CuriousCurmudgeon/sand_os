@@ -68,8 +68,10 @@ defmodule SandOS.Bluetooth do
   @impl true
   def init(_) do
     :ok = :sandos_bt.subscribe()
+    allowing = SandOS.Keep.pids({:bluetooth, :allowing})
+    subs = SandOS.Keep.pids({:bluetooth, :subs})
     :ok = SandOS.Power.subscribe()
-    state = %{conn: nil, allowing: [], subs: [], pairing: nil, gone_timer: nil} |> read_info()
+    state = %{conn: nil, allowing: allowing, subs: subs, pairing: nil, gone_timer: nil} |> read_info()
     tell_battery(SandOS.Power.battery())
     {:ok, update_pairable(state)}
   end
@@ -79,12 +81,12 @@ defmodule SandOS.Bluetooth do
 
   def handle_call({:subscribe, pid}, _from, state) do
     Process.monitor(pid)
-    {:reply, public(state), %{state | subs: [pid | state.subs]}}
+    {:reply, public(state), keep(%{state | subs: [pid | state.subs]})}
   end
 
   def handle_call({:allow_pairing, pid}, _from, state) do
     Process.monitor(pid)
-    {:reply, :ok, update_pairable(%{state | allowing: [pid | state.allowing]})}
+    {:reply, :ok, update_pairable(keep(%{state | allowing: [pid | state.allowing]}))}
   end
 
   @impl true
@@ -150,11 +152,11 @@ defmodule SandOS.Bluetooth do
   end
 
   def handle_info({:DOWN, _, :process, pid, _}, state) do
-    state = %{state | subs: List.delete(state.subs, pid)}
+    state = keep(%{state | subs: List.delete(state.subs, pid)})
 
     if pid in state.allowing do
       allowing = Enum.reject(state.allowing, fn p -> p == pid end)
-      {:noreply, update_pairable(%{state | allowing: allowing})}
+      {:noreply, update_pairable(keep(%{state | allowing: allowing}))}
     else
       {:noreply, state}
     end
@@ -181,6 +183,12 @@ defmodule SandOS.Bluetooth do
       connected: connected,
       paired: bonds > 0
     })
+  end
+
+  defp keep(state) do
+    SandOS.Keep.put({:bluetooth, :allowing}, state.allowing)
+    SandOS.Keep.put({:bluetooth, :subs}, state.subs)
+    state
   end
 
   defp update_pairable(state) do

@@ -9,8 +9,9 @@ defmodule SandOS.App.Server do
   def init({module, arg, apps}) do
     words = div(SandOS.App.heap_kib(module) * 1024, :erlang.system_info(:wordsize))
     :erlang.process_flag(:max_heap_size, words)
+    ref = Process.monitor(apps)
     {:ok, app_state} = module.init(arg)
-    {:ok, %{module: module, app: app_state, apps: apps}}
+    {:ok, %{module: module, app: app_state, apps: apps, apps_ref: ref}}
   end
 
   @impl true
@@ -18,6 +19,9 @@ defmodule SandOS.App.Server do
     draw(state)
     {:noreply, state}
   end
+
+  # The app manager crashed: the new one starts its own watchface.
+  def handle_info({:DOWN, ref, :process, _, _}, %{apps_ref: ref} = state), do: {:stop, :normal, state}
 
   # Back closes the app, unless it has screens of its own to go back
   # through: handle_back/1 returns {:ok, state} or :close.

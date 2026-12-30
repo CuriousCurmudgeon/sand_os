@@ -30,7 +30,10 @@ defmodule SandOS.Power do
   def init(_) do
     :ok = :sandos_power.subscribe()
     :ok = SandOS.Time.subscribe(:minute)
-    {:ok, %{light_timer: nil, vibe: {[], true}, battery: sample(), subs: []}}
+    # Left on by one that crashed.
+    :sandos_power.backlight(0)
+    :sandos_power.vibe(0)
+    {:ok, %{light_timer: nil, vibe: {[], true}, battery: sample(), subs: SandOS.Keep.pids({:power, :subs})}}
   end
 
   @impl true
@@ -53,7 +56,7 @@ defmodule SandOS.Power do
 
   def handle_call({:subscribe, pid}, _from, state) do
     Process.monitor(pid)
-    {:reply, :ok, %{state | subs: [pid | state.subs]}}
+    {:reply, :ok, put_subs(state, [pid | state.subs])}
   end
 
   @impl true
@@ -68,9 +71,14 @@ defmodule SandOS.Power do
   def handle_info({:sandos_power, {:charger, _}}, state), do: {:noreply, refresh(state)}
 
   def handle_info({:DOWN, _, :process, pid, _}, state),
-    do: {:noreply, %{state | subs: List.delete(state.subs, pid)}}
+    do: {:noreply, put_subs(state, List.delete(state.subs, pid))}
 
   def handle_info(_, state), do: {:noreply, state}
+
+  defp put_subs(state, subs) do
+    SandOS.Keep.put({:power, :subs}, subs)
+    %{state | subs: subs}
+  end
 
   # state.vibe is {durations left, whether the next one is on}.
   defp next_vibe_step(%{vibe: {[], _}} = state) do

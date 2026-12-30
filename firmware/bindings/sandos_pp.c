@@ -135,17 +135,15 @@ static term nif_subscribe(Context *ctx, int argc, term argv[])
 {
     UNUSED(argc);
     UNUSED(argv);
-    bool first = s_pid == 0;
     s_pid = ctx->process_id;
-    if (first) {
-        if (s_session_open) {
-            send_session(ctx->global, true);
-        }
-        for (int i = 0; i < s_backlog_len; i++) {
-            send_inbound(ctx->global, s_backlog[i]);
-        }
-        s_backlog_len = 0;
+    // Also when SandOS.Phone was restarted during a session
+    if (s_session_open) {
+        send_session(ctx->global, true);
     }
+    for (int i = 0; i < s_backlog_len; i++) {
+        send_inbound(ctx->global, s_backlog[i]);
+    }
+    s_backlog_len = 0;
     return OK_ATOM;
 }
 

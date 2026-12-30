@@ -69,7 +69,9 @@ defmodule SandOS.Time do
   @impl true
   def init(_) do
     :ok = :sandos_time.start_ticks(@units.minute)
-    {:ok, %{offset: SandOS.Storage.get(:utc_offset, 0), subs: %{second: %{}, minute: %{}}}}
+    subs = %{second: kept(:second), minute: kept(:minute)}
+    if map_size(subs.second) > 0, do: :sandos_time.start_ticks(@units.second)
+    {:ok, %{offset: SandOS.Storage.get(:utc_offset, 0), subs: subs}}
   end
 
   @impl true
@@ -143,5 +145,12 @@ defmodule SandOS.Time do
     end
   end
 
-  defp put_in_subs(state, unit, subs), do: %{state | subs: Map.put(state.subs, unit, subs)}
+  defp put_in_subs(state, unit, subs) do
+    SandOS.Keep.put({:time, unit}, Map.keys(subs))
+    %{state | subs: Map.put(state.subs, unit, subs)}
+  end
+
+  defp kept(unit) do
+    for pid <- SandOS.Keep.get({:time, unit}, []), into: %{}, do: {pid, Process.monitor(pid)}
+  end
 end

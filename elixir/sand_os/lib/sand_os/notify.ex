@@ -52,7 +52,7 @@ defmodule SandOS.Notify do
   def subscribe, do: GenServer.call(__MODULE__, {:subscribe, self()})
 
   @impl true
-  def init(_), do: {:ok, %{items: load(), subs: [], write: nil}}
+  def init(_), do: {:ok, %{items: load(), subs: SandOS.Keep.pids({:notify, :subs}), write: nil}}
 
   @impl true
   def handle_call({:insert, item, how}, _from, state) do
@@ -109,12 +109,12 @@ defmodule SandOS.Notify do
 
   def handle_call({:subscribe, pid}, _from, state) do
     Process.monitor(pid)
-    {:reply, :ok, %{state | subs: [pid | state.subs]}}
+    {:reply, :ok, put_subs(state, [pid | state.subs])}
   end
 
   @impl true
   def handle_info({:DOWN, _, :process, pid, _}, state),
-    do: {:noreply, %{state | subs: List.delete(state.subs, pid)}}
+    do: {:noreply, put_subs(state, List.delete(state.subs, pid))}
 
   def handle_info(:write, state) do
     case :sandos_storage.write_file(@file_name, :erlang.term_to_binary({1, to_keep(state.items)})) do
@@ -126,6 +126,11 @@ defmodule SandOS.Notify do
   end
 
   def handle_info(_, state), do: {:noreply, state}
+
+  defp put_subs(state, subs) do
+    SandOS.Keep.put({:notify, :subs}, subs)
+    %{state | subs: subs}
+  end
 
   defp changed(%{items: items} = state, items), do: state
 

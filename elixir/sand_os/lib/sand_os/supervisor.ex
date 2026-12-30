@@ -1,7 +1,8 @@
 defmodule SandOS.Supervisor do
   @moduledoc """
   The root of the system. Services first, then the app manager, which
-  depends on all of them.
+  depends on all of them. Each restarts alone; what the others need it to
+  remember is in `SandOS.Keep`.
   """
   use Supervisor
 
@@ -9,6 +10,8 @@ defmodule SandOS.Supervisor do
 
   @impl true
   def init(opts) do
+    SandOS.Keep.new()
+
     children = [
       SandOS.Settings,
       SandOS.Time,

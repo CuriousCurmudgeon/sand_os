@@ -48,6 +48,7 @@ defmodule SandOS.AppsTest do
   alias SandOS.Apps
 
   setup do
+    SandOS.Keep.new()
     start_supervised!({Stand, {SandOS.Display, self()}})
     start_supervised!({Stand, {SandOS.Input, self()}})
     start_supervised!({Apps, watchface: Face, apps: [One, Two]})

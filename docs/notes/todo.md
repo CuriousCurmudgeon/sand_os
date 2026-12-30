@@ -25,9 +25,6 @@ Done with its commit and date; what we learned goes on that day's page.
 - [ ] Notifications from the phone, for a full day. From an iPhone
       see [Parity](#phone-and-notifications).
 - [ ] Lower `CONFIG_SANDOS_IDLE_CURRENT_UA` once the drain is fixed.
-- [ ] **Buttons go dead if `SandOS.Input` restarts**, and the screen freezes if
-      `SandOS.Display` does. Found by reading, not reproduced yet.
-      [Details](#focus-lost-on-restart)
 
 ## Later
 
@@ -165,6 +162,8 @@ again later.
 
 ## Done
 
+- [x] A service that crashes and restarts keeps its subscribers, and the app in
+      front its buttons and screen (2026-12-29)
 - [x] The `tools/pt2` scripts give up with a message when the phone does not
       answer (2026-12-29)
 - [x] Pebble iOS app connects, sets the clock, and reconnects after the
@@ -211,16 +210,3 @@ Works on the watch with the Pebble iOS app, which accepts our firmware
 once it gets the case's colour, the running app, the recovery firmware's
 version and our slot. Open: what it costs in power, and whether the app starts
 updates by itself with automatic updates on: it should not, by its source.
-
-### Focus lost on restart
-
-`SandOS.Supervisor` is `one_for_one`, so a crashed `SandOS.Input` restarts
-alone, with `focus: nil`. Only `to_front/2` in `SandOS.Apps` sets the focus,
-and nothing calls it then: buttons light the watch up and do nothing else.
-`SandOS.Display` restarts with `owner: nil` in the same way, and ignores the
-frames of the app in front.
-
-- It lasts until something else calls `to_front/2`, such as the app in front
-  crashing. Holding Back + Select still reboots (`firmware/src/reset_keys.c`).
-- To reproduce: kill `SandOS.Input` in the emulator with an app open, then
-  press Select. The same for `SandOS.Display`.

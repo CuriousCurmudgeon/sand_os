@@ -28,11 +28,14 @@ defmodule SandOS.Input do
       {:error, errno} -> IO.puts("sandos: no shake detection (#{errno})")
     end
 
-    {:ok, %{focus: nil}}
+    {:ok, %{focus: SandOS.Keep.get({:input, :focus}, nil)}}
   end
 
   @impl true
-  def handle_call({:set_focus, pid}, _from, state), do: {:reply, :ok, %{state | focus: pid}}
+  def handle_call({:set_focus, pid}, _from, state) do
+    SandOS.Keep.put({:input, :focus}, pid)
+    {:reply, :ok, %{state | focus: pid}}
+  end
 
   @impl true
   # Any button lights the watch up, whoever has the focus.

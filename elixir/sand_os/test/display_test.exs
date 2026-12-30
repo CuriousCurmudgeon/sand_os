@@ -6,6 +6,7 @@ defmodule SandOS.DisplayTest do
   @black {:fill, 0xC0}
 
   setup do
+    SandOS.Keep.new()
     test = self()
     {:ok, driver} = Agent.start_link(fn -> %{flushing: false, dirty: false, pid: nil, log: test} end)
     :persistent_term.put(:fake_display, driver)
@@ -52,6 +53,24 @@ defmodule SandOS.DisplayTest do
 
     flushed(ctx)
     assert {:messages, [:flush, {:render, [:b]}, {:render, [:c]}, :flush]} = Process.info(self(), :messages)
+  end
+
+  test "after a crash during a flush the owner still draws, once the flush is over", ctx do
+    draw(ctx, [@black, :a])
+    assert_received {:render, [@black, :a]}
+    assert_received :flush
+    Process.exit(ctx.display, :kill)
+    assert_receive :sandos_redraw, 1000
+
+    display = Process.whereis(SandOS.Display)
+    assert display != ctx.display
+    draw(%{ctx | display: display}, [@black, :b])
+    refute_received {:render, _}
+
+    # The driver tells the process that died.
+    Agent.update(ctx.driver, &%{&1 | flushing: false})
+    assert_receive {:render, [@black, :b]}, 1000
+    assert_receive :flush
   end
 
   test "only the owner draws", ctx do

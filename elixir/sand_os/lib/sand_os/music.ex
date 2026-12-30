@@ -84,7 +84,7 @@ defmodule SandOS.Music do
   @impl true
   def init(_) do
     :ok = :sandos_ams.subscribe()
-    {:ok, %{info: nothing(), subs: []}}
+    {:ok, %{info: nothing(), subs: SandOS.Keep.pids({:music, :subs})}}
   end
 
   @impl true
@@ -92,7 +92,7 @@ defmodule SandOS.Music do
     Process.monitor(pid)
     # What we had is old: the phone tells all of it again.
     if state.subs == [], do: listen(state.info, true)
-    {:reply, state.info, %{state | subs: [pid | state.subs]}}
+    {:reply, state.info, put_subs(state, [pid | state.subs])}
   end
 
   @impl true
@@ -124,10 +124,15 @@ defmodule SandOS.Music do
   def handle_info({:DOWN, _, :process, pid, _}, state) do
     subs = List.delete(state.subs, pid)
     if subs == [], do: listen(state.info, false)
-    {:noreply, %{state | subs: subs}}
+    {:noreply, put_subs(state, subs)}
   end
 
   def handle_info(_, state), do: {:noreply, state}
+
+  defp put_subs(state, subs) do
+    SandOS.Keep.put({:music, :subs}, subs)
+    %{state | subs: subs}
+  end
 
   defp listen(%{available: true}, on), do: :sandos_ams.listen(on)
   defp listen(_, _), do: :ok
