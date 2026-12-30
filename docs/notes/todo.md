@@ -114,7 +114,8 @@ that are not among stock's: stopwatch, system information, Jira.
 - [ ] **Watchfaces:** a chooser of its own; ours are at the end of the launcher.
 - [ ] **Send Text.**
 - [ ] Watchfaces like stock's TicToc and Kickstart, without the health data.
-- [ ] Battery on the watchface.
+- [x] Battery on the watchface: when low, always or never. To confirm on the
+      watch.
 - [ ] Launcher: icons, app glances, the order chosen on the phone.
 - [ ] Quick launch: hold or tap a button on the watchface to open an app, with
       its setup.
@@ -123,13 +124,15 @@ that are not among stock's: stopwatch, system information, Jira.
 
 ### Settings
 
-- [ ] Date and time: 12/24 h, set by hand or by the phone, time zone. We keep
+- [x] The Settings app: 12/24 h, backlight brightness and time, light on shake,
+      vibration strength. To confirm on the watch.
+- [ ] Date and time: set by hand or by the phone, time zone. We keep
       the zone's offset only, so summer time changes when the phone says so.
 - [ ] Notifications: which ones to allow, text size, timeout, style.
-- [ ] Sounds and vibrations: a pattern per kind, strength, speaker volume and
+- [ ] Sounds and vibrations: a pattern per kind, speaker volume and
       mute, hourly notice.
 - [ ] Quiet time: by hand, on a schedule, during calendar events.
-- [ ] Display: brightness, timeout, wake on motion and touch, text size,
+- [ ] Display: wake on touch, text size,
       orientation (left-handed), touch.
 - [ ] Themes: accent colour, dark mode and its schedule.
 - [ ] Quick launch and timeline.

@@ -13,9 +13,9 @@ defmodule Clock.Digital do
   def handle_info({:sandos_time, :minute, now}, _), do: {:ok, now}
   def handle_info(_, now), do: {:ok, now}
 
-  def render({{_y, mon, day} = date, {h, m, _s}}) do
+  def render({{_y, mon, day} = date, now}) do
     {w, _h} = SandOS.Display.size()
-    time = UI.two_digits(h) <> ":" <> UI.two_digits(m)
+    {time, half} = SandOS.Time.clock(now)
     weekday = date |> SandOS.Time.day_name()
     month = SandOS.Time.month_name(mon)
 
@@ -25,7 +25,8 @@ defmodule Clock.Digital do
       {:rect, 30, 118, w - 60, 2, Color.orange()},
       {:text, 0, 130, w, weekday, :gothic_28_bold, Color.orange(), :center},
       {:text, 0, 162, w, Integer.to_string(day) <> " " <> month, :gothic_24, Color.light_gray(),
-       :center}
-    ]
+       :center},
+      {:text, 0, 16, w - 12, half, :gothic_18_bold, Color.light_gray(), :right}
+    ] ++ UI.Battery.render(div(w, 2), 202, Color.light_gray())
   end
 end

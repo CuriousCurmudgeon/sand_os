@@ -40,7 +40,7 @@ defmodule Clock.Analog do
         {:line, cx, cy, hx, hy, Color.white(), 6},
         {:line, cx, cy, mx, my, Color.orange(), 4},
         {:circle, cx, cy, 5, Color.orange()}
-      ]
+      ] ++ SandOS.UI.Battery.render(16, 6, Color.light_gray())
   end
 
   # The point at `len` from the center, `deg` degrees clockwise from 12.

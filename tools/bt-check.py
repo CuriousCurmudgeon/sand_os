@@ -323,8 +323,8 @@ async def read_battery(peer):
 
 
 def check_music(check, watch, ams):
-    """What plays on an iPhone (AMS), in the Music app: the launcher's sixth
-    entry. A notification is open."""
+    """What plays on an iPhone (AMS), in the Music app: the launcher's
+    seventh entry. A notification is open."""
 
     def sent(what, command, act):
         since = ams.commands.mark()
@@ -340,7 +340,7 @@ def check_music(check, watch, ams):
     time.sleep(0.5)
     check("music: nothing is asked for while nobody looks", not ams.registrations.since(0))
     since = watch.mark()
-    watch.press("back", "select", *["down"] * 5, "select")
+    watch.press("back", "select", *["down"] * 6, "select")
     watch.wait("sandos: playing Sinnerman", 5, since)
     check("music: what plays", True)
     watch.shot("music")

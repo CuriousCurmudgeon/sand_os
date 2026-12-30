@@ -41,6 +41,18 @@ defmodule SandOS.Time do
   def day_name({y, m, d}), do: Enum.at(@days, :calendar.day_of_the_week(y, m, d) - 1)
   def month_name(m), do: Enum.at(@months, m - 1)
 
+  @doc """
+  The time as the user set it to read: `{"17:05", ""}`, or `{"5:05", "PM"}`.
+  """
+  def clock({h, m, _s}, format \\ nil) do
+    minutes = SandOS.UI.two_digits(m)
+
+    case format || SandOS.Settings.get(:clock) do
+      :h24 -> {SandOS.UI.two_digits(h) <> ":" <> minutes, ""}
+      :h12 -> {Integer.to_string(rem(h + 11, 12) + 1) <> ":" <> minutes, if(h < 12, do: "AM", else: "PM")}
+    end
+  end
+
   def to_local(utc_seconds, offset),
     do: :calendar.system_time_to_universal_time(utc_seconds + offset, :second)
 

@@ -4,8 +4,10 @@ defmodule SandOS.Power do
 
     * `light_on/0` turns the backlight on and off again after a few
       seconds of quiet, like Pebble's: every call restarts the timer.
+      How bright and how long is in `SandOS.Settings`.
     * `vibrate/1` plays a pattern: `:short`, `:long`, `:double`, or a list
-      of alternating on/off durations in ms, starting with on.
+      of alternating on/off durations in ms, starting with on, as strong
+      as set in `SandOS.Settings`.
     * `battery/0` is the last battery sample, refreshed every minute and
       when power is plugged or unplugged. `subscribe/0` gets
       `{:sandos_power, :battery, battery}` on every change of percent or
@@ -15,9 +17,6 @@ defmodule SandOS.Power do
 
   @compile {:no_warn_undefined, :sandos_power}
 
-  @light_ms 3000
-  # As PebbleOS's own firmware on the Pebble Time 2.
-  @brightness 45
   @patterns %{short: [100], long: [500], double: [100, 100, 100]}
 
   def start_link(_), do: GenServer.start_link(__MODULE__, [], name: __MODULE__)
@@ -36,8 +35,11 @@ defmodule SandOS.Power do
 
   @impl true
   def handle_cast(:light_on, state) do
-    if state.light_timer, do: :erlang.cancel_timer(state.light_timer), else: :sandos_power.backlight(@brightness)
-    {:noreply, %{state | light_timer: :erlang.send_after(@light_ms, self(), :light_off)}}
+    if state.light_timer, do: :erlang.cancel_timer(state.light_timer)
+    # Also when it is on: the brightness may have been changed.
+    :sandos_power.backlight(SandOS.Settings.get(:brightness))
+    timer = :erlang.send_after(SandOS.Settings.get(:light_ms), self(), :light_off)
+    {:noreply, %{state | light_timer: timer}}
   end
 
   def handle_cast({:vibrate, pattern}, state) do
@@ -77,7 +79,7 @@ defmodule SandOS.Power do
   end
 
   defp next_vibe_step(%{vibe: {[ms | rest], on?}} = state) do
-    :sandos_power.vibe(if on?, do: 100, else: 0)
+    :sandos_power.vibe(if on?, do: SandOS.Settings.get(:vibration), else: 0)
     :erlang.send_after(ms, self(), :vibe_step)
     %{state | vibe: {rest, not on?}}
   end

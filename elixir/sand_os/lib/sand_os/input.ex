@@ -8,8 +8,8 @@ defmodule SandOS.Input do
       {:gesture, :tap | :double_tap | :palm}
       {:gesture, :shake}
 
-  A shake of the wrist lights the watch up, as on Pebble; so does any
-  button.
+  A shake of the wrist lights the watch up, as on Pebble, unless the user
+  turned that off; so does any button.
   """
   use GenServer
 
@@ -42,7 +42,7 @@ defmodule SandOS.Input do
   end
 
   def handle_info({:sandos_accel, {:shake, _axis, _dir}}, state) do
-    SandOS.Power.light_on()
+    if SandOS.Settings.get(:shake_light), do: SandOS.Power.light_on()
     forward({:sandos_input, {:gesture, :shake}}, state)
   end
 

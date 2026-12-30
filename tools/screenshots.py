@@ -188,4 +188,5 @@ def main():
     print("screenshots: loading,", len(frames), "frames")
 
 
-main()
+if __name__ == "__main__":
+    main()

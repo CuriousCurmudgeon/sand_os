@@ -10,6 +10,7 @@ defmodule SandOS.Supervisor do
   @impl true
   def init(opts) do
     children = [
+      SandOS.Settings,
       SandOS.Time,
       SandOS.Power,
       SandOS.SleepLog,

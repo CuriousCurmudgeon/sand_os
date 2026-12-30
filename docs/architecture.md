@@ -9,7 +9,8 @@ reasons for the design, are in [design.md](design.md).
 │ apps/           Clock.Digital, Clock.Analog, Stopwatch, SysInfo, CrashTest,  │
 │                 HardwareTest, Jira (AppMessage, a port of jira_pebble's app) │
 │ sand_os/        the system library                                           │
-│   SandOS.Supervisor ─┬─ SandOS.Time     wall clock, ticks, offset            │
+│   SandOS.Supervisor ─┬─ SandOS.Settings what the user can set                │
+│                      ├─ SandOS.Time     wall clock, ticks, offset            │
 │                      ├─ SandOS.Power    backlight, vibration, battery        │
 │                      ├─ SandOS.Display  owns the canvas, paces flushes       │
 │                      ├─ SandOS.Input    buttons/touch → focus; shake → light │
