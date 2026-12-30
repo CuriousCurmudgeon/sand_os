@@ -32,6 +32,9 @@ defmodule SandOS.App do
   open, which is there again once it closes. Of several popups the one with
   the highest priority is in front, the newest of equals. Ours: notifications
   1, pairing 2, calls 3, alarms 4.
+
+  With the battery almost empty nothing opens, except with `low_power: true`:
+  for alarms.
   """
 
   @type state :: term()
@@ -51,6 +54,7 @@ defmodule SandOS.App do
     name = Keyword.get(opts, :name)
     heap_kib = Keyword.get(opts, :heap_kib, 64)
     popup = Keyword.get(opts, :popup)
+    low_power = Keyword.get(opts, :low_power, false)
     swipe_back = Keyword.get(opts, :swipe_back, true)
 
     quote do
@@ -61,6 +65,7 @@ defmodule SandOS.App do
           name: unquote(name) || inspect(__MODULE__),
           heap_kib: unquote(heap_kib),
           popup: unquote(popup),
+          low_power: unquote(low_power),
           swipe_back: unquote(swipe_back)
         }
     end
@@ -73,6 +78,9 @@ defmodule SandOS.App do
   @doc "The priority of a popup, nil for anything else."
   # Installed packs may be older than this key.
   def popup(module), do: Map.get(module.__sandos_app__(), :popup)
+
+  @doc "Whether it opens even with the battery almost empty."
+  def low_power?(module), do: Map.get(module.__sandos_app__(), :low_power, false)
 
   # Installed packs may be older than this key.
   def swipe_back?(module), do: Map.get(module.__sandos_app__(), :swipe_back, true)

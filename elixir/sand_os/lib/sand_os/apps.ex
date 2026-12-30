@@ -46,6 +46,12 @@ defmodule SandOS.Apps do
   @doc "Shows `module` as the watchface from now on, across reboots too."
   def set_watchface_async(module), do: GenServer.cast(__MODULE__, {:set_watchface, module})
 
+  @doc """
+  With `true`, closes what is open and shows only the time
+  (`SandOS.Power.LowFace`), until called with `false`.
+  """
+  def set_low_power_async(low?), do: GenServer.cast(__MODULE__, {:low_power, low?})
+
   @doc "The app a button opens from the watchface from now on; see `SandOS.QuickLaunch`."
   def set_quick_launch_async(slot, module), do: GenServer.cast(__MODULE__, {:set_quick_launch, slot, module})
 
@@ -65,6 +71,7 @@ defmodule SandOS.Apps do
       app: nil,
       # {priority, {module, pid, ref}}, the one in front first.
       popups: [],
+      low_power: SandOS.Keep.get(:low_power, false),
       face_restarts: [],
       quick_launch: SandOS.QuickLaunch.load(),
       # The button that may be held: {button, timer}.
@@ -98,6 +105,21 @@ defmodule SandOS.Apps do
     state = close_app(state)
     state = stop_face(state)
     {:noreply, start_face(%{state | watchface: module, face_restarts: []})}
+  end
+
+  def handle_cast({:low_power, low?}, %{low_power: low?} = state), do: {:noreply, state}
+
+  def handle_cast({:low_power, low?}, state) do
+    SandOS.Keep.put(:low_power, low?)
+    state = state |> close_app() |> stop_face()
+
+    # An alarm that rings goes on.
+    state =
+      Enum.reduce(if(low?, do: state.popups, else: []), state, fn {_, {m, _, _}}, state ->
+        if SandOS.App.low_power?(m), do: state, else: close_popup(state, m)
+      end)
+
+    {:noreply, start_face(%{state | low_power: low?})}
   end
 
   def handle_cast({:set_quick_launch, slot, module}, state) do
@@ -177,9 +199,10 @@ defmodule SandOS.Apps do
   end
 
   defp start_face(state) do
-    {:ok, pid} = SandOS.App.Server.start(state.watchface, [], self())
+    module = if state.low_power, do: SandOS.Power.LowFace, else: state.watchface
+    {:ok, pid} = SandOS.App.Server.start(module, [], self())
     ref = Process.monitor(pid)
-    show_front(%{state | face: {state.watchface, pid, ref}})
+    show_front(%{state | face: {module, pid, ref}})
   end
 
   defp stop_face(%{face: {_, pid, ref}} = state) do
@@ -206,7 +229,12 @@ defmodule SandOS.Apps do
   end
 
   defp open_app(state, module) do
-    state = stop_waiting(state)
+    if state.low_power and not SandOS.App.low_power?(module),
+      do: state,
+      else: start_app(stop_waiting(state), module)
+  end
+
+  defp start_app(state, module) do
     priority = SandOS.App.popup(module)
     state = if priority, do: close_popup(state, module), else: close_app(state)
 

@@ -157,7 +157,8 @@ that are not among stock's: stopwatch, system information, Jira.
 - [ ] Vibration strength and stock's patterns.
 - [ ] Compass, with calibration.
 - [ ] Airplane mode.
-- [ ] Low battery: a warning, and at 4 % the bare low-power watchface.
+- [x] Low battery: a warning at 10 and 5 %, and at 4 % the bare low-power
+      watchface. To confirm on the watch.
 - [ ] Doing less while the watch lies still.
 - [ ] Crashes: core dumps kept and sent to the phone.
 - [x] Touch in lists and notifications: scrolling, taps, a swipe to go back. To

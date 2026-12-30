@@ -1,8 +1,8 @@
 defmodule SandOS.Supervisor do
   @moduledoc """
   The root of the system. Services first, then the app manager, which
-  depends on all of them. Each restarts alone; what the others need it to
-  remember is in `SandOS.Keep`.
+  depends on all of them, and what changes what it shows. Each restarts alone;
+  what the others need it to remember is in `SandOS.Keep`.
   """
   use Supervisor
 
@@ -26,7 +26,8 @@ defmodule SandOS.Supervisor do
       SandOS.Phone,
       SandOS.Bluetooth,
       SandOS.Music,
-      {SandOS.Apps, opts}
+      {SandOS.Apps, opts},
+      SandOS.Power.Low
     ]
 
     Supervisor.init(children, strategy: :one_for_one)
