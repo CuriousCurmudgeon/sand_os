@@ -80,12 +80,14 @@ order: the first one is what most of the others need.
 - [ ] Notice when iOS stops sending although connected. Stock asks every 15
       minutes whether the service answers, and subscribes again after 6 hours
       of silence.
-- [ ] Actions on a notification: dismiss on the phone too, reply, mute an app.
-      Needs the timeline action endpoint, and ANCS actions for an iPhone.
+- [x] With an iPhone: clear a notification on the phone too, answer and decline
+      calls. To confirm on the watch.
+- [ ] Actions on a notification of other phones: dismiss, reply, mute an app.
+      Needs the timeline action endpoint.
 - [ ] Canned, emoji and dictated replies.
 - [ ] Notifications as stock shows them: app icons and colours, images, time,
       grouping by sender, timeout, kept across reboots, clear all.
-- [ ] Phone calls: who calls, accept, decline.
+- [ ] Phone calls of other phones: who calls, accept, decline.
 - [ ] Hands-free calls over Bluetooth Classic, with sound on the watch, and the
       phone's contacts.
 - [x] Tell the phone our battery level, and vibrate when the phone has been gone

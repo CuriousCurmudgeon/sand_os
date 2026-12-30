@@ -1,7 +1,8 @@
 defmodule SandOS.Notify.Popup do
   @moduledoc """
   Shows the newest notification. Down scrolls; back closes, and so does
-  clearing the notification on the phone.
+  clearing the notification on the phone. Select is done with it: it is
+  cleared, on an iPhone too.
   """
   use SandOS.App, name: "Notification"
 
@@ -20,6 +21,12 @@ defmodule SandOS.Notify.Popup do
 
   def handle_input({:button, :down, :pressed}, s), do: {:ok, %{s | scroll: s.scroll + 1}}
   def handle_input({:button, :up, :pressed}, s), do: {:ok, %{s | scroll: max(0, s.scroll - 1)}}
+
+  def handle_input({:button, :select, :pressed}, %{item: item} = s) when item != nil do
+    SandOS.Notify.dismiss(item)
+    {:close, s}
+  end
+
   def handle_input(_, s), do: {:ok, s}
 
   def render(%{item: nil}), do: [{:fill, SandOS.UI.Color.white()}]

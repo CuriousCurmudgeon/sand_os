@@ -29,6 +29,19 @@ defmodule SandOS.Notify do
   def list, do: GenServer.call(__MODULE__, :list)
 
   def get(id), do: GenServer.call(__MODULE__, {:get, id})
+
+  @doc "Deletes a notification that the user is done with, on an iPhone too."
+  def dismiss(item) do
+    if :negative in offers(item), do: SandOS.Ancs.perform(item.id, :negative)
+    delete(item.id)
+  end
+
+  @doc "What an iPhone offers to do about it: `:positive`, `:negative`."
+  def offers(item), do: Map.get(item, :offers, [])
+
+  @doc "Whether the phone is ringing."
+  def call?(item), do: Map.get(item, :category) == :incoming_call
+
   def subscribe, do: GenServer.call(__MODULE__, {:subscribe, self()})
 
   @impl true
@@ -43,10 +56,18 @@ defmodule SandOS.Notify do
         {title, _, _} = summary(item)
         IO.puts("sandos: notification from #{title}#{if how == :quiet, do: " (quiet)"}")
 
-        if how == :alert do
-          SandOS.Power.vibrate(:double)
-          SandOS.Power.light_on()
-          SandOS.Apps.open_async(SandOS.Notify.Popup)
+        cond do
+          how != :alert ->
+            :ok
+
+          # It vibrates by itself, until answered.
+          call?(item) ->
+            SandOS.Apps.open_async(SandOS.Notify.Call)
+
+          true ->
+            SandOS.Power.vibrate(:double)
+            SandOS.Power.light_on()
+            SandOS.Apps.open_async(SandOS.Notify.Popup)
         end
 
       {:changed, id} ->

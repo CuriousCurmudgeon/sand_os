@@ -8,6 +8,7 @@
 #ifndef _SANDOS_ANCS_LINK_H_
 #define _SANDOS_ANCS_LINK_H_
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -22,6 +23,7 @@ enum sandos_ancs_event
     SANDOS_ANCS_NOTIFICATION, // data: event, flags, category, count, uid, as the phone sends it
     SANDOS_ANCS_NOTIF_ATTRS, // data: uid, then the attributes as the phone sends them
     SANDOS_ANCS_APP_ATTRS, // data: the attributes
+    SANDOS_ANCS_PERFORMED, // the answer to sandos_ancs_link_perform()
 };
 
 /** Called on PebbleOS's threads. `data` is valid during the call only. */
@@ -43,10 +45,12 @@ void sandos_ancs_link_rediscover(void);
 void sandos_ancs_link_ask_found(void);
 /** Have the phone send its notifications. */
 void sandos_ancs_link_listen(void);
-/** Get what a notification says. One request at a time, this or the next. */
+/** Get what a notification says. One request at a time, this or one of the next two. */
 void sandos_ancs_link_get_notif(const uint8_t uid[SANDOS_ANCS_UID_SIZE]);
 /** Get the name of an app. */
 void sandos_ancs_link_get_app(const uint8_t *app_id, size_t len);
+/** Do what the phone offers for a notification: the positive action (answer a call) or the negative (decline, clear). */
+void sandos_ancs_link_perform(const uint8_t uid[SANDOS_ANCS_UID_SIZE], bool positive);
 /** Give up on the request in progress: its outcome is not told. */
 void sandos_ancs_link_cancel(void);
 

@@ -33,6 +33,14 @@ defmodule SandOS.Ancs do
   def start_link(_), do: GenServer.start_link(__MODULE__, [], name: __MODULE__)
 
   @doc """
+  Has the phone do what it offers for a notification (its `:id` in
+  `SandOS.Notify`): `:positive`, such as answering a call, or `:negative`, such
+  as declining it, or clearing a message.
+  """
+  def perform({:ancs, session, uid}, action) when action in [:positive, :negative],
+    do: GenServer.cast(__MODULE__, {:perform, session, uid, action})
+
+  @doc """
   What to do with a notification, posted at `date`: `:alert`, `:quiet` (list
   it) or `:known` (it is news only to a watch that has it already, under the
   uid of an earlier connection). `lost` is when the last connection ended,
@@ -67,14 +75,23 @@ defmodule SandOS.Ancs do
        listening: false,
        lost: nil,
        queue: [],
+       # {uid, action}: these go first.
+       actions: [],
        # The request in progress: {:notif, event}, {:app, event, attributes},
-       # or :dropped when the notification went meanwhile.
+       # {:action, uid}, or :dropped when the notification went meanwhile.
        request: nil,
        timer: nil,
        names: %{},
        told_denied: false
      }}
   end
+
+  @impl true
+  def handle_cast({:perform, session, uid, action}, %{session: session} = state),
+    do: {:noreply, next(%{state | actions: state.actions ++ [{uid, action}]})}
+
+  # Of an earlier connection: the phone does not know it any more.
+  def handle_cast({:perform, _, _, _}, state), do: {:noreply, state}
 
   @impl true
   def handle_info({:sandos_ancs, :found, 0, _}, state) do
@@ -131,6 +148,12 @@ defmodule SandOS.Ancs do
     {:noreply, finished(%{state | names: names})}
   end
 
+  def handle_info({:sandos_ancs, :performed, status, _}, %{request: {:action, _}} = state) do
+    # Without the notification there is nothing left to do.
+    if status not in [0, @invalid_parameter], do: IO.puts("sandos: the iPhone did not do it (#{status})")
+    {:noreply, finished(state)}
+  end
+
   def handle_info({:sandos_ancs, answer, _, _}, %{request: :dropped} = state)
       when answer in [:notif_attrs, :app_attrs],
       do: {:noreply, finished(state)}
@@ -151,6 +174,11 @@ defmodule SandOS.Ancs do
   def handle_info(_, state), do: {:noreply, state}
 
   # ---- Requests -------------------------------------------------------------
+
+  defp next(%{request: nil, actions: [{uid, action} | actions]} = state) do
+    :ok = :sandos_ancs.perform(uid, action)
+    request(%{state | actions: actions}, {:action, uid})
+  end
 
   defp next(%{request: nil, queue: [event | queue]} = state) do
     :ok = :sandos_ancs.get_notif(event.uid)
@@ -202,7 +230,9 @@ defmodule SandOS.Ancs do
       id: {:ancs, state.session, event.uid},
       timestamp: date || now,
       attributes: attributes,
-      actions: []
+      actions: [],
+      category: event.category,
+      offers: event.actions
     }
 
     SandOS.Notify.insert(item, verdict(event, date, state.lost, now))
@@ -213,7 +243,7 @@ defmodule SandOS.Ancs do
     if state.request != nil, do: :sandos_ancs.cancel()
     stop_timer(state)
     lost = if state.listening, do: :erlang.system_time(:second), else: state.lost
-    %{state | listening: false, lost: lost, session: nil, queue: [], request: nil, timer: nil}
+    %{state | listening: false, lost: lost, session: nil, queue: [], actions: [], request: nil, timer: nil}
   end
 
   # ---- Errors ---------------------------------------------------------------

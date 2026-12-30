@@ -77,6 +77,8 @@ static term event_atom(GlobalContext *glb, enum sandos_ancs_event event)
             return globalcontext_make_atom(glb, ATOM_STR("\xB", "notif_attrs"));
         case SANDOS_ANCS_APP_ATTRS:
             return globalcontext_make_atom(glb, ATOM_STR("\x9", "app_attrs"));
+        case SANDOS_ANCS_PERFORMED:
+            return globalcontext_make_atom(glb, ATOM_STR("\x9", "performed"));
     }
     return UNDEFINED_ATOM;
 }
@@ -141,6 +143,17 @@ static term nif_get_app(Context *ctx, int argc, term argv[])
     return OK_ATOM;
 }
 
+static term nif_perform(Context *ctx, int argc, term argv[])
+{
+    UNUSED(argc);
+    if (!term_is_binary(argv[0]) || term_binary_size(argv[0]) != SANDOS_ANCS_UID_SIZE) {
+        RAISE_ERROR(BADARG_ATOM);
+    }
+    bool positive = globalcontext_is_term_equal_to_atom_string(ctx->global, argv[1], ATOM_STR("\x8", "positive"));
+    sandos_ancs_link_perform((const uint8_t *) term_binary_data(argv[0]), positive);
+    return OK_ATOM;
+}
+
 static term nif_cancel(Context *ctx, int argc, term argv[])
 {
     UNUSED(ctx);
@@ -154,6 +167,7 @@ static const struct Nif subscribe_nif = { .base.type = NIFFunctionType, .nif_ptr
 static const struct Nif listen_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_listen };
 static const struct Nif get_notif_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_get_notif };
 static const struct Nif get_app_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_get_app };
+static const struct Nif perform_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_perform };
 static const struct Nif cancel_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_cancel };
 
 const struct Nif *sandos_ancs_get_nif(const char *name)
@@ -169,6 +183,9 @@ const struct Nif *sandos_ancs_get_nif(const char *name)
     }
     if (strcmp(name, "sandos_ancs:get_app/1") == 0) {
         return &get_app_nif;
+    }
+    if (strcmp(name, "sandos_ancs:perform/2") == 0) {
+        return &perform_nif;
     }
     if (strcmp(name, "sandos_ancs:cancel/0") == 0) {
         return &cancel_nif;

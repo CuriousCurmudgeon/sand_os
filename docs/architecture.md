@@ -136,6 +136,8 @@ request at a time. The result goes to `SandOS.Notify`, like any other.
   changes in place, one cleared there goes, and its popup closes.
 - On connecting, iOS announces everything it has again. The watch takes only
   what came while it was away.
+- Select on a notification clears it on the phone too. A call has a screen of
+  its own (`SandOS.Notify.Call`): Up answers and Down declines, on the phone.
 - If the user does not share notifications with the watch, it says once how to
   turn that on.
 

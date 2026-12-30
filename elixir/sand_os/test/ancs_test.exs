@@ -8,8 +8,10 @@ defmodule SandOS.AncsTest do
   defp attr(id, value), do: <<id, byte_size(value)::16-little, value::binary>>
 
   test "events" do
-    assert {:ok, %{event: :added, uid: <<7, 0, 0, 1>>, silent: false, pre_existing: true, category: :email}} =
+    assert {:ok, %{event: :added, uid: <<7, 0, 0, 1>>, silent: false, pre_existing: true, category: :email, actions: actions}} =
              Codec.decode_event(<<0, 0b11100, 6, 1, 7, 0, 0, 1>>)
+
+    assert actions == [:positive, :negative]
 
     assert {:ok, %{event: :removed, silent: true, category: :other}} =
              Codec.decode_event(<<2, 1, 99, 0, 1, 2, 3, 4>>)
@@ -77,5 +79,15 @@ defmodule SandOS.AncsTest do
     twin = %{item | id: {:ancs, :first, <<2>>}}
     assert {[^twin, ^item], :new} = Notify.put(items, twin, :alert)
     assert Notify.put([], item, :known) == {[], :left_out}
+  end
+
+  test "the call screen offers what the phone does" do
+    call = %{id: 1, attributes: %{title: "Mum", app: "Phone"}, category: :incoming_call, offers: [:negative]}
+    assert Notify.call?(call)
+    refute Notify.call?(%{id: 2, attributes: %{}})
+    # Without a name: nothing to measure on the host.
+    texts = fn call -> for {:text, _, _, _, t, _, _, _} <- SandOS.Notify.Call.draw(call, {200, 228}), do: t end
+    assert texts.(call) == ["Phone", "Mum", "Down: decline"]
+    assert "Up: answer" in texts.(%{call | offers: [:positive, :negative]})
   end
 end

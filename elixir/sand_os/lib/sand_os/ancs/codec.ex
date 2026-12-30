@@ -17,6 +17,7 @@ defmodule SandOS.Ancs.Codec do
           uid: binary(),
           silent: boolean(),
           pre_existing: boolean(),
+          actions: [:positive | :negative],
           category: atom()
         }
 
@@ -30,6 +31,8 @@ defmodule SandOS.Ancs.Codec do
        silent: (flags &&& 1) != 0,
        # It was there before the watch connected.
        pre_existing: (flags &&& 4) != 0,
+       # What the phone offers to do: answer, decline or clear.
+       actions: for({bit, action} <- [{8, :positive}, {16, :negative}], (flags &&& bit) != 0, do: action),
        category: if(category < tuple_size(@categories), do: elem(@categories, category), else: :other)
      }}
   end

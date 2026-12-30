@@ -28,7 +28,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(os.environ["PEBBLEOS_BASE"], "tests", "integration"))
 
 from harness.ble import AUTO, FORWARD, REVERSED, BleLink  # noqa: E402
-from harness.ble.apple import ANCS, WRITE_NOT_PERMITTED, Command, EventFlag  # noqa: E402
+from harness.ble.apple import (ANCS, WRITE_NOT_PERMITTED, Action, Category, Command,  # noqa: E402
+                               EventFlag)
 from harness.ble.transport import BleTransport  # noqa: E402
 from harness.ble.virtual import WATCH_ADDRESS, VirtualLink  # noqa: E402
 from harness.connections import start_protocol  # noqa: E402
@@ -267,6 +268,27 @@ def check_iphone(check, watch, phone, ancs):
     logs("without a title, the app's name", posted("WhatsApp"),
          lambda: ancs.post("Backup finished", app_id="net.whatsapp.WhatsApp"))
     logs("a long one", posted("Frank"), lambda: ancs.post("All work and no play. " * 60, title="Frank"))
+
+    # Done with it on the watch: Select in the popup
+    message = logs("one to clear", posted("Ivan"), lambda: ancs.post(
+        "Read me", title="Ivan", negative_action="Clear"))
+    time.sleep(0.5)
+    watch.press("select")
+    act = ancs.wait_action(message.uid, 5)
+    check("iPhone: cleared on the phone from the watch", act.action == Action.NEGATIVE)
+    ancs.remove(message.uid)
+
+    for button, action in (("up", Action.POSITIVE), ("down", Action.NEGATIVE)):
+        call = logs("a call", posted("Judy"), lambda: ancs.post(
+            "Incoming Call", title="Judy", app_id="com.apple.mobilephone", category=Category.INCOMING_CALL,
+            positive_action="Answer", negative_action="Decline"))
+        time.sleep(1)
+        watch.shot("iphone-call")
+        watch.press(button)
+        act = ancs.wait_action(call.uid, 5)
+        check(f"iPhone: {button} on a call", act.action == action)
+        logs("the call is over", "sandos: notification removed", lambda: ancs.remove(call.uid))
+    watch.shot("iphone-call-over")
 
     def burst():
         for i in range(60):

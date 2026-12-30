@@ -128,12 +128,20 @@ static void app_attrs(struct pbl_bt_ancs_client *client, int status, const struc
     deliver_attrs(SANDOS_ANCS_APP_ATTRS, status, NULL, 0, attrs, num_attrs);
 }
 
+static void action_performed(struct pbl_bt_ancs_client *client, int status, uint32_t uid)
+{
+    (void) client;
+    (void) uid;
+    s_cb(SANDOS_ANCS_PERFORMED, status, NULL, 0);
+}
+
 static const struct pbl_bt_ancs_client_cb s_client_cb = {
     .discovered = discovered,
     .subscribed = subscribed,
     .notification = notification,
     .notif_attrs = notif_attrs,
     .app_attrs = app_attrs,
+    .action_performed = action_performed,
 };
 
 void sandos_ancs_link_init(sandos_ancs_link_cb_t cb)
@@ -205,13 +213,41 @@ static void get_notif_main(void *data)
     }
 }
 
-void sandos_ancs_link_get_notif(const uint8_t uid[SANDOS_ANCS_UID_SIZE])
+static uint32_t get_uid(const uint8_t uid[SANDOS_ANCS_UID_SIZE])
 {
     uint32_t value = 0;
     for (int i = 0; i < SANDOS_ANCS_UID_SIZE; i++) {
         value |= (uint32_t) uid[i] << (8 * i);
     }
-    pbl_pp_main_call(get_notif_main, (void *) (uintptr_t) value);
+    return value;
+}
+
+void sandos_ancs_link_get_notif(const uint8_t uid[SANDOS_ANCS_UID_SIZE])
+{
+    pbl_pp_main_call(get_notif_main, (void *) (uintptr_t) get_uid(uid));
+}
+
+static void perform(uint32_t uid, enum pbl_bt_ancs_action action)
+{
+    int rc = pbl_bt_ancs_client_perform_action(&s_client, uid, action);
+    if (rc != 0) {
+        action_performed(&s_client, rc, uid);
+    }
+}
+
+static void perform_positive_main(void *data)
+{
+    perform((uint32_t) (uintptr_t) data, PBL_BT_ANCS_ACTION_POSITIVE);
+}
+
+static void perform_negative_main(void *data)
+{
+    perform((uint32_t) (uintptr_t) data, PBL_BT_ANCS_ACTION_NEGATIVE);
+}
+
+void sandos_ancs_link_perform(const uint8_t uid[SANDOS_ANCS_UID_SIZE], bool positive)
+{
+    pbl_pp_main_call(positive ? perform_positive_main : perform_negative_main, (void *) (uintptr_t) get_uid(uid));
 }
 
 struct app_request

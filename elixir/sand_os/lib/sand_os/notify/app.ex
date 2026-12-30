@@ -35,7 +35,7 @@ defmodule SandOS.Notify.App do
 
   def handle_input({:button, :select, :pressed}, %{view: :detail} = s) do
     item = Enum.at(s.items, s.menu.selected)
-    SandOS.Notify.delete(item.id)
+    SandOS.Notify.dismiss(item)
     {:ok, list_state(max(0, s.menu.selected - 1))}
   end
 
