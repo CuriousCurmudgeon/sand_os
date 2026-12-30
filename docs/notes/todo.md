@@ -104,10 +104,12 @@ We have a launcher, notifications, Bluetooth, two watchfaces, and three apps
 that are not among stock's: stopwatch, system information, Jira.
 
 - [ ] **Settings.** Its parts are [below](#settings).
-- [ ] **Alarms:** once, weekdays, weekends, chosen days; snooze; smart alarm.
 - [x] **Music** of an iPhone (AMS): what plays, play/pause, skip, volume. To
       confirm on the watch.
 - [ ] Music of other phones, by the Pebble protocol's music endpoint.
+- [x] **Alarms:** once, every day, weekdays, weekends; snooze. To confirm on the
+      watch.
+- [ ] Alarms on chosen days, the smart alarm, and an alarm tone.
 - [ ] **Timeline,** future and past, with pins, reminders and a peek at what is
       next on the watchface (Quick View).
 - [ ] **Weather,** from the phone.

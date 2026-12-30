@@ -1,0 +1,51 @@
+defmodule SandOS.AlarmTest do
+  use ExUnit.Case, async: true
+
+  alias SandOS.Alarm
+
+  # A Friday
+  defp at(day \\ 1, h, m), do: Alarm.minutes({{2027, 1, day}, {h, m, 30}})
+  defp alarm(days, on \\ true), do: {1, {7, 30}, days, on}
+
+  test "rings in its minute, once" do
+    assert Alarm.due?(alarm(:daily), at(7, 29), at(7, 30))
+    refute Alarm.due?(alarm(:daily), at(7, 30), at(7, 30))
+    refute Alarm.due?(alarm(:daily), at(7, 30), at(7, 31))
+    refute Alarm.due?(alarm(:daily), at(7, 28), at(7, 29))
+    refute Alarm.due?(alarm(:daily, false), at(7, 29), at(7, 30))
+  end
+
+  test "on its days" do
+    for {days, rings} <- [once: 1..7, daily: 1..7, weekdays: [1, 4, 5, 6, 7], weekends: [2, 3]], day <- 1..7 do
+      assert Alarm.due?(alarm(days), at(day, 7, 29), at(day, 7, 30)) == day in rings
+      assert SandOS.Time.day_name({2027, 1, day}) in ["Saturday", "Sunday"] == day in [2, 3]
+    end
+  end
+
+  test "a jump ahead over it, also past midnight, still rings; a clock that was wrong does not" do
+    assert Alarm.due?(alarm(:daily), Alarm.from(at(7, 10), at(8, 10)), at(8, 10))
+    late = {1, {23, 50}, :daily, true}
+    assert Alarm.due?(late, at(1, 23, 40), at(2, 0, 10))
+    refute Alarm.due?(alarm(:daily), Alarm.from(at(6, 0), at(9, 0)), at(9, 0))
+    refute Alarm.due?({1, {23, 50}, :weekends, true}, at(1, 23, 40), at(2, 0, 10))
+  end
+
+  test "a clock set back looks from there on" do
+    from = Alarm.from(at(8, 0), at(7, 0))
+    refute Alarm.due?(alarm(:daily), from, at(7, 0))
+    assert Alarm.due?(alarm(:daily), Alarm.from(at(7, 29), at(7, 30)), at(7, 30))
+  end
+
+  test "a snoozed alarm rings when its time came, also after a while off, but not days later" do
+    refute Alarm.pending_due?({at(7, 40), {7, 30}, 0}, at(7, 39))
+    assert Alarm.pending_due?({at(7, 40), {7, 30}, 0}, at(7, 40))
+    assert Alarm.pending_due?({at(7, 40), {7, 30}, 0}, at(8, 0))
+    refute Alarm.pending_due?({at(1, 7, 40), {7, 30}, 0}, at(3, 7, 40))
+    refute Alarm.pending_due?(nil, at(7, 40))
+  end
+
+  test "setting the time goes around" do
+    assert SandOS.Alarm.App.change({23, 0}, :hour, 1) == {0, 0}
+    assert SandOS.Alarm.App.change({0, 0}, :minute, -1) == {0, 59}
+  end
+end

@@ -13,6 +13,7 @@ defmodule Watch do
         SysInfo,
         SandOS.Settings.App,
         SandOS.Music.App,
+        SandOS.Alarm.App,
         Devtools.HardwareTest,
         Devtools.CrashTest
       ]

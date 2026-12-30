@@ -16,6 +16,7 @@ reasons for the design, are in [design.md](design.md).
 │                      ├─ SandOS.Input    buttons/touch → focus; shake → light │
 │                      ├─ SandOS.Notify   notifications, popup                 │
 │                      ├─ SandOS.Ancs     an iPhone's own notifications        │
+│                      ├─ SandOS.Alarm    alarms, snooze                       │
 │                      ├─ SandOS.Phone    Pebble protocol endpoints (+ Codec)  │
 │                      ├─ SandOS.Bluetooth  who may pair, pairing, its app     │
 │                      └─ SandOS.Apps     watchface, one app in front, launcher│
@@ -191,6 +192,7 @@ packs load again at boot. A loaded pack currently lives in the VM heap.
 | `tools/bt-check.py` (build above) | Bluetooth with virtual phones (Bumble): pairing accepted and refused, the bond across a reboot, strangers turned away, forgetting, PPoGATT hosted by either side, dropped links, an iPhone's notifications, and the stack left in every thread |
 | pp-check's emulator, then `tools/jira-phone.py` | Plays the Jira app's phone side over AppMessage with a made-up sprint (`elixir/apps/jira`, a port of jira_pebble's watch app) |
 | Same, then `tools/pp-reset.py` | The phone's "reset into recovery" sets the bootloader's FORCE_PRF bit across a reboot |
+| `tools/alarm-check.py` | Sets an alarm with the buttons: it rings, stays in front of a notification, snoozes, and rings again after a reboot |
 | `tools/reset-keys-check.sh` | The reset keys: Back+Select held 3 s does nothing, 6 s reboots, with Up into recovery (held from inside with `sandos_debug:button/2`) |
 | `tools/screenshots.py` | Not a check: takes the README's screenshots again, after the UI changes |
 | `tools/pt2/flash-sandos.sh --build-only` | Builds the Pebble Time 2 firmware and bundle, and runs every check `tools/pt2` does before a flash (docs/flashing.md) |
