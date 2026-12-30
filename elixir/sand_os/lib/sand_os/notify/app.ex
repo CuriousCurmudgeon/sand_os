@@ -46,10 +46,25 @@ defmodule SandOS.Notify.App do
     end
   end
 
-  def handle_input({:button, :down, :pressed}, %{view: :detail} = s), do: {:ok, %{s | scroll: s.scroll + 1}}
+  def handle_input({:button, dir, :pressed}, %{view: :detail} = s) when dir in [:up, :down],
+    do: handle_input({:scroll, dir}, s)
 
-  def handle_input({:button, :up, :pressed}, %{view: :detail} = s),
-    do: {:ok, %{s | scroll: max(0, s.scroll - 1)}}
+  def handle_input({:scroll, dir}, %{view: :list} = s),
+    do: {:ok, %{s | menu: Menu.scroll(unsure(s).menu, dir), sure: false}}
+
+  def handle_input({:scroll, dir}, %{view: :detail} = s) do
+    item = Enum.at(s.items, s.menu.selected)
+    {:ok, %{s | scroll: SandOS.Notify.View.scroll(item, s.scroll, dir, SandOS.Display.size())}}
+  end
+
+  def handle_input({:tap, _x, y}, %{view: :list, items: [_ | _]} = s) do
+    case Menu.tap(s.menu, y, SandOS.Display.size()) do
+      nil -> {:ok, s}
+      # Of the line that clears all, only a second tap on it is sure.
+      %{selected: i} = menu when i == s.menu.selected -> handle_input({:button, :select, :pressed}, %{s | menu: menu})
+      menu -> handle_input({:button, :select, :pressed}, %{s | menu: unsure(%{s | menu: menu}).menu, sure: false})
+    end
+  end
 
   def handle_input({:button, :select, :pressed}, %{view: :detail} = s) do
     item = Enum.at(s.items, s.menu.selected)

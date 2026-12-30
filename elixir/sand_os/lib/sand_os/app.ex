@@ -18,7 +18,10 @@ defmodule SandOS.App do
   `render/1` is a pure function of the state returning canvas commands
   (see `SandOS.Display`); the app is redrawn after every callback that
   returns a new state. Apps (not watchfaces) get `handle_input/2` for
-  buttons and touch; the back button closes them.
+  buttons and touch; the back button closes them. A finger comes as it moves
+  (`{:touch, ...}`) and as what it means: `{:tap, x, y}`, `{:scroll, :up | :down}`
+  and `{:swipe, :left | :right}` (`SandOS.UI.Touch`). A swipe to the right is
+  Back, unless the app has `swipe_back: false`.
 
   Each app runs in its own process under `SandOS.Apps`: when it crashes, the
   watch goes back to the watchface and carries on. Its heap is limited to
@@ -28,7 +31,7 @@ defmodule SandOS.App do
   `popup: priority` makes a screen that comes up by itself, over whatever is
   open, which is there again once it closes. Of several popups the one with
   the highest priority is in front, the newest of equals. Ours: notifications
-  1, pairing 2; an alarm belongs above both.
+  1, pairing 2, calls 3, alarms 4.
   """
 
   @type state :: term()
@@ -48,6 +51,7 @@ defmodule SandOS.App do
     name = Keyword.get(opts, :name)
     heap_kib = Keyword.get(opts, :heap_kib, 64)
     popup = Keyword.get(opts, :popup)
+    swipe_back = Keyword.get(opts, :swipe_back, true)
 
     quote do
       @behaviour SandOS.App
@@ -56,7 +60,8 @@ defmodule SandOS.App do
           type: unquote(type),
           name: unquote(name) || inspect(__MODULE__),
           heap_kib: unquote(heap_kib),
-          popup: unquote(popup)
+          popup: unquote(popup),
+          swipe_back: unquote(swipe_back)
         }
     end
   end
@@ -68,4 +73,7 @@ defmodule SandOS.App do
   @doc "The priority of a popup, nil for anything else."
   # Installed packs may be older than this key.
   def popup(module), do: Map.get(module.__sandos_app__(), :popup)
+
+  # Installed packs may be older than this key.
+  def swipe_back?(module), do: Map.get(module.__sandos_app__(), :swipe_back, true)
 end

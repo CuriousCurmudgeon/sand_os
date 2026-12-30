@@ -10,7 +10,7 @@ defmodule Jira do
   arrive as a count and then one message per issue.
 
   Screens: home (the columns), list (one column's issues), issue. Up and
-  Down move or scroll, Select opens, Back goes up a screen.
+  Down move or scroll, Select or a tap opens, Back goes up a screen.
   """
   use SandOS.App, name: "Jira", heap_kib: 96
 
@@ -127,9 +127,11 @@ defmodule Jira do
 
   defp int(m, k), do: Map.get(m, k, 0)
 
-  # ---- Buttons --------------------------------------------------------------
+  # ---- Buttons and touch ----------------------------------------------------
 
   def handle_input({:button, button, :pressed}, s), do: {:ok, press(button, s)}
+  def handle_input({:scroll, dir}, s), do: {:ok, press(dir, s)}
+  def handle_input({:tap, _x, y}, s), do: {:ok, tap(y, s, SandOS.Display.size())}
   def handle_input(_, s), do: {:ok, s}
 
   def handle_back(%{screen: :issue} = s), do: {:ok, %{s | screen: :list}}
@@ -161,6 +163,21 @@ defmodule Jira do
   defp press(:up, %{screen: :issue} = s), do: %{s | scroll: max(s.scroll - @scroll_step, 0)}
   defp press(:down, %{screen: :issue} = s), do: %{s | scroll: s.scroll + @scroll_step}
   defp press(_, s), do: s
+
+  # A tap opens the row under it, if there is one.
+  defp tap(y, s, _) when y < @header_h, do: s
+
+  defp tap(y, %{screen: :home, sprint: sprint} = s, size) when sprint != nil do
+    i = row_at(y, s.home_sel, @column_row_h, size)
+    if Map.has_key?(s.columns, i), do: press(:select, %{s | home_sel: i}), else: s
+  end
+
+  defp tap(y, %{screen: :list} = s, size) do
+    i = row_at(y, s.list_sel, @issue_row_h, size)
+    if Map.has_key?(s.list.issues, i), do: press(:select, %{s | list_sel: i}), else: s
+  end
+
+  defp tap(_, s, _), do: s
 
   # ---- Drawing ---------------------------------------------------------------
 
@@ -362,8 +379,8 @@ defmodule Jira do
   # A scrolling menu of fixed-height rows under the header, the selected row
   # highlighted and kept in view.
   defp menu(rows, selected, row_h, {w, h}, draw_row) do
-    visible = div(h - @header_h, row_h)
-    first = max(selected - visible + 1, 0)
+    visible = visible_rows(row_h, h)
+    first = first_row(selected, visible)
 
     commands =
       rows
@@ -380,6 +397,12 @@ defmodule Jira do
 
     [{:clip, 0, @header_h, w, h - @header_h}] ++ commands ++ [{:clip, :none}]
   end
+
+  defp visible_rows(row_h, h), do: div(h - @header_h, row_h)
+  defp first_row(selected, visible), do: max(selected - visible + 1, 0)
+
+  defp row_at(y, selected, row_h, {_, h}),
+    do: first_row(selected, visible_rows(row_h, h)) + div(y - @header_h, row_h)
 
   defp message(text, w) do
     text

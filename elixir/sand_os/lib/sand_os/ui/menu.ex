@@ -17,6 +17,18 @@ defmodule SandOS.UI.Menu do
   def move(%{items: items, selected: i} = menu, :up, _), do: %{menu | selected: wrap(i - 1, length(items))}
   def move(%{items: items, selected: i} = menu, :down, _), do: %{menu | selected: wrap(i + 1, length(items))}
 
+  @doc "As `move/3`, for a finger: stops at the ends."
+  def scroll(%{selected: i} = menu, :up), do: %{menu | selected: max(0, i - 1)}
+  def scroll(%{items: items, selected: i} = menu, :down), do: %{menu | selected: max(0, min(length(items) - 1, i + 1))}
+
+  @doc "The menu with the row at height `y` selected, or nil where there is none."
+  def tap(%{items: items, selected: selected} = menu, y, size) do
+    rows = visible_rows(size)
+    row = div(y - @title_h, @row_h)
+    i = first_row(selected, rows, length(items)) + row
+    if y >= @title_h and row < rows and i < length(items), do: %{menu | selected: i}
+  end
+
   defp wrap(_i, 0), do: 0
   defp wrap(i, n), do: rem(i + n, n)
 

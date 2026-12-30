@@ -3,6 +3,8 @@ defmodule SandOS.App.Server do
   # Runs one SandOS.App module in its own process.
   use GenServer
 
+  alias SandOS.UI.Touch
+
   def start(module, arg, apps), do: GenServer.start(__MODULE__, {module, arg, apps})
 
   @impl true
@@ -11,7 +13,7 @@ defmodule SandOS.App.Server do
     :erlang.process_flag(:max_heap_size, words)
     ref = Process.monitor(apps)
     {:ok, app_state} = module.init(arg)
-    {:ok, %{module: module, app: app_state, apps: apps, apps_ref: ref}}
+    {:ok, %{module: module, app: app_state, apps: apps, apps_ref: ref, touch: Touch.new()}}
   end
 
   @impl true
@@ -41,17 +43,32 @@ defmodule SandOS.App.Server do
     end
   end
 
-  def handle_info({:sandos_input, event}, %{module: m} = state) do
-    if function_exported?(m, :handle_input, 2) do
-      m.handle_input(event, state.app) |> after_callback(state)
+  # A finger: as it is, then what it adds up to.
+  def handle_info({:sandos_input, event}, state) when elem(event, 0) in [:touch, :gesture] do
+    {meant, touch} = Touch.event(event, state.touch)
+    if meant != [], do: SandOS.Power.light_on()
+    for e <- meant, do: send(self(), {:sandos_input, meaning(e, state.module)})
+    input(event, %{state | touch: touch})
+  end
+
+  def handle_info({:sandos_input, event}, state), do: input(event, state)
+
+  def handle_info(msg, %{module: m} = state) do
+    if function_exported?(m, :handle_info, 2) do
+      m.handle_info(msg, state.app) |> after_callback(state)
     else
       {:noreply, state}
     end
   end
 
-  def handle_info(msg, %{module: m} = state) do
-    if function_exported?(m, :handle_info, 2) do
-      m.handle_info(msg, state.app) |> after_callback(state)
+  defp meaning({:swipe, :right} = swipe, module),
+    do: if(SandOS.App.swipe_back?(module), do: {:button, :back, :pressed}, else: swipe)
+
+  defp meaning(event, _module), do: event
+
+  defp input(event, %{module: m} = state) do
+    if function_exported?(m, :handle_input, 2) do
+      m.handle_input(event, state.app) |> after_callback(state)
     else
       {:noreply, state}
     end

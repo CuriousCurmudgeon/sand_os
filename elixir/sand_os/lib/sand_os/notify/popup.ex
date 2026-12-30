@@ -23,8 +23,10 @@ defmodule SandOS.Notify.Popup do
   def handle_info(:close, s), do: {:close, s}
   def handle_info(_, s), do: {:ok, s}
 
-  def handle_input({:button, :down, :pressed}, s), do: {:ok, %{s | scroll: s.scroll + 1}}
-  def handle_input({:button, :up, :pressed}, s), do: {:ok, %{s | scroll: max(0, s.scroll - 1)}}
+  def handle_input({:button, dir, :pressed}, s) when dir in [:up, :down], do: handle_input({:scroll, dir}, s)
+
+  def handle_input({:scroll, dir}, %{item: item} = s) when item != nil,
+    do: {:ok, %{s | scroll: SandOS.Notify.View.scroll(item, s.scroll, dir, SandOS.Display.size())}}
 
   def handle_input({:button, :select, :pressed}, %{item: item} = s) when item != nil do
     SandOS.Notify.dismiss(item)

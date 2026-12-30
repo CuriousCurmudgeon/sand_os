@@ -17,6 +17,15 @@ defmodule SandOS.Settings.App do
     {:ok, selected}
   end
 
+  def handle_input({:scroll, dir}, selected), do: {:ok, Menu.scroll(menu(selected), dir).selected}
+
+  def handle_input({:tap, _x, y}, selected) do
+    case Menu.tap(menu(selected), y, SandOS.Display.size()) do
+      nil -> {:ok, selected}
+      menu -> handle_input({:button, :select, :pressed}, menu.selected)
+    end
+  end
+
   def handle_input(_, selected), do: {:ok, selected}
 
   # Have the user see or feel what was chosen.

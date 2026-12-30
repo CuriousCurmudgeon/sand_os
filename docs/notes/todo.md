@@ -148,7 +148,9 @@ that are not among stock's: stopwatch, system information, Jira.
 - [ ] Low battery: a warning, and at 4 % the bare low-power watchface.
 - [ ] Doing less while the watch lies still.
 - [ ] Crashes: core dumps kept and sent to the phone.
-- [ ] Touch throughout: scrolling, swipes and taps, with haptics.
+- [x] Touch in lists and notifications: scrolling, taps, a swipe to go back. To
+      confirm on the watch.
+- [ ] Touch elsewhere, with haptics.
 - [ ] Battery life of at least 7 days.
 
 ### Out of scope

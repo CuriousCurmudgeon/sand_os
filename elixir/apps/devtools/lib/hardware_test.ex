@@ -6,7 +6,8 @@ defmodule Devtools.HardwareTest do
   Results of the drivers are shown as they are (`ok`, or an errno): on a
   watch there is no console to read them from.
   """
-  use SandOS.App, name: "Hardware test"
+  # The touch page follows the finger wherever it goes.
+  use SandOS.App, name: "Hardware test", swipe_back: false
 
   alias SandOS.UI
   alias SandOS.UI.{Color, Menu}
@@ -56,6 +57,15 @@ defmodule Devtools.HardwareTest do
   def handle_input({:button, :select, :pressed}, %{page: nil} = s) do
     {page, _} = Enum.at(@pages, s.menu.selected)
     {:ok, open(page) |> Map.put(:page, page) |> Map.put(:menu, s.menu)}
+  end
+
+  def handle_input({:scroll, dir}, %{page: nil} = s), do: {:ok, %{s | menu: Menu.scroll(s.menu, dir)}}
+
+  def handle_input({:tap, _x, y}, %{page: nil} = s) do
+    case Menu.tap(s.menu, y, SandOS.Display.size()) do
+      nil -> {:ok, s}
+      menu -> handle_input({:button, :select, :pressed}, %{s | menu: menu})
+    end
   end
 
   def handle_input(_, %{page: nil} = s), do: {:ok, s}

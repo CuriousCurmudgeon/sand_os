@@ -35,6 +35,20 @@ defmodule SandOS.Alarm.App do
     do: {:ok, %{s | selected: Menu.move(menu(s), dir, nil).selected}}
 
   def handle_input({:button, :select, :pressed}, s), do: {:ok, select(s)}
+  # A finger moving up turns the number up.
+  def handle_input({:scroll, dir}, %{view: {:time, _, _}} = s),
+    do: {:ok, step(stop(s), if(dir == :up, do: :down, else: :up))}
+
+  def handle_input({:tap, _, _}, %{view: {:time, _, _}} = s), do: {:ok, select(s)}
+  def handle_input({:scroll, dir}, s), do: {:ok, %{s | selected: Menu.scroll(menu(s), dir).selected}}
+
+  def handle_input({:tap, _x, y}, s) do
+    case Menu.tap(menu(s), y, SandOS.Display.size()) do
+      nil -> {:ok, s}
+      menu -> handle_input({:button, :select, :pressed}, %{s | selected: menu.selected})
+    end
+  end
+
   def handle_input(_, s), do: {:ok, s}
 
   def handle_info({:repeat, dir}, %{view: {:time, _, _}, repeat: timer} = s) when timer != nil,

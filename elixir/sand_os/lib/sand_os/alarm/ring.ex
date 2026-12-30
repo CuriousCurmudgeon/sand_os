@@ -1,6 +1,6 @@
 defmodule SandOS.Alarm.Ring do
   @moduledoc "An alarm rings: up or back snoozes, down or select dismisses."
-  use SandOS.App, name: "Alarm", popup: 4
+  use SandOS.App, name: "Alarm", popup: 4, swipe_back: false
 
   alias SandOS.UI.Color
 

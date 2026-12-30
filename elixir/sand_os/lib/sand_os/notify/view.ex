@@ -3,15 +3,12 @@ defmodule SandOS.Notify.View do
 
   alias SandOS.UI.Color
 
+  @top 40
+  @line_h 24
+
   def render(item, scroll, {w, h}) do
-    {title, subtitle, body} = SandOS.Notify.summary(item)
-
-    app = Map.get(item.attributes, :app)
-
-    lines =
-      if(app && app != title, do: [{app, :gothic_18}], else: []) ++
-        wrap(subtitle || "", :gothic_24_bold, w - 12) ++
-        wrap(body || "", :gothic_24, w - 12)
+    {title, _, _} = SandOS.Notify.summary(item)
+    lines = lines(item, w)
 
     header = [
       {:fill, Color.white()},
@@ -20,11 +17,27 @@ defmodule SandOS.Notify.View do
     ]
 
     {body_cmds, _} =
-      Enum.reduce(Enum.slice(lines, scroll, 99), {[], 40}, fn {text, font}, {acc, y} ->
-        if y > h, do: {acc, y}, else: {[{:text, 6, y, text, font, Color.black()} | acc], y + 24}
+      Enum.reduce(Enum.slice(lines, scroll, 99), {[], @top}, fn {text, font}, {acc, y} ->
+        if y > h, do: {acc, y}, else: {[{:text, 6, y, text, font, Color.black()} | acc], y + @line_h}
       end)
 
     header ++ Enum.reverse(body_cmds)
+  end
+
+  @doc "The line to start at after scrolling one `:up` or `:down`: not past the last."
+  def scroll(_item, scroll, :up, _size), do: max(0, scroll - 1)
+
+  def scroll(item, scroll, :down, {w, h}) do
+    fit = div(h - @top, @line_h)
+    max(0, min(scroll + 1, length(lines(item, w)) - fit))
+  end
+
+  defp lines(item, w) do
+    {title, subtitle, body} = SandOS.Notify.summary(item)
+    app = Map.get(item.attributes, :app)
+
+    if(app && app != title, do: [{app, :gothic_18}], else: []) ++
+      wrap(subtitle || "", :gothic_24_bold, w - 12) ++ wrap(body || "", :gothic_24, w - 12)
   end
 
   @doc """
