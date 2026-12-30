@@ -8,7 +8,15 @@ running on [AtomVM](https://github.com/atomvm/AtomVM). Below that are the
 kernel, drivers and Bluetooth stack of
 [PebbleOS](https://github.com/coredevices/PebbleOS), unmodified.
 
-![Loading screen](docs/images/loading.gif) ![Digital watchface](docs/images/watchface_digital.png) ![Notification](docs/images/notification.png) ![System app](docs/images/app_sysinfo.png)
+<p align="center">
+  <img src="docs/images/loading.png" width="200" alt="Loading screen, sand running through an hourglass">
+  <img src="docs/images/digital.png" width="200" alt="Digital watchface">
+  <img src="docs/images/analog.png" width="200" alt="Analog watchface">
+  <br>
+  <img src="docs/images/launcher.png" width="200" alt="Launcher">
+  <img src="docs/images/stopwatch.png" width="200" alt="Stopwatch">
+  <img src="docs/images/pairing.png" width="200" alt="Pairing with a phone">
+</p>
 
 > **Unofficial and experimental.** Not made or endorsed by Core Devices, the
 > makers of the watch. It replaces your firmware, at your own risk: read
@@ -67,7 +75,9 @@ defmodule BigSeconds do
 end
 ```
 
-![Analog watchface, crash test, the watchface again, launcher](docs/images/apps.png)
+<p align="center">
+  <img src="docs/images/big_seconds.png" width="200" alt="The Big Seconds watchface">
+</p>
 
 ## Try it in the emulator
 
