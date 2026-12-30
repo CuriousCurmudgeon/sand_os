@@ -36,4 +36,15 @@ defmodule :sandos_storage do
   def get(_key), do: :undefined
 end
 
+# The backlight and the light sensor, for whoever calls it.
+defmodule :sandos_power do
+  def backlight(brightness), do: said({:backlight, brightness}, :ok)
+  def light, do: said(:measure, Process.get(:sensor, :ok))
+
+  defp said(what, answer) do
+    send(self(), what)
+    answer
+  end
+end
+
 ExUnit.start()

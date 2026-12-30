@@ -20,7 +20,10 @@
  *       or {aon, N}: an always-on block source with no interrupt pending.
  *   sandos_power:subscribe() -> ok
  *       The caller receives {sandos_power, {charger, plugged | unplugged}} when
- *       external power comes or goes.
+ *       external power comes or goes, and answers to light/0.
+ *   sandos_power:light() -> ok | {error, Errno}
+ *       Measures the light around, which takes 100 ms or more: the subscriber
+ *       gets {sandos_power, {light, Lux | undefined}}.
  *
  * SPDX-License-Identifier: Apache-2.0
  */
@@ -34,6 +37,10 @@
 #endif
 #ifdef CONFIG_BACKLIGHT
 #include <pbl/drivers/backlight.h>
+#endif
+#ifdef CONFIG_ALS
+#include <pbl/drivers/als.h>
+#include <pbl/kernel/work.h>
 #endif
 #ifdef CONFIG_HAPTICS
 #include <pbl/drivers/haptics.h>
@@ -59,6 +66,13 @@
 static GlobalContext *s_glb;
 static int32_t s_pid;
 static struct EventListener s_listener;
+
+// An event's a; b is its value.
+enum
+{
+    EVENT_CHARGER,
+    EVENT_LIGHT,
+};
 
 static term result(Context *ctx, int ret)
 {
@@ -170,12 +184,45 @@ static void online_changed(const struct pbl_charger *charger, struct pbl_charger
     UNUSED(listener);
     bool online = false;
     (void) pbl_charger_is_online(charger, &online);
-    struct sandos_event ev = { .listener = &s_listener, .a = online };
+    struct sandos_event ev = { .listener = &s_listener, .a = EVENT_CHARGER, .b = online };
     sys_post_event(s_glb, &ev);
 }
 
 static struct pbl_charger_listener s_charger_listener = { .online_changed = online_changed };
 #endif
+
+#define LIGHT_UNKNOWN UINT32_MAX
+
+#ifdef CONFIG_ALS
+// System work queue: the sensor takes 100 ms for a sample.
+static void measure_light(void *data)
+{
+    UNUSED(data);
+    uint32_t level;
+    // Not corrected for what the screen shows in front of the sensor: that
+    // only ever raises it, and stock too rather lights up once too often.
+    bool ok = pbl_als_read(ALS, &level) == 0;
+    struct sandos_event ev = {
+        .listener = &s_listener,
+        .a = EVENT_LIGHT,
+        .b = ok ? pbl_als_to_lux(ALS, level) : LIGHT_UNKNOWN,
+    };
+    sys_post_event(s_glb, &ev);
+}
+#endif
+
+static term nif_light(Context *ctx, int argc, term argv[])
+{
+    UNUSED(argc);
+    UNUSED(argv);
+#ifdef CONFIG_ALS
+    if (pbl_als_is_ready(ALS)) {
+        pbl_sys_work_call(measure_light, NULL);
+        return OK_ATOM;
+    }
+#endif
+    return result(ctx, -134 /* ENOTSUP */);
+}
 
 static EventListener *power_handler(GlobalContext *glb, EventListener *listener)
 {
@@ -185,10 +232,17 @@ static EventListener *power_handler(GlobalContext *glb, EventListener *listener)
     struct PebbleOSPlatformData *platform = glb->platform_data;
     BEGIN_WITH_STACK_HEAP(TUPLE_SIZE(2) * 2, heap);
     term inner = term_alloc_tuple(2, &heap);
-    term_put_tuple_element(inner, 0, globalcontext_make_atom(glb, ATOM_STR("\x7", "charger")));
-    term_put_tuple_element(inner, 1, platform->current_event.a
-            ? globalcontext_make_atom(glb, ATOM_STR("\x7", "plugged"))
-            : globalcontext_make_atom(glb, ATOM_STR("\x9", "unplugged")));
+    uint32_t value = platform->current_event.b;
+    if (platform->current_event.a == EVENT_LIGHT) {
+        term_put_tuple_element(inner, 0, globalcontext_make_atom(glb, ATOM_STR("\x5", "light")));
+        term_put_tuple_element(inner, 1,
+            value == LIGHT_UNKNOWN ? UNDEFINED_ATOM : term_from_int((avm_int_t) value));
+    } else {
+        term_put_tuple_element(inner, 0, globalcontext_make_atom(glb, ATOM_STR("\x7", "charger")));
+        term_put_tuple_element(inner, 1, value
+                ? globalcontext_make_atom(glb, ATOM_STR("\x7", "plugged"))
+                : globalcontext_make_atom(glb, ATOM_STR("\x9", "unplugged")));
+    }
     term msg = term_alloc_tuple(2, &heap);
     term_put_tuple_element(msg, 0, globalcontext_make_atom(glb, ATOM_STR("\xc", "sandos_power")));
     term_put_tuple_element(msg, 1, inner);
@@ -294,6 +348,7 @@ static const struct Nif idle_times_nif = { .base.type = NIFFunctionType, .nif_pt
 static const struct Nif wakes_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_wakes };
 static const struct Nif asleep_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_asleep };
 static const struct Nif backlight_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_backlight };
+static const struct Nif light_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_light };
 static const struct Nif vibe_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_vibe };
 static const struct Nif battery_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_battery };
 static const struct Nif charge_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_charge };
@@ -307,6 +362,9 @@ const struct Nif *sandos_power_get_nif(const char *name)
     name += 13;
     if (strcmp(name, "backlight/1") == 0) {
         return &backlight_nif;
+    }
+    if (strcmp(name, "light/0") == 0) {
+        return &light_nif;
     }
     if (strcmp(name, "vibe/1") == 0) {
         return &vibe_nif;

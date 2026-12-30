@@ -138,8 +138,8 @@ that are not among stock's: stopwatch, system information, Jira.
 
 ### Hardware and system
 
-- [ ] Light sensor: backlight only when it is dark, and brightness that
-      follows the light.
+- [x] Light sensor: no backlight in daylight. To confirm on the watch.
+- [ ] Backlight brightness that follows the light around.
 - [ ] Speaker: alarm tones and notification sounds.
 - [ ] Microphone: dictation through the phone.
 - [ ] Vibration strength and stock's patterns.

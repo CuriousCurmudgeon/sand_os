@@ -3,8 +3,8 @@ defmodule SandOS.Power do
   Backlight, vibration and battery.
 
     * `light_on/0` turns the backlight on and off again after a few
-      seconds of quiet, like Pebble's: every call restarts the timer.
-      How bright and how long is in `SandOS.Settings`.
+      seconds of quiet, like Pebble's: every call restarts the timer. In
+      daylight it stays off. How bright and how long is in `SandOS.Settings`.
     * `vibrate/1` plays a pattern: `:short`, `:long`, `:double`, or a list
       of alternating on/off durations in ms, starting with on, as strong
       as set in `SandOS.Settings`.
@@ -17,6 +17,11 @@ defmodule SandOS.Power do
 
   @compile {:no_warn_undefined, :sandos_power}
 
+  # From this many lux on the screen can be read without, as in PebbleOS's own
+  # firmware. An office has 300 to 500, a cloudy day 1000 and up.
+  @daylight_lux 800
+  # Without an answer from the sensor by then, the light goes on.
+  @measure_ms 400
   @patterns %{short: [100], long: [500], double: [100, 100, 100]}
 
   def start_link(_), do: GenServer.start_link(__MODULE__, [], name: __MODULE__)
@@ -24,6 +29,13 @@ defmodule SandOS.Power do
   def light_on, do: GenServer.cast(__MODULE__, :light_on)
   def vibrate(pattern), do: GenServer.cast(__MODULE__, {:vibrate, pattern})
   def battery, do: GenServer.call(__MODULE__, :battery)
+  @doc "Measures the light around again, even with the backlight on, which goes off for it."
+  def measure_light, do: GenServer.cast(__MODULE__, :measure_light)
+  @doc """
+  The light around in lux when it was last measured, or nil. `:measuring`
+  while it is: leave the backlight off then.
+  """
+  def lux, do: GenServer.call(__MODULE__, :lux)
   def subscribe, do: GenServer.call(__MODULE__, {:subscribe, self()})
 
   @impl true
@@ -33,17 +45,27 @@ defmodule SandOS.Power do
     # Left on by one that crashed.
     :sandos_power.backlight(0)
     :sandos_power.vibe(0)
-    {:ok, %{light_timer: nil, vibe: {[], true}, battery: sample(), subs: SandOS.Keep.pids({:power, :subs})}}
+
+    # light: :off, :measuring or :on; light_timer goes with it.
+    {:ok,
+     %{
+       light: :off,
+       light_timer: nil,
+       lux: nil,
+       vibe: {[], true},
+       battery: sample(),
+       subs: SandOS.Keep.pids({:power, :subs})
+     }}
   end
 
   @impl true
-  def handle_cast(:light_on, state) do
-    if state.light_timer, do: :erlang.cancel_timer(state.light_timer)
-    # Also when it is on: the brightness may have been changed.
-    :sandos_power.backlight(SandOS.Settings.get(:brightness))
-    timer = :erlang.send_after(SandOS.Settings.get(:light_ms), self(), :light_off)
-    {:noreply, %{state | light_timer: timer}}
-  end
+  def handle_cast(:light_on, %{light: :on} = state), do: {:noreply, light(state)}
+  def handle_cast(:light_on, %{light: :measuring} = state), do: {:noreply, state}
+
+  def handle_cast(:light_on, state), do: {:noreply, measure(state)}
+
+  def handle_cast(:measure_light, %{light: :measuring} = state), do: {:noreply, state}
+  def handle_cast(:measure_light, state), do: {:noreply, measure(state)}
 
   def handle_cast({:vibrate, pattern}, state) do
     steps = if is_list(pattern), do: pattern, else: Map.get(@patterns, pattern, [])
@@ -53,6 +75,8 @@ defmodule SandOS.Power do
 
   @impl true
   def handle_call(:battery, _from, state), do: {:reply, state.battery, state}
+  def handle_call(:lux, _from, %{light: :measuring} = state), do: {:reply, :measuring, state}
+  def handle_call(:lux, _from, state), do: {:reply, state.lux, state}
 
   def handle_call({:subscribe, pid}, _from, state) do
     Process.monitor(pid)
@@ -62,8 +86,23 @@ defmodule SandOS.Power do
   @impl true
   def handle_info(:light_off, state) do
     :sandos_power.backlight(0)
-    {:noreply, %{state | light_timer: nil}}
+    {:noreply, %{state | light: :off, light_timer: nil}}
   end
+
+  def handle_info({:sandos_power, {:light, lux}}, %{light: :measuring} = state) do
+    state = %{state | lux: if(is_integer(lux), do: lux)}
+
+    if daylight?(lux) do
+      :erlang.cancel_timer(state.light_timer)
+      # Off unless an app turned it on by itself.
+      :sandos_power.backlight(0)
+      {:noreply, %{state | light: :off, light_timer: nil}}
+    else
+      {:noreply, light(state)}
+    end
+  end
+
+  def handle_info(:no_light, %{light: :measuring} = state), do: {:noreply, light(state)}
 
   def handle_info(:vibe_step, state), do: {:noreply, next_vibe_step(state)}
 
@@ -78,6 +117,27 @@ defmodule SandOS.Power do
   defp put_subs(state, subs) do
     SandOS.Keep.put({:power, :subs}, subs)
     %{state | subs: subs}
+  end
+
+  @doc false
+  def daylight?(lux), do: is_integer(lux) and lux > @daylight_lux
+
+  defp measure(state) do
+    if state.light_timer, do: :erlang.cancel_timer(state.light_timer)
+    # It shines into the sensor. An app may have turned it on by itself.
+    :sandos_power.backlight(0)
+
+    case :sandos_power.light() do
+      :ok -> %{state | light: :measuring, light_timer: :erlang.send_after(@measure_ms, self(), :no_light)}
+      {:error, _} -> light(%{state | light_timer: nil})
+    end
+  end
+
+  defp light(state) do
+    if state.light_timer, do: :erlang.cancel_timer(state.light_timer)
+    # Also when it is on: the brightness may have been changed.
+    :sandos_power.backlight(SandOS.Settings.get(:brightness))
+    %{state | light: :on, light_timer: :erlang.send_after(SandOS.Settings.get(:light_ms), self(), :light_off)}
   end
 
   # state.vibe is {durations left, whether the next one is on}.

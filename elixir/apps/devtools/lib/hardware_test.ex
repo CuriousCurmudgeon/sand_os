@@ -96,7 +96,7 @@ defmodule Devtools.HardwareTest do
 
   defp open(:light) do
     send(self(), :light)
-    %{level: 60, result: :ok}
+    %{level: 60, result: :ok, lux: nil}
   end
 
   defp open(:vibe), do: %{strength: 100, result: nil, count: 0}
@@ -135,7 +135,9 @@ defmodule Devtools.HardwareTest do
   defp input(:touch, {:gesture, g}, s) when g != :shake, do: %{s | gesture: g}
 
   defp input(:light, {:button, dir, :pressed}, s) when dir in [:up, :down],
-    do: light(%{s | level: percent(s.level, dir)})
+    do: measure(%{s | level: percent(s.level, dir)})
+
+  defp input(:light, {:button, :select, :pressed}, s), do: measure(s)
 
   defp input(:vibe, {:button, dir, :pressed}, s) when dir in [:up, :down],
     do: %{s | strength: max(20, percent(s.strength, dir))}
@@ -187,10 +189,15 @@ defmodule Devtools.HardwareTest do
     {:ok, %{s | frame: s.frame + 1}}
   end
 
-  # SandOS.Power turns the light off a while after a button: put it back.
+  # SandOS.Power turns the light off a while after a button: put it back, but
+  # not while it measures, which a shake starts too.
   def handle_info(:light, %{page: :light} = s) do
     :erlang.send_after(@light_ms, self(), :light)
-    {:ok, light(s)}
+
+    case SandOS.Power.lux() do
+      :measuring -> {:ok, s}
+      lux -> {:ok, light(%{s | lux: lux})}
+    end
   end
 
   def handle_info(:vibe_off, s) do
@@ -236,6 +243,12 @@ defmodule Devtools.HardwareTest do
   end
 
   defp light(s), do: %{s | result: :sandos_power.backlight(s.level)}
+
+  # Takes up to 0.4 s, with the backlight off.
+  defp measure(s) do
+    SandOS.Power.measure_light()
+    s
+  end
 
   # Pure helpers
 
@@ -384,7 +397,7 @@ defmodule Devtools.HardwareTest do
   end
 
   defp page(:light, s, {w, _}),
-    do: value("Backlight", "#{s.level}%", result(s.result), "UP / DOWN change it", w)
+    do: value("Backlight", "#{s.level}%", light_text(s.lux, s.result), "UP / DOWN change it", w)
 
   defp page(:vibe, s, {w, _}) do
     note = if s.count == 0, do: "", else: "##{s.count}: #{result(s.result)}"
@@ -518,4 +531,8 @@ defmodule Devtools.HardwareTest do
 
   defp result(:ok), do: "ok"
   defp result({:error, errno}), do: "error #{errno}"
+
+  # The sensor is read at each button.
+  defp light_text(lux, :ok) when lux != nil, do: "light around: #{lux} lux"
+  defp light_text(_, result), do: result(result)
 end
