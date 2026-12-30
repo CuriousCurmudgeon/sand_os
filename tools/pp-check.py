@@ -8,6 +8,7 @@ send a notification, timeline pins and a reminder that comes due.
 
 Run with PebbleOS's venv (tools/env.sh): libpebble2 and pbl-console.
 """
+import struct
 import sys
 import threading
 import time
@@ -75,6 +76,8 @@ v = pebble.send_and_read(WatchVersion(command=0, data=WatchVersionRequest()), Wa
 check("version", v.running.version_tag.endswith("-sandos"),
       f"{v.running.version_tag!r}, platform {v.running.hardware_platform:#x}, "
       f"board {v.board!r}, capabilities {v.capabilities:#x}")
+# Without it the phone app sends no weather.
+check("reports the weather app", v.capabilities & 1 << 11)
 
 now = int(time.time())
 pebble.send_packet(TimeMessage(kind=3, message=SetUTC(unix_time=now, utc_offset=-300,
@@ -120,6 +123,21 @@ answers = [
 check("timeline", answers == [BlobStatus.Success] * 4, answers)
 pebble.send_packet(TimeMessage(kind=3, message=SetUTC(unix_time=minute - 2, utc_offset=-300,
                                                       tz_name="America/New_York")))
+
+
+def weather(name, says, here, *numbers):
+    """A place, as BlobDB's weather database has it (version 3)."""
+    strings = b"".join(struct.pack("<H", len(t.encode())) + t.encode() for t in (name, says))
+    record = struct.pack("<BhBhhBhhIB", 3, *numbers, now, here) + struct.pack("<H", len(strings)) + strings
+    answer, answered = [], threading.Event()
+    blobdb.insert(5, uuid.uuid4(), record, lambda status: (answer.append(status), answered.set()))
+    answered.wait(5)
+    return answer[0] if answer else None
+
+
+answers = [weather("Lisbon", "Sunny", 0, 17, 7, 18, 9, 0, 16, 10),
+           weather("New York", "Light snow", 1, -2, 2, 1, -6, 8, 3, -1)]
+check("weather", answers == [BlobStatus.Success] * 2, answers)
 deadline = time.time() + 6
 while time.time() < deadline and not any("sandos: reminder" in line for line in logs):
     time.sleep(0.1)

@@ -62,7 +62,8 @@ order: the first one is what most of the others need.
       weather, iOS notification settings, preferences, contacts,
       app glances and settings; and BlobDB2, by which the watch sends
       its own changes to the phone.
-- [ ] Report the capabilities we have to the phone; we report none.
+- [ ] Report the capabilities we have to the phone; we report the weather app
+      only.
 - [ ] Emoji and non-Latin text, languages and language packs.
 
 ### Phone and notifications
@@ -112,7 +113,9 @@ that are not among stock's: stopwatch, system information, Jira.
       the phone app's calendar.
 - [ ] Timeline: icons, colours and layouts (weather, sports), actions, and a peek
       at what is next on the watchface (Quick View).
-- [ ] **Weather,** from the phone.
+- [x] **Weather,** from the phone: now, today and tomorrow for each place. To
+      confirm that the phone app sends it.
+- [ ] Weather by the hour and for a week (records of version 4).
 - [x] **Watchfaces:** a chooser of its own, showing each as it looks.
 - [ ] **Send Text.**
 - [ ] Watchfaces like stock's TicToc and Kickstart, without the health data.

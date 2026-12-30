@@ -6,7 +6,7 @@ defmodule SandOS.Phone do
   Handled so far: ping, time (get, set local, set UTC and time zone), the
   watch's versions and colour, which app runs, BlobDB's databases of
   notifications (`SandOS.Notify`), pins and reminders (`SandOS.Timeline`),
-  screenshots (`SandOS.Phone.Screenshot`) and
+  the weather (`SandOS.Weather`), screenshots (`SandOS.Phone.Screenshot`) and
   Put Bytes for app packs (`SandOS.Installer`). `connected?/0` says whether the phone's session is
   open; `subscribe/0` gets `{:sandos_phone, :connected | :disconnected}`.
 
@@ -32,7 +32,8 @@ defmodule SandOS.Phone do
 
   # Capabilities this firmware implements, reported in the version
   # response. They grow with the endpoints.
-  @capabilities []
+  # The phone app sends the weather only to a watch with the weather app.
+  @capabilities [:weather_app]
 
   def start_link(_), do: GenServer.start_link(__MODULE__, [], name: __MODULE__)
 
@@ -226,9 +227,10 @@ defmodule SandOS.Phone do
   defp handle_message(:color_request), do: reply({:color, :sandos_sys.color()})
   defp handle_message(:registry_request), do: reply(:registry_error)
 
-  # BlobDB: databases of pins, reminders and notifications; the others not yet.
+  # BlobDB: databases of pins, reminders, notifications and the weather; the others not yet.
   @timeline %{1 => :pin, 3 => :reminder}
   @notifications 4
+  @weather 5
 
   defp handle_message({:blob_insert, token, db, _key, value}) when is_map_key(@timeline, db) do
     status =
@@ -272,6 +274,28 @@ defmodule SandOS.Phone do
 
   defp handle_message({:blob_clear, token, @notifications}) do
     SandOS.Notify.clear()
+    reply({:blob_response, token, :success})
+  end
+
+  defp handle_message({:blob_insert, token, @weather, key, value}) do
+    status =
+      case SandOS.Weather.insert(key, value) do
+        :ok -> :success
+        {:error, :full} -> :database_full
+        _ -> :invalid_data
+      end
+
+    IO.puts("sandos: weather from the phone: #{status}")
+    reply({:blob_response, token, status})
+  end
+
+  defp handle_message({:blob_delete, token, @weather, key}) do
+    SandOS.Weather.delete(key)
+    reply({:blob_response, token, :success})
+  end
+
+  defp handle_message({:blob_clear, token, @weather}) do
+    SandOS.Weather.clear()
     reply({:blob_response, token, :success})
   end
 
