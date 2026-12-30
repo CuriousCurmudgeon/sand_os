@@ -23,8 +23,11 @@ defmodule SandOS.Notify.Call do
   def handle_info({:vibrate, 0}, call), do: {:close, call}
 
   def handle_info({:vibrate, times}, call) do
-    SandOS.Power.vibrate(:long)
-    SandOS.Power.light_on()
+    unless SandOS.QuietTime.on?() do
+      SandOS.Power.vibrate(:long)
+      SandOS.Power.light_on()
+    end
+
     :erlang.send_after(@vibrate_every_ms, self(), {:vibrate, times - 1})
     {:ok, call}
   end

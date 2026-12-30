@@ -128,7 +128,10 @@ that are not among stock's: stopwatch, system information, Jira.
 - [ ] Notifications: which ones to allow, text size, timeout, style.
 - [ ] Sounds and vibrations: a pattern per kind, speaker volume and
       mute, hourly notice.
-- [ ] Quiet time: by hand, on a schedule, during calendar events.
+- [x] Quiet time: by hand and every day between two times. To confirm on the
+      watch.
+- [ ] Quiet time: other hours at weekends, during calendar events, a mark on the
+      watchface, who may interrupt.
 - [ ] Display: wake on touch, text size,
       orientation (left-handed), touch.
 - [ ] Themes: accent colour, dark mode and its schedule.

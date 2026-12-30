@@ -2,7 +2,8 @@ defmodule SandOS.Notify do
   @moduledoc """
   Notifications from the phone, newest first, at most 20. They
   come from the Pebble app (BlobDB's notification database, `SandOS.Phone`) or
-  from iOS itself (`SandOS.Ancs`).
+  from iOS itself (`SandOS.Ancs`). A new one pops up and, but for quiet time
+  (`SandOS.QuietTime`), vibrates.
 
   A notification is a map: `:id`, `:timestamp`, `:attributes` (`:title`,
   `:subtitle`, `:body`, `:app`, ...) and `:actions`.
@@ -72,8 +73,11 @@ defmodule SandOS.Notify do
             SandOS.Apps.open_async(SandOS.Notify.Call)
 
           true ->
-            SandOS.Power.vibrate(:double)
-            SandOS.Power.light_on()
+            unless SandOS.QuietTime.on?() do
+              SandOS.Power.vibrate(:double)
+              SandOS.Power.light_on()
+            end
+
             SandOS.Apps.open_async(SandOS.Notify.Popup)
         end
 

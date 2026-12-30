@@ -118,7 +118,7 @@ defmodule SandOS.Bluetooth do
     # Not when the user forgot it.
     if state.paired and not state.connected do
       IO.puts("sandos: Bluetooth phone out of reach")
-      SandOS.Power.vibrate(:long)
+      unless SandOS.QuietTime.on?(), do: SandOS.Power.vibrate(:long)
     end
 
     {:noreply, %{state | gone_timer: nil}}

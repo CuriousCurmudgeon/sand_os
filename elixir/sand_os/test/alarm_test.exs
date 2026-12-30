@@ -45,7 +45,7 @@ defmodule SandOS.AlarmTest do
   end
 
   test "setting the time goes around" do
-    assert SandOS.Alarm.App.change({23, 0}, :hour, 1) == {0, 0}
-    assert SandOS.Alarm.App.change({0, 0}, :minute, -1) == {0, 59}
+    assert SandOS.UI.TimePicker.change({23, 0}, :hour, 1) == {0, 0}
+    assert SandOS.UI.TimePicker.change({0, 0}, :minute, -1) == {0, 59}
   end
 end
