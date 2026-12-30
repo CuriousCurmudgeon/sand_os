@@ -5,8 +5,8 @@ export SANDOS_ROOT="${_pa_root}"
 export PEBBLEOS_BASE="${PEBBLEOS_BASE:-$(cd "${_pa_root}/../pebbleos" && pwd)}"
 export ATOMVM_BASE="${ATOMVM_BASE:-$(cd "${_pa_root}/../atomvm" && pwd)}"
 if [ -z "${PEBBLEOS_SDK_ROOT:-}" ]; then
-  _pa_sdk="$(ls -d "${HOME}"/pebbleos-sdk-* 2>/dev/null | sort -V | tail -1)"
-  [ -n "${_pa_sdk}" ] && . "${_pa_sdk}/env.sh"
+  _pa_sdk="$(ls -d "${HOME}"/pebbleos-sdk-*/ 2>/dev/null | sort -V | tail -1)"
+  [ -n "${_pa_sdk}" ] && . "${_pa_sdk%/}/env.sh"
 fi
 [ -f "${PEBBLEOS_BASE}/.venv/bin/activate" ] && . "${PEBBLEOS_BASE}/.venv/bin/activate"
 unset _pa_root _pa_sdk

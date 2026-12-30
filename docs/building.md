@@ -92,14 +92,14 @@ From `../pebbleos`, each with its own build directory:
 pbl configure -b build-hello  --board qemu_pebble/m33 samples/hello_world && pbl build -b build-hello
 pbl configure -b build-lvgl   --board qemu_pebble/m33 samples/third_party/lvgl/hello_world && pbl build -b build-lvgl
 pbl configure -b build-ppgatt --board qemu_pebble/m33 samples/subsys/pp/gatt && pbl build -b build-ppgatt
-pbl configure -b build-native --board native_emery samples/hello_world && pbl build -b build-native
+pbl configure -b build-native --board native samples/hello_world && pbl build -b build-native
 ```
 
 `pbl run -b <dir>` opens the SDL emulator window. For scripted, headless
 runs use `tools/qemu-headless.sh <build-dir> [seconds]`, which captures the
 UARTs to `<build-dir>/qemu-out/` and prints them. The console is UART3.
 
-`native_emery` runs as a host process: `SDL_VIDEODRIVER=dummy
+The `native` board runs as a host process: `SDL_VIDEODRIVER=dummy
 build-native/pebbleos > out.txt` works headless. Its stdout is
 block-buffered when not a terminal.
 
@@ -149,7 +149,6 @@ consolidated (`consolidate_protocols: false`).
 `hello` prints a few lines, among them:
 
 ```
-sandos: system pack 424456 bytes, starting Elixir.Hello.beam
 hello from Elixir on pebbleos
 hello done
 ```
