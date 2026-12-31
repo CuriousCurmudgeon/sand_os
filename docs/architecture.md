@@ -183,6 +183,8 @@ asking another process, and has the open app draw again when it changes.
 Icons are drawn in `art/icons` (SVG). `tools/make-icons.py` makes from them the
 shapes in `elixir/sand_os/icons`, which `SandOS.UI.Icon` takes in when it is
 compiled: they stay in flash. `icon: name` gives an app its own in the launcher.
+`SandOS.Notify.Look` has the icon and colour of a notification's app: by its id
+from an iPhone, by the number of PebbleOS's icon from the Pebble app.
 
 ## Installed apps
 

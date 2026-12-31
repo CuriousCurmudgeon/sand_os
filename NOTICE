@@ -15,7 +15,8 @@ This repository contains code adapted from:
 - PebbleOS (https://github.com/coredevices/PebbleOS)
   Copyright 2026 Core Devices LLC
   Apache-2.0
-  In firmware/src/reset_keys.c and firmware/boards/obelix.overlay
+  In firmware/src/reset_keys.c, firmware/boards/obelix.overlay and
+  elixir/sand_os/lib/sand_os/notify/look.ex
 
 and, unmodified:
 

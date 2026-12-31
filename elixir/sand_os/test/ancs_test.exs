@@ -91,6 +91,28 @@ defmodule SandOS.AncsTest do
     assert "Up: answer" in texts.(%{call | offers: [:positive, :negative]})
   end
 
+  test "the icon and colour of the app, as told by an iPhone or the Pebble app" do
+    alias SandOS.Notify.Look
+    alias SandOS.UI.{Color, Icon}
+
+    look = fn attributes, category -> Look.of(%{attributes: attributes, category: category}) end
+    assert look.(%{app_id: "com.apple.MobileSMS"}, :other) == {:message, Color.islamic_green()}
+    assert {:mail, orange} = look.(%{app_id: "com.example.mail"}, :email)
+    assert {:bell, ^orange} = Look.of(%{attributes: %{title: "Alice"}})
+
+    sent = %{tiny_icon: <<0x80000009::little-32>>, background_color: <<Color.blue()>>}
+    assert look.(sent, nil) == {:gmail, Color.blue()}
+    # An icon we lack, and a colour that is clear.
+    assert look.(%{tiny_icon: <<0x80000051::little-32>>, background_color: <<0>>}, nil) == {:bell, orange}
+
+    # Each has its drawing, and is not the one for lack of another.
+    names = for({_, {icon, _}} <- Look.apps(), do: icon) ++ Map.values(Look.icons())
+    for icon <- names, do: assert(Icon.shape(icon) != Icon.shape(:app), "no icon #{icon}")
+
+    assert Look.on(Color.yellow()) == Color.black()
+    assert Look.on(Color.blue()) == Color.white()
+  end
+
   test "what is kept for after a restart" do
     item = %{id: {:ancs, make_ref(), <<1>>}, timestamp: 5, attributes: %{title: "Alice"}, actions: [], offers: [:negative]}
     call = Map.merge(item, %{id: {:ancs, make_ref(), <<2>>}, category: :incoming_call})

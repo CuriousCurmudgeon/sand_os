@@ -15,7 +15,13 @@ defmodule SandOS.UI.Icon do
   def shape(icon, size \\ 24)
   def shape(icon, _size) when is_binary(icon), do: icon
 
-  for path <- Path.wildcard(Path.join(@dir, "*.icon")) do
+  @paths Path.wildcard(Path.join(@dir, "*.icon"))
+
+  # For mix, which does not see by itself that there are new ones.
+  @doc false
+  def __mix_recompile__?, do: Path.wildcard(Path.join(@dir, "*.icon")) != @paths
+
+  for path <- @paths do
     @external_resource path
     [name, size] = path |> Path.basename(".icon") |> String.split("-")
     def shape(unquote(String.to_atom(name)), unquote(String.to_integer(size))), do: unquote(File.read!(path))

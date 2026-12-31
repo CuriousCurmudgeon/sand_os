@@ -8,6 +8,8 @@ Done with its commit and date; what we learned goes on that day's page.
 
 To see on the watch, as they come up. All of it is on `main`.
 
+- [ ] Notifications have the icon of their app, in the list and opened, and its
+      colour at the top when opened. An app not known has a bell on orange.
 - [ ] Low battery: warnings at 10 % and 5 %; at 4 % only the time, with touch
       and shake off, until it is on the charger. An alarm still rings then.
 - [ ] An alarm on chosen days rings on those only.
@@ -86,8 +88,9 @@ order: the first one is what most of the others need.
 - [ ] Canned, emoji and dictated replies.
 - [x] Notifications: when they came, clear all, closing by themselves, kept
       across reboots.
-- [ ] Notifications as stock shows them: app icons and colours, images,
-      grouping by sender.
+- [x] Notifications have the icon and colour of their app, for the apps
+      PebbleOS knows.
+- [ ] Notifications as stock shows them: images, grouping by sender.
 - [ ] Phone calls of other phones: who calls, accept, decline.
 - [ ] Hands-free calls over Bluetooth Classic, with sound on the watch, and the
       phone's contacts.

@@ -6,7 +6,7 @@ defmodule SandOS.Notify.Call do
   use SandOS.App, name: "Call", popup: 3
 
   alias SandOS.Notify
-  alias SandOS.UI.Color
+  alias SandOS.UI.{Color, Icon}
 
   @vibrate_every_ms 3000
   # Should the phone never say that it stopped.
@@ -52,10 +52,12 @@ defmodule SandOS.Notify.Call do
   def draw(call, {w, h}) do
     {who, _, _} = Notify.summary(call)
     offers = Notify.offers(call)
+    {icon, _} = Notify.Look.of(call)
 
     [
       {:fill, Color.white()},
       {:rect, 0, 0, w, 34, Color.islamic_green()},
+      Icon.draw(icon, 6, 5, Color.white()),
       {:text, 0, 2, w, Map.get(call.attributes, :app) || "Call", :gothic_24_bold, Color.white(), :center}
     ] ++
       for({{line, font}, i} <- Enum.with_index(Notify.View.wrap(who, :gothic_28_bold, w - 12)),

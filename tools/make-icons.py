@@ -19,7 +19,6 @@ from PIL import Image
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SOURCE = os.path.join(ROOT, "art", "icons")
 OUT = os.path.join(ROOT, "elixir", "sand_os", "icons")
-MODULE = os.path.join(ROOT, "elixir", "sand_os", "lib", "sand_os", "ui", "icon.ex")
 
 # For the status bar, and the weather. All others are for lists.
 SMALL, LIST, LARGE = 16, 24, 48
@@ -59,9 +58,6 @@ def main():
     for name, im in made.items():
         with open(os.path.join(OUT, name), "wb") as f:
             f.write(pack(im))
-    # Mix does not notice a new file by itself.
-    if os.path.exists(MODULE):
-        os.utime(MODULE)
     if len(sys.argv) > 1:
         cell, columns = 200, 8
         sheet = Image.new("L", (cell * columns, cell * -(-len(made) // columns)), 255)

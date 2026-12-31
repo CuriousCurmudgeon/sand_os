@@ -1,7 +1,11 @@
 defmodule SandOS.Notify.View do
-  @moduledoc "Draws one notification: who, in a header, then the app and the wrapped text."
+  @moduledoc """
+  Draws one notification: the app's icon and who, in a header of the app's
+  colour, then the app and the wrapped text.
+  """
 
-  alias SandOS.UI.Color
+  alias SandOS.Notify.Look
+  alias SandOS.UI.{Color, Icon}
 
   @top 40
   @line_h 24
@@ -9,11 +13,14 @@ defmodule SandOS.Notify.View do
   def render(item, scroll, {w, h}) do
     {title, _, _} = SandOS.Notify.summary(item)
     lines = lines(item, w)
+    {icon, color} = Look.of(item)
+    title = SandOS.UI.fit(title, :gothic_28_bold, w - 42)
 
     header = [
       {:fill, Color.white()},
-      {:rect, 0, 0, w, 36, Color.orange()},
-      {:text, 6, 2, w - 12, title, :gothic_28_bold, Color.white(), :left}
+      {:rect, 0, 0, w, 36, color},
+      Icon.draw(icon, 6, 6, Look.on(color)),
+      {:text, 36, 2, w - 42, title, :gothic_28_bold, Look.on(color), :left}
     ]
 
     {body_cmds, _} =

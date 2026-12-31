@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+<mask id="hole0"><rect width="24" height="24" fill="#fff"/><circle cx="8.9" cy="13" r="1.5" fill="#000"/><circle cx="15.1" cy="13" r="1.5" fill="#000"/><path d="M9 16.500 C10.500 17.800 13.500 17.800 15 16.500" fill="none" stroke="#000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></mask>
+<g mask="url(#hole0)"><ellipse cx="12" cy="14" rx="8" ry="6.300" fill="#000"/><circle cx="4" cy="11.5" r="2.2" fill="#000"/><circle cx="20" cy="11.5" r="2.2" fill="#000"/></g><path d="M12 8.500 L13.200 3.800 L17 4.600" fill="none" stroke="#000" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="17.5" cy="4.7" r="1.7" fill="#000"/>
+</svg>

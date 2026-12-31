@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+<mask id="hole0"><rect width="24" height="24" fill="#fff"/><path d="M9.500 13.800 L17.500 7.300" fill="none" stroke="#000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></mask>
+<g mask="url(#hole0)"><path d="M22 3 L1.800 11 L8 13.600 L10.300 21 L13.700 16.800 L19 20.700 Z" fill="#000"/></g>
+</svg>

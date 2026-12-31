@@ -6,7 +6,7 @@ defmodule SandOS.Notify.App do
   """
   use SandOS.App, name: "Notifications", icon: :bell
 
-  alias SandOS.Notify.View
+  alias SandOS.Notify.{Look, View}
   alias SandOS.UI.Menu
 
   def init(_), do: {:ok, list_state(0)}
@@ -20,7 +20,8 @@ defmodule SandOS.Notify.App do
       for i <- items do
         {title, _, _} = SandOS.Notify.summary(i)
         time = View.time(i.timestamp, now, offset)
-        {SandOS.UI.fit(title, :gothic_24_bold, w - 24 - SandOS.UI.text_width(time, :gothic_18)), time}
+        {icon, _} = Look.of(i)
+        {:icon, icon, {SandOS.UI.fit(title, :gothic_24_bold, w - 58 - SandOS.UI.text_width(time, :gothic_18)), time}}
       end
 
     clear = if items == [], do: [], else: ["Clear all"]
