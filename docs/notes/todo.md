@@ -22,8 +22,6 @@ To see on the watch, as they come up. All of it is on `main`.
       [Details](#battery-percentage)
 - [ ] The loading screen: colours, whether the sand runs smoothly, and how long
       it stays.
-- [ ] Emoji and other scripts: in a message to yourself, such as "Привет 😀👍🏽❤️ 🇨🇦",
-      in the popup, the list and the details. Do the colours look right?
 - [ ] Last of all, Erase all data: the settings are back to what they were at
       first, the phone must pair again, and SandOS stays. Then pair from the
       Bluetooth screen, which closes once the phone is paired.
