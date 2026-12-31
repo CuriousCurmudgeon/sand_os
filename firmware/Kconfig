@@ -84,11 +84,12 @@ config SANDOS_FUEL_GAUGE
 config SANDOS_IDLE_CURRENT_UA
     int "Average current of the idle watch, in microamps"
     depends on SANDOS_FUEL_GAUGE
-    default 2000
+    default 200
     help
       What the fuel gauge assumes between measurements while the battery
-      supplies little. About what a night on a desk took (docs/hardware.md);
-      PebbleOS's own firmware has 130. Lower it with the drain.
+      supplies little. What two nights took by the voltage
+      (docs/notes/todo.md, Battery percentage); PebbleOS's own firmware has
+      130.
 
 endmenu
 

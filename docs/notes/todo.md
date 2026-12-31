@@ -30,7 +30,6 @@ To see on the watch, as they come up. All of it is on `main`.
 
 - [ ] Install over Bluetooth from our own firmware, without going through the
       recovery firmware first.
-- [ ] Lower `CONFIG_SANDOS_IDLE_CURRENT_UA`, now that the drain is fixed.
 
 ## Later
 
@@ -225,6 +224,13 @@ deep sleep only about 92 % of that time.
 ### Battery percentage
 
 It no longer jumps when the charger is connected.
+
+- The gauge assumes 200 µA for the idle watch (`CONFIG_SANDOS_IDLE_CURRENT_UA`).
+  It was 2000, from before the drain was fixed. Two nights took 12 mV in 10 h
+  42 min and 10 mV in 10 h 10 min: at some 0.1 % per mV (162 mV were 16 % with
+  the fault) and 188 mAh, 0.21 and 0.18 mA. The voltage is read in steps of 4 or
+  5 mV, so this is good to about 0.1 mA. The 3 % the gauge showed each time was
+  with the old value.
 
 - The charger's readings look somewhat high: 4389 mV against a 4350 mV limit,
   and about 220 mA against 190 mA. Measurement error is a guess.
