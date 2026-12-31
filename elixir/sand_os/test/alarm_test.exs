@@ -15,6 +15,18 @@ defmodule SandOS.AlarmTest do
     refute Alarm.due?(alarm(:daily, false), at(7, 29), at(7, 30))
   end
 
+  test "one whose time came during a restart still rings, but not one that did, nor long after" do
+    due? = fn seen, now -> Alarm.due?(alarm(:daily), Alarm.from_start(seen, now), now) end
+    assert due?.(at(6, 0), at(7, 30))
+    assert due?.(at(6, 0), at(7, 32))
+    assert due?.(at(6, 0), at(7, 44))
+    refute due?.(at(6, 0), at(7, 45))
+    refute due?.(at(7, 30), at(7, 32))
+    refute due?.(nil, at(7, 32))
+    assert due?.(nil, at(7, 30))
+    refute due?.(at(9, 0), at(7, 32))
+  end
+
   test "on its days" do
     for {days, rings} <- [once: 1..7, daily: 1..7, weekdays: [1, 4, 5, 6, 7], weekends: [2, 3]], day <- 1..7 do
       assert Alarm.due?(alarm(days), at(day, 7, 29), at(day, 7, 30)) == day in rings
@@ -71,5 +83,21 @@ defmodule SandOS.AlarmTest do
     assert for(days <- [:once, :daily, :weekdays, :weekends, [1, 3]], do: Alarm.App.ring(days)) == [0, 1, 2, 3, 4]
     # Choosing days starts from those it has.
     for days <- [:once, :daily, :weekdays, :weekends, [1, 3]], do: assert(Alarm.days(Alarm.App.chosen(days)) == days)
+  end
+end
+
+defmodule SandOS.StorageTest do
+  use ExUnit.Case
+
+  alias SandOS.Storage
+
+  test "what is damaged counts as not there" do
+    assert Storage.load("f", []) == []
+    :ok = Storage.save("f", [1, 2])
+    assert Storage.load("f", []) == [1, 2]
+    :sandos_storage.write_file("f", <<131, 104, 2, 97>>)
+    assert Storage.load("f", []) == []
+    :sandos_storage.put(:erlang.term_to_binary(:key), "")
+    assert Storage.get(:key, :default) == :default
   end
 end

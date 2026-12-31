@@ -58,7 +58,8 @@ defmodule SandOS.Ancs do
   What to do with a notification, posted at `date`: `:alert`, `:quiet` (list
   it) or `:known` (it is news only to a watch that has it already, under the
   uid of an earlier connection). `lost` is when the last connection ended,
-  `nil` for the first since the watch started. All in seconds.
+  `nil` if there was none; after a restart it is what `lost_before/1` says. All
+  in seconds.
   """
   def verdict(%{event: :modified}, _date, _lost, _now), do: :known
   def verdict(%{pre_existing: false, silent: silent}, _, _, _), do: if(silent, do: :quiet, else: :alert)
@@ -67,6 +68,13 @@ defmodule SandOS.Ancs do
 
   def verdict(%{silent: silent}, date, _lost, now),
     do: if(silent or now - date > @alert_max_age_s, do: :quiet, else: :alert)
+
+  @doc """
+  When the last connection ended, as far as is known after a restart: right
+  after the newest notification it brought. That one is not news, a later one is.
+  """
+  def lost_before(nil), do: nil
+  def lost_before(newest), do: newest + @slack_s + 1
 
   @doc "Adds an event to the queue. Full, it loses the oldest; one that waits already stays."
   def enqueue(queue, event) do
@@ -88,7 +96,7 @@ defmodule SandOS.Ancs do
        # Part of the ids given to SandOS.Notify, as uids start over.
        session: nil,
        listening: false,
-       lost: nil,
+       lost: lost_before(SandOS.Notify.newest()),
        queue: [],
        # {uid, action}: these go first.
        actions: [],

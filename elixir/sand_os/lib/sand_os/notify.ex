@@ -9,17 +9,17 @@ defmodule SandOS.Notify do
   `:subtitle`, `:body`, `:app`, ...) and `:actions`; `:icon`, `:color` and
   `:vibe` if the user chose them for its app (`SandOS.Notify.Prefs`).
 
-  They are kept in flash, for after a restart.
+  They are kept in flash, for after a restart. So is the time of the newest one
+  an iPhone told of, by which `SandOS.Ancs` knows what came in the meantime.
 
   `subscribe/0` gets `{:sandos_notify, :removed, id}` and
   `{:sandos_notify, :changed, id, item}`, whose item may have a new id.
   """
   use GenServer
 
-  @compile {:no_warn_undefined, :sandos_storage}
-
   @max 20
   @file_name "sandos-notify"
+  @newest {:notify, :newest}
   # Several in a row are one write.
   @write_after_ms 5000
 
@@ -51,10 +51,21 @@ defmodule SandOS.Notify do
   @doc "Whether the phone is ringing."
   def call?(item), do: Map.get(item, :category) == :incoming_call
 
+  @doc "When the newest notification of an iPhone was posted, listed still or not. In UTC seconds, or nil."
+  def newest, do: SandOS.Storage.get(@newest)
+
   def subscribe, do: GenServer.call(__MODULE__, {:subscribe, self()})
 
   @impl true
-  def init(_), do: {:ok, %{items: load(), subs: SandOS.Keep.pids({:notify, :subs}), write: nil}}
+  def init(_) do
+    {:ok,
+     %{
+       items: SandOS.Storage.load(@file_name, []),
+       newest: newest(),
+       subs: SandOS.Keep.pids({:notify, :subs}),
+       write: nil
+     }}
+  end
 
   @impl true
   def handle_call({:insert, item, how}, _from, state) do
@@ -90,7 +101,7 @@ defmodule SandOS.Notify do
         :ok
     end
 
-    {:reply, :ok, changed(state, items)}
+    {:reply, :ok, state |> seen(item) |> changed(items)}
   end
 
   def handle_call({:delete, id}, _from, state) do
@@ -107,6 +118,11 @@ defmodule SandOS.Notify do
     {:reply, :ok, changed(state, [])}
   end
 
+  def handle_call(:write_now, _from, state) do
+    if state.write, do: :erlang.cancel_timer(state.write)
+    {:reply, :ok, if(state.write, do: write(state), else: state)}
+  end
+
   def handle_call(:list, _from, state), do: {:reply, state.items, state}
 
   def handle_call({:get, id}, _from, state),
@@ -121,16 +137,25 @@ defmodule SandOS.Notify do
   def handle_info({:DOWN, _, :process, pid, _}, state),
     do: {:noreply, put_subs(state, List.delete(state.subs, pid))}
 
-  def handle_info(:write, state) do
-    case :sandos_storage.write_file(@file_name, :erlang.term_to_binary({1, to_keep(state.items)})) do
-      :ok -> :ok
-      {:error, errno} -> IO.puts("sandos: cannot keep the notifications (#{errno})")
-    end
+  def handle_info(:write, state), do: {:noreply, write(state)}
+  def handle_info(_, state), do: {:noreply, state}
 
-    {:noreply, %{state | write: nil}}
+  defp write(state) do
+    SandOS.Storage.save(@file_name, to_keep(state.items))
+    if state.newest != newest(), do: SandOS.Storage.put(@newest, state.newest)
+    %{state | write: nil}
   end
 
-  def handle_info(_, state), do: {:noreply, state}
+  defp seen(state, item) do
+    case newer(state.newest, item, :erlang.system_time(:second)) do
+      newest when newest == state.newest -> state
+      newest -> write_later(%{state | newest: newest})
+    end
+  end
+
+  @doc "The time of the newest, with this notification. Not one ahead of the clock: what comes until then would count as seen."
+  def newer(newest, %{id: {:ancs, _, _}, timestamp: time}, now), do: max(newest || 0, min(time, now))
+  def newer(newest, _item, _now), do: newest
 
   defp put_subs(state, subs) do
     SandOS.Keep.put({:notify, :subs}, subs)
@@ -139,17 +164,10 @@ defmodule SandOS.Notify do
 
   defp changed(%{items: items} = state, items), do: state
 
-  defp changed(state, items),
-    do: %{state | items: items, write: state.write || :erlang.send_after(@write_after_ms, self(), :write)}
+  defp changed(state, items), do: write_later(%{state | items: items})
 
-  defp load do
-    with {:ok, bin} <- :sandos_storage.read_file(@file_name),
-         {1, items} <- :erlang.binary_to_term(bin) do
-      items
-    else
-      _ -> []
-    end
-  end
+  defp write_later(state),
+    do: %{state | write: state.write || :erlang.send_after(@write_after_ms, self(), :write)}
 
   @doc """
   What of the notifications is worth keeping: a call is over by then, and the

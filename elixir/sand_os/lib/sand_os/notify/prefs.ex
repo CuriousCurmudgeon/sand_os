@@ -21,8 +21,6 @@ defmodule SandOS.Notify.Prefs do
 
   import Bitwise
 
-  @compile {:no_warn_undefined, :sandos_storage}
-
   @file_name "sandos-app-prefs"
   @max 300
   # The phone sends all of them in a row, and does not again what we took.
@@ -39,7 +37,7 @@ defmodule SandOS.Notify.Prefs do
   def clear, do: GenServer.call(__MODULE__, :clear)
 
   @impl true
-  def init(_), do: {:ok, %{apps: load(), write: nil}}
+  def init(_), do: {:ok, %{apps: SandOS.Storage.load(@file_name, %{}), write: nil}}
 
   @impl true
   def handle_call({:of, id}, _from, state), do: {:reply, Map.get(state.apps, id), state}
@@ -56,31 +54,26 @@ defmodule SandOS.Notify.Prefs do
   def handle_call({:delete, id}, _from, state), do: {:reply, :ok, changed(state, Map.delete(state.apps, id))}
   def handle_call(:clear, _from, state), do: {:reply, :ok, changed(state, %{})}
 
-  @impl true
-  def handle_info(:write, state) do
-    case :sandos_storage.write_file(@file_name, :erlang.term_to_binary({1, state.apps})) do
-      :ok -> IO.puts("sandos: settings of #{map_size(state.apps)} apps kept")
-      {:error, errno} -> IO.puts("sandos: cannot keep the settings of apps (#{errno})")
-    end
-
-    {:noreply, %{state | write: nil}}
+  def handle_call(:write_now, _from, state) do
+    if state.write, do: :erlang.cancel_timer(state.write)
+    {:reply, :ok, if(state.write, do: write(state), else: state)}
   end
 
+  @impl true
+  def handle_info(:write, state), do: {:noreply, write(state)}
   def handle_info(_, state), do: {:noreply, state}
+
+  defp write(state) do
+    if SandOS.Storage.save(@file_name, state.apps) == :ok,
+      do: IO.puts("sandos: settings of #{map_size(state.apps)} apps kept")
+
+    %{state | write: nil}
+  end
 
   defp changed(%{apps: apps} = state, apps), do: state
 
   defp changed(state, apps),
     do: %{state | apps: apps, write: state.write || :erlang.send_after(@write_after_ms, self(), :write)}
-
-  defp load do
-    with {:ok, bin} <- :sandos_storage.read_file(@file_name),
-         {1, apps} <- :erlang.binary_to_term(bin) do
-      apps
-    else
-      _ -> %{}
-    end
-  end
 
   # ---- Pure -----------------------------------------------------------------
 

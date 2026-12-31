@@ -68,15 +68,14 @@ defmodule SandOS.Power.Menu do
     for name <- SandOS.Installer.installed(), do: SandOS.Installer.uninstall(name)
   end
 
-  def handle_info({:go, :shut_down}, _), do: :sandos_sys.power_off()
+  def handle_info({:go, :shut_down}, _), do: SandOS.Restart.power_off()
 
-  def handle_info({:go, action}, _) do
-    # Last, so that nothing that still runs writes to it again.
-    if action == :erase do
-      for key <- SandOS.Storage.keys(), do: SandOS.Storage.delete(key)
-      for file <- @files, do: :sandos_storage.delete_file(file)
-    end
+  def handle_info({:go, :restart}, _), do: SandOS.Restart.restart()
 
+  # Last, and then at once, so that nothing that still runs writes to it again.
+  def handle_info({:go, :erase}, _) do
+    for key <- SandOS.Storage.keys(), do: SandOS.Storage.delete(key)
+    for file <- @files, do: :sandos_storage.delete_file(file)
     :sandos_sys.reboot(:normal)
   end
 

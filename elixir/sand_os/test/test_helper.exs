@@ -37,9 +37,21 @@ defmodule :sandos_display do
   defp update(fun), do: Agent.get_and_update(:persistent_term.get(:fake_display), fun)
 end
 
-# Flash with nothing on it.
+# Flash of whoever calls it, empty at first.
 defmodule :sandos_storage do
-  def get(_key), do: :undefined
+  def get(key), do: Process.get({:flash, key}, :undefined)
+
+  def put(key, value) do
+    Process.put({:flash, key}, {:ok, value})
+    :ok
+  end
+
+  def read_file(name), do: Process.get({:file, name}, {:error, -2})
+
+  def write_file(name, data) do
+    Process.put({:file, name}, {:ok, data})
+    :ok
+  end
 end
 
 # The backlight and the light sensor, for whoever calls it.

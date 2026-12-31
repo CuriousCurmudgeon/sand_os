@@ -8,11 +8,8 @@ defmodule SandOS.Timeline.Reminder do
 
   def init(_) do
     {_, now, offset} = Timeline.pins()
-    {:ok, next(%{now: now, offset: offset, item: nil, scroll: 0})}
+    {:ok, %{now: now, offset: offset, item: Timeline.due(), scroll: 0}}
   end
-
-  # Of several at once, one after the other.
-  defp next(s), do: %{s | item: Timeline.due(), scroll: 0}
 
   def handle_back(s), do: closed(s) |> back()
   defp back({:close, _}), do: :close
@@ -31,8 +28,10 @@ defmodule SandOS.Timeline.Reminder do
   def handle_input({:scroll, dir}, s) when dir == :down, do: handle_input({:button, :down, :pressed}, s)
   def handle_input(_, s), do: {:ok, s}
 
+  # Of several, one after the other.
   defp closed(s) do
-    s = next(s)
+    if s.item, do: Timeline.done(s.item)
+    s = %{s | item: Timeline.due(), scroll: 0}
     if s.item, do: {:ok, s}, else: {:close, s}
   end
 

@@ -194,7 +194,7 @@ defmodule SandOS.Phone do
   def handle_info({:update_timeout, timer}, %{update_timer: {timer, _}} = state),
     do: {:noreply, stop_update(state, :timeout)}
 
-  def handle_info(:update_restart, _), do: :sandos_sys.reboot(:normal)
+  def handle_info(:update_restart, _), do: SandOS.Restart.restart()
 
   def handle_info({:DOWN, _, :process, pid, _}, %{screenshot: pid} = state),
     do: {:noreply, %{state | screenshot: nil}}
@@ -470,8 +470,8 @@ defmodule SandOS.Phone do
 
   # The phone app reboots the watch into the recovery firmware (PRF) to
   # install a firmware, so this is how a stock firmware gets back on.
-  defp handle_message({:reset, :reset}), do: :sandos_sys.reboot(:normal)
-  defp handle_message({:reset, :prf}), do: :sandos_sys.reboot(:recovery)
+  defp handle_message({:reset, :reset}), do: SandOS.Restart.restart()
+  defp handle_message({:reset, :prf}), do: SandOS.Restart.restart(:recovery)
   defp handle_message({:reset, kind}), do: IO.puts("sandos: phone asked for #{inspect(kind)}, ignored")
   defp handle_message(:update_status_request), do: reply(:update_status)
   defp handle_message({:system_message, type}), do: IO.puts("sandos: system message #{type}")

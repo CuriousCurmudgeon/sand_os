@@ -22,6 +22,10 @@ To see on the watch, as they come up. All of it is on `main`.
       [Details](#battery-percentage)
 - [ ] The loading screen: colours, whether the sand runs smoothly, and how long
       it stays.
+- [ ] Restarts: an alarm set for the next minute, and Restart (Power app) so that
+      the watch is down when it is due: it rings once the watch is back. A
+      message sent while the watch is off is in Notifications after it is on
+      and connected again.
 - [ ] Last of all, Erase all data: the settings are back to what they were at
       first, the phone must pair again, and SandOS stays. Then pair from the
       Bluetooth screen, which closes once the phone is paired.
@@ -61,7 +65,9 @@ order: the first one is what most of the others need.
 - [x] Popups that queue by priority and return to what was open.
 - [ ] Wake up at a set time for alarms, reminders and apps, also after a
       reboot.
-- [ ] Keep more data in flash: notifications, pins, alarms.
+- [x] Notifications, pins, reminders and alarms outlast a restart. After a crash
+      of the firmware, what came in the last 2 seconds (notifications: 5) is
+      lost; the phone does not send a pin again.
 - [ ] The rest of BlobDB: we take notifications, pins, reminders, weather
       and the settings of an iPhone's apps. Also apps, preferences, contacts,
       app glances and settings; and all of BlobDB2, by which the watch sends

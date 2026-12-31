@@ -10,11 +10,13 @@ defmodule SandOS.Alarm do
 
   It vibrates until answered, for at most 5 minutes; then it snoozes by
   itself, three times. A ringing or snoozed alarm is kept in flash too, so
-  that it also rings after a reboot in between.
+  that it also rings after a reboot in between. One whose time came while the
+  watch restarted rings late, by up to a quarter of an hour.
   """
   use GenServer
 
   @max 10
+  @seen {:alarm, :seen}
   @snooze_min 10
   @ring_ms 5 * 60_000
   @vibrate_every_ms 3000
@@ -23,6 +25,8 @@ defmodule SandOS.Alarm do
   # When the clock jumps ahead (time zone, summer time) alarms in the gap
   # still ring, unless it is longer than this: then the clock was just wrong.
   @catch_up_min 60
+  # How late an alarm still rings after a start.
+  @missed_min 15
   # Give the watchface time to come up after a boot.
   @first_look_ms 3000
 
@@ -82,6 +86,13 @@ defmodule SandOS.Alarm do
   def from(last, now) when now - last > @catch_up_min, do: now - 1
   def from(last, now) when now < last, do: now
   def from(last, _now), do: last
+
+  @doc """
+  Where to look from after a start at minute `now`, when the alarms were last
+  changed or rang at `seen`: those before that are done with.
+  """
+  def from_start(seen, now) when seen == nil or seen > now, do: now - 1
+  def from_start(seen, now), do: max(seen, now - @missed_min)
 
   # Server
 
@@ -148,7 +159,7 @@ defmodule SandOS.Alarm do
   def handle_info(:first_look, state) do
     now = now()
     # Rang when the watch went down: go on.
-    {:noreply, look(%{state | last: now - 1}, now)}
+    {:noreply, look(%{state | last: from_start(SandOS.Storage.get(@seen), now)}, now)}
   end
 
   def handle_info(:vibrate, %{ringing: true} = state) do
@@ -221,11 +232,13 @@ defmodule SandOS.Alarm do
 
   defp keep_alarms(state, alarms) do
     SandOS.Storage.put({:alarm, :list}, alarms)
+    SandOS.Storage.put(@seen, now())
     %{state | alarms: alarms}
   end
 
   defp keep_pending(state, pending) do
     if pending, do: SandOS.Storage.put({:alarm, :pending}, pending), else: SandOS.Storage.delete({:alarm, :pending})
+    SandOS.Storage.put(@seen, now())
     %{state | pending: pending}
   end
 

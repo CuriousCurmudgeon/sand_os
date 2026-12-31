@@ -276,6 +276,7 @@ says.
 | `tools/pt2/check-timeouts.py` | The flashing tools give up, saying why, when the phone or the watch does not answer |
 | `tools/fallback-check.py` | A build that keeps crashing makes way for the one in the other slot, but only for one that can start and has not given up itself; crashes far apart don't add up |
 | `tools/text-check.sh` | Which characters there are, that what cannot be seen takes no room, and that cutting and wrapping leave emoji whole; leaves pictures (`elixir/examples/text_check`) |
+| `tools/keep-check.sh` | Pins, notifications, reminders and an alarm outlast restarts, and damaged data in flash does not keep the watch from starting (`elixir/examples/keep_check`) |
 | `tools/crash-check.sh` | Crashes an app, also by its memory limit, and then the firmware in three ways: each must be in the crash log after the reboot, without values, and its addresses lead to the code (`elixir/examples/crash_check`) |
 | `tools/restart-check.sh` | Kills each service in turn with an app open: the app, buttons, ticks and drawing must go on (`elixir/examples/restart_check`) |
 | `tools/reset-keys-check.sh` | The reset keys: Back+Select held 3 s does nothing, 6 s reboots, with Up into recovery (held from inside with `sandos_debug:button/2`) |

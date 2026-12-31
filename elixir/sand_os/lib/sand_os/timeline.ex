@@ -15,8 +15,6 @@ defmodule SandOS.Timeline do
   """
   use GenServer
 
-  @compile {:no_warn_undefined, :sandos_storage}
-
   @file_name "sandos-timeline"
   # About 20 KB, twice that when all have long descriptions, in memory and, while
   # it is written, once more.
@@ -43,8 +41,9 @@ defmodule SandOS.Timeline do
   @doc "The pins by time, with the local time now: `{pins, now_s, offset_s}`."
   def pins, do: GenServer.call(__MODULE__, :pins)
 
-  @doc "The reminder that is due, or nil."
+  @doc "The reminder that is due, or nil. It stays so until `done/1`, also over a restart."
   def due, do: GenServer.call(__MODULE__, :due)
+  def done(reminder), do: GenServer.call(__MODULE__, {:done, reminder.id})
   def snooze(reminder), do: GenServer.cast(__MODULE__, {:snooze, reminder})
 
   # Pure helpers
@@ -129,7 +128,7 @@ defmodule SandOS.Timeline do
   @impl true
   def init(_) do
     :ok = SandOS.Time.subscribe(:minute)
-    {:ok, %{items: load(), due: [], write: nil}}
+    {:ok, %{items: SandOS.Storage.load(@file_name, []), due: [], write: nil}}
   end
 
   @impl true
@@ -162,8 +161,15 @@ defmodule SandOS.Timeline do
     {:reply, {pins, now, offset}, state}
   end
 
-  def handle_call(:due, _from, %{due: []} = state), do: {:reply, nil, state}
-  def handle_call(:due, _from, %{due: [reminder | rest]} = state), do: {:reply, reminder, %{state | due: rest}}
+  def handle_call(:due, _from, state), do: {:reply, List.first(state.due), state}
+
+  def handle_call({:done, id}, _from, state),
+    do: {:reply, :ok, changed(%{state | due: without(state.due, :reminder, id)}, state.items)}
+
+  def handle_call(:write_now, _from, state) do
+    if state.write, do: :erlang.cancel_timer(state.write)
+    {:reply, :ok, if(state.write, do: write(state), else: state)}
+  end
 
   @impl true
   def handle_cast({:snooze, reminder}, state) do
@@ -182,20 +188,20 @@ defmodule SandOS.Timeline do
 
       {due, items} ->
         if due != [], do: show()
-        {:noreply, changed(%{state | due: due}, items)}
+        # Earlier ones may not be answered yet.
+        {waiting, _} = split_due(state.due, now, offset)
+        {:noreply, changed(%{state | due: waiting ++ due}, items)}
     end
   end
 
-  def handle_info(:write, state) do
-    case :sandos_storage.write_file(@file_name, :erlang.term_to_binary({1, state.items})) do
-      :ok -> :ok
-      {:error, errno} -> IO.puts("sandos: cannot keep the timeline (#{errno})")
-    end
-
-    {:noreply, %{state | write: nil}}
-  end
-
+  def handle_info(:write, state), do: {:noreply, write(state)}
   def handle_info(_, state), do: {:noreply, state}
+
+  # With the reminders not answered yet: after a restart they are due again.
+  defp write(state) do
+    SandOS.Storage.save(@file_name, state.due ++ state.items)
+    %{state | write: nil}
+  end
 
   defp show do
     IO.puts("sandos: reminder")
@@ -210,15 +216,6 @@ defmodule SandOS.Timeline do
   defp changed(state, items) do
     write = state.write || :erlang.send_after(@write_after_ms, self(), :write)
     %{state | items: items, write: write}
-  end
-
-  defp load do
-    with {:ok, bin} <- :sandos_storage.read_file(@file_name),
-         {1, items} <- :erlang.binary_to_term(bin) do
-      items
-    else
-      _ -> []
-    end
   end
 
   defp without(items, kind, id), do: Enum.reject(items, &(&1.kind == kind and &1.id == id))

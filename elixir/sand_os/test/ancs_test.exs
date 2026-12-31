@@ -62,6 +62,24 @@ defmodule SandOS.AncsTest do
     assert Ancs.verdict(old, 950, 900, 2000) == :quiet
   end
 
+  test "after a restart, what came later than the newest it had is news" do
+    old = %{event: :added, pre_existing: true, silent: false}
+    lost = Ancs.lost_before(1000)
+    assert Ancs.verdict(old, 990, lost, 1100) == :known
+    assert Ancs.verdict(old, 1000, lost, 1100) == :known
+    assert Ancs.verdict(old, 1001, lost, 1100) == :alert
+    assert Ancs.verdict(old, 1001, lost, 9000) == :quiet
+    assert Ancs.lost_before(nil) == nil
+  end
+
+  test "the newest is an iPhone's, and not ahead of the clock" do
+    item = %{id: {:ancs, make_ref(), <<1::32>>}, timestamp: 1000}
+    assert SandOS.Notify.newer(nil, item, 2000) == 1000
+    assert SandOS.Notify.newer(1500, item, 2000) == 1500
+    assert SandOS.Notify.newer(500, item, 900) == 900
+    assert SandOS.Notify.newer(500, %{item | id: :ancs_denied}, 2000) == 500
+  end
+
   test "the queue is bounded, keeps the newest, and has each once" do
     queue = Enum.reduce(1..20, [], fn n, q -> Ancs.enqueue(q, %{uid: <<n::32>>}) end)
     assert length(queue) == 16
