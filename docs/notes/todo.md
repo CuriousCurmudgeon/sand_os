@@ -8,11 +8,6 @@ Done with its commit and date; what we learned goes on that day's page.
 
 To see on the watch, as they come up. All of it is on `main`.
 
-- [ ] Notifications have the icon of their app, in the list and opened, and its
-      colour at the top when opened. An app not known has a bell on orange.
-- [ ] Only the apps allowed in the Pebble app send notifications, also after a
-      restart. A new app shows up in the Pebble app's list, and what was chosen
-      there for the others stays as it was.
 - [ ] Low battery: warnings at 10 % and 5 %; at 4 % only the time, with touch
       and shake off, until it is on the charger. An alarm still rings then.
 - [ ] An alarm on chosen days rings on those only.
