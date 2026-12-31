@@ -45,7 +45,16 @@ defmodule SandOS.Phone.Codec do
 
   def decode(@system_version, <<0>>), do: :version_request
 
-  def decode(@system_message, <<type, _::binary>>), do: {:system_message, type}
+  # A firmware from the phone, see SandOS.Phone.Update. The sizes are
+  # little-endian: what an earlier try brought, and what comes now.
+  def decode(@system_message, <<_, 0x01, done::little-32, left::little-32, _::binary>>),
+    do: {:update_start, done, left}
+
+  def decode(@system_message, <<_, 0x01, _::binary>>), do: {:update_start, 0, 0}
+  def decode(@system_message, <<_, 0x02, _::binary>>), do: :update_complete
+  def decode(@system_message, <<_, 0x03, _::binary>>), do: :update_failed
+  def decode(@system_message, <<_, 0x0B, _::binary>>), do: :update_status_request
+  def decode(@system_message, <<_, type, _::binary>>), do: {:system_message, type}
 
   # The factory registry: only the colour of the case is ever asked for.
   def decode(@factory_registry, <<0, 9, "mfg_color", _::binary>>), do: :color_request
@@ -69,10 +78,18 @@ defmodule SandOS.Phone.Codec do
   # What the phone answers to what the watch wrote.
   def decode(@blob_db_2, <<0x88, token::little-16, status>>), do: {:blob_written, token, status}
 
-  # Put Bytes. Object types: 5 app executable, 6 file, ...; bit 7 set means
-  # the init carries an app install id instead of a bank and a filename.
+  # Put Bytes. Object types: 1 firmware, 2 recovery firmware, 3 system
+  # resources, 5 app executable, 6 file, ...; bit 7 set means the init carries
+  # an app install id instead of a bank and a filename.
   def decode(@put_bytes, <<1, size::32, type, app_id::32>>) when type >= 0x80,
     do: {:put_init, size, type - 0x80, {:app_id, app_id}}
+
+  # Going on where an earlier try stopped.
+  def decode(@put_bytes, <<1, size::32, type, _bank, 0xBE4354EF::32, offset::32>>) when type in 1..3,
+    do: {:put_init, size, type, {:offset, offset}}
+
+  def decode(@put_bytes, <<1, size::32, type, _::binary>>) when type in 1..3,
+    do: {:put_init, size, type, {:offset, 0}}
 
   def decode(@put_bytes, <<1, size::32, type, _bank, name::binary>>),
     do: {:put_init, size, type, {:filename, cstring(name)}}
@@ -100,6 +117,14 @@ defmodule SandOS.Phone.Codec do
 
   def encode({:pong, cookie}), do: {@ping, <<1, cookie::32>>}
   def encode({:time, local}), do: {@clock, <<1, local::32>>}
+  def encode({:update_started, answer}) do
+    code = Map.fetch!(%{started: 1, cancelled: 2}, answer)
+    {@system_message, <<0, 0x0A, code>>}
+  end
+
+  # What an interrupted update left: we start over, so nothing.
+  def encode(:update_status), do: {@system_message, <<0, 0x0C, 0::16, 0::128>>}
+
   def encode({:color, color}), do: {@factory_registry, <<1, 4, color::32>>}
   def encode(:registry_error), do: {@factory_registry, <<0xFF>>}
   def encode({:version_response, info}), do: {@system_version, version_response(info)}

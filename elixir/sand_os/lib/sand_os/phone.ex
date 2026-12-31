@@ -8,7 +8,8 @@ defmodule SandOS.Phone do
   notifications (`SandOS.Notify`), pins and reminders (`SandOS.Timeline`),
   the weather (`SandOS.Weather`), what the user chose for each app
   (`SandOS.Notify.Prefs`), screenshots (`SandOS.Phone.Screenshot`) and
-  Put Bytes for app packs (`SandOS.Installer`). `connected?/0` says whether the phone's session is
+  Put Bytes for app packs (`SandOS.Installer`) and firmware
+  (`SandOS.Phone.Update`). `connected?/0` says whether the phone's session is
   open; `subscribe/0` gets `{:sandos_phone, :connected | :disconnected}`.
 
   AppMessage (`SandOS.Phone.AppMessage`): an app calls `app_subscribe/1` with
@@ -20,6 +21,7 @@ defmodule SandOS.Phone do
 
   alias SandOS.Phone.AppMessage
   alias SandOS.Phone.Codec
+  alias SandOS.Phone.Update
 
   # App run state: tells the phone which app runs, for PebbleKit JS.
   @app_run_state 0x0034
@@ -36,6 +38,13 @@ defmodule SandOS.Phone do
   # The phone app sends the weather only to a watch with the weather app.
   @capabilities [:weather_app]
 
+  # The phone says nothing for this long: the update is over. Stock's times.
+  @update_timeout_ms 40_000
+  # For the screen to show that it is done.
+  @restart_after_ms 2000
+  # A firmware's chunks are garbage of 2 KB each, which the VM does not count.
+  @collect_every 8
+
   def start_link(_), do: GenServer.start_link(__MODULE__, [], name: __MODULE__)
 
   def connected?, do: GenServer.call(__MODULE__, :connected?)
@@ -46,6 +55,12 @@ defmodule SandOS.Phone do
   @doc "An iPhone's app sent a notification. The Pebble app lists it then, for the user to choose."
   def app_seen(app_id, name), do: GenServer.cast(__MODULE__, {:app_seen, app_id, name})
   def app_started(uuid), do: GenServer.cast(__MODULE__, {:app_started, uuid})
+
+  @doc """
+  How far the update is, in percent, or `:restarting` or `:failed`; then the
+  caller gets `{:sandos_update, status}` on each change.
+  """
+  def update_subscribe, do: GenServer.call(__MODULE__, {:update_subscribe, self()})
 
   @impl true
   def init(_) do
@@ -64,7 +79,12 @@ defmodule SandOS.Phone do
        running: running,
        # Of an iPhone's, told of on this connection.
        seen: [],
-       screenshot: nil
+       screenshot: nil,
+       # A firmware on its way: SandOS.Phone.Update's.
+       update: nil,
+       update_timer: nil,
+       update_screen: nil,
+       chunks: 0
      }}
   end
 
@@ -80,6 +100,9 @@ defmodule SandOS.Phone do
     Process.monitor(pid)
     {:reply, :ok, keep(%{state | apps: Map.put(state.apps, uuid, pid)})}
   end
+
+  def handle_call({:update_subscribe, pid}, _from, state),
+    do: {:reply, update_status(state.update), %{state | update_screen: pid}}
 
   @impl true
   def handle_cast({:app_send, uuid, dict}, state) do
@@ -142,13 +165,17 @@ defmodule SandOS.Phone do
     IO.puts("sandos: phone #{if connected, do: "connected", else: "disconnected"}")
     note = if connected, do: :connected, else: :disconnected
     for pid <- state.subs, do: send(pid, {:sandos_phone, note})
-    {:noreply, %{state | connected: connected, seen: []}}
+    state = %{state | connected: connected, seen: []}
+    {:noreply, if(connected, do: state, else: stop_update(state, :disconnected))}
   end
 
   def handle_info({:sandos_pp, endpoint, payload}, state) do
     msg = Codec.decode(endpoint, payload)
 
     cond do
+      update?(msg, state) ->
+        {:noreply, update(msg, state)}
+
       put_bytes?(msg) ->
         {:noreply, put_bytes(msg, state)}
 
@@ -160,6 +187,14 @@ defmodule SandOS.Phone do
         {:noreply, state}
     end
   end
+
+  def handle_info({:sandos_fw, _} = msg, %{update: update} = state) when update != nil,
+    do: {:noreply, step_update(msg, state)}
+
+  def handle_info({:update_timeout, timer}, %{update_timer: {timer, _}} = state),
+    do: {:noreply, stop_update(state, :timeout)}
+
+  def handle_info(:update_restart, _), do: :sandos_sys.reboot(:normal)
 
   def handle_info({:DOWN, _, :process, pid, _}, %{screenshot: pid} = state),
     do: {:noreply, %{state | screenshot: nil}}
@@ -188,6 +223,92 @@ defmodule SandOS.Phone do
   defp screenshot(state) do
     reply({:screenshot_error, :busy})
     state
+  end
+
+  defp update?({:update_start, _, _}, _), do: true
+  defp update?(:update_status_request, _), do: false
+  defp update?(msg, state) when msg in [:update_complete, :update_failed], do: state.update != nil
+  defp update?(msg, state), do: put_bytes?(msg) and Update.takes?(msg, state.update)
+
+  defp update({:update_start, done, left}, state) do
+    state = stop_update(state, :started_over)
+
+    if SandOS.Keep.get(:low_power, false) do
+      reply({:update_started, :cancelled})
+      state
+    else
+      IO.puts("sandos: update from the phone, #{left} bytes")
+      :sandos_pp.fast(600)
+      SandOS.Power.light_on()
+      state = watch_update(%{state | update: Update.new(done + left), update_screen: nil})
+      SandOS.Apps.open_async(SandOS.Phone.UpdateScreen)
+      reply({:update_started, :started})
+      state
+    end
+  end
+
+  # A firmware, but the phone did not say that an update starts.
+  defp update({:put_init, _, _, _}, %{update: nil} = state) do
+    reply({:put_response, :nack, 0})
+    state
+  end
+
+  defp update(msg, state), do: step_update(msg, state)
+
+  defp step_update(msg, %{update: before} = state) do
+    {response, update} = Update.step(msg, before)
+    if response, do: reply(response)
+    state = after_update(%{state | update: update}, update_status(before))
+    if rem(state.chunks, @collect_every) == 0, do: :erlang.garbage_collect()
+    %{state | chunks: state.chunks + 1}
+  end
+
+  defp stop_update(%{update: %{status: :receiving}} = state, reason) do
+    {_, update} = Update.stop(state.update, reason)
+    after_update(%{state | update: update}, nil)
+  end
+
+  defp stop_update(state, _), do: state
+
+  defp after_update(state, before) do
+    status = update_status(state.update)
+    if status != before and state.update_screen, do: send(state.update_screen, {:sandos_update, status})
+
+    case status do
+      :failed ->
+        :sandos_pp.fast(0)
+        # A screen that is still opening asks, and hears the same.
+        %{unwatch_update(state) | update: nil, update_screen: nil}
+
+      :restarting ->
+        if before != :restarting do
+          IO.puts("sandos: update complete")
+          :erlang.send_after(@restart_after_ms, self(), :update_restart)
+        end
+
+        unwatch_update(state)
+
+      _ ->
+        watch_update(state)
+    end
+  end
+
+  # Without an update there is nothing to wait for.
+  defp update_status(nil), do: :failed
+  defp update_status(%{status: :receiving} = update), do: Update.percent(update)
+  defp update_status(%{status: status}), do: status
+
+  defp watch_update(state) do
+    state = unwatch_update(state)
+    id = make_ref()
+    %{state | update_timer: {id, :erlang.send_after(@update_timeout_ms, self(), {:update_timeout, id})}}
+  end
+
+  defp unwatch_update(%{update_timer: nil} = state), do: state
+
+  defp unwatch_update(%{update_timer: {_, timer}} = state) do
+    :erlang.cancel_timer(timer)
+    %{state | update_timer: nil}
   end
 
   defp put_bytes?(msg) when is_tuple(msg),
@@ -352,6 +473,7 @@ defmodule SandOS.Phone do
   defp handle_message({:reset, :reset}), do: :sandos_sys.reboot(:normal)
   defp handle_message({:reset, :prf}), do: :sandos_sys.reboot(:recovery)
   defp handle_message({:reset, kind}), do: IO.puts("sandos: phone asked for #{inspect(kind)}, ignored")
+  defp handle_message(:update_status_request), do: reply(:update_status)
   defp handle_message({:system_message, type}), do: IO.puts("sandos: system message #{type}")
 
   defp handle_message({:unknown, endpoint, payload}),

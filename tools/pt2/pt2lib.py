@@ -26,12 +26,17 @@ PBLBOOT_HEADER = struct.Struct("<LLQLLL")  # magic, header len, priority, offset
 PBLBOOT_HEADER_LEN = 28
 FIRMWARE_OFFSET = 4096
 
-# Slot 0 of the stock 32 MiB layout (firmware/boards/obelix.overlay): what PRF
-# writes, and the only slot our firmware may ever go to.
+# The slots of the stock 32 MiB layout (firmware/boards/obelix.overlay). PRF
+# writes slot 0; a running firmware takes an update into the one it is not in.
 FLASH_BASE = 0x12000000
-SLOT0_OFFSET = 0x20000
+SLOT_OFFSETS = (0x20000, 0x320000)
 SLOT_SIZE = 0x300000
-SLOT0_CODE = FLASH_BASE + SLOT0_OFFSET + FIRMWARE_OFFSET  # 0x12021000
+
+
+def slot_code(slot):
+    """Where a slot's code runs from: 0x12021000 for slot 0."""
+    return FLASH_BASE + SLOT_OFFSETS[slot] + FIRMWARE_OFFSET
+
 
 SRAM_BASE = 0x20000000
 SRAM_END = 0x20080000
@@ -60,19 +65,47 @@ class Refused(Exception):
 
 
 def check_bundle(path, expect_hwrev=None):
-    """Read a .pbz and check it is a slot 0 firmware for the watch.
+    """Read a .pbz and check it is a firmware for the watch.
 
     Returns (summary, problems). An empty problems list means the bundle is
     what the stock bootloader and PRF expect: a normal firmware for slot 0,
     with system resources, a valid PBLBOOT header and CRC, and code linked to
-    run from slot 0.
+    run from slot 0. A bundle for both slots has one in slot0/ and one in
+    slot1/, which must be the same version; the summary is slot 0's.
     """
-    problems = []
-    summary = {"path": path}
     try:
         z = zipfile.ZipFile(path)
-        manifest = json.loads(z.read("manifest.json"))
-    except (OSError, KeyError, ValueError, zipfile.BadZipFile) as e:
+        names = z.namelist()
+    except (OSError, zipfile.BadZipFile) as e:
+        return {"path": path}, [f"not a firmware bundle: {e}"]
+    if "slot1/manifest.json" not in names:
+        summary, problems = _check_part(z, "", 0, expect_hwrev)
+        return {"path": path, **summary}, problems
+
+    summary, problems = _check_part(z, "slot0/", 0, expect_hwrev)
+    other, more = _check_part(z, "slot1/", 1, expect_hwrev)
+    problems = [f"slot 0: {p}" for p in problems] + [f"slot 1: {p}" for p in more]
+    for key in ("version", "commit"):
+        if summary.get(key) != other.get(key):
+            problems.append(f"the slots differ in {key}: {summary.get(key)!r} and {other.get(key)!r}")
+    return {"path": path, **summary, "slot": "0 and 1"}, problems
+
+
+def slot0_only(path, out):
+    """The slot 0 part of a bundle for both, as a bundle of its own."""
+    with zipfile.ZipFile(path) as z, zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as to:
+        for name in z.namelist():
+            if name.startswith("slot0/"):
+                to.writestr(name.removeprefix("slot0/"), z.read(name))
+
+
+def _check_part(z, folder, slot, expect_hwrev):
+    """Check the firmware a bundle has in a folder of its zip, for a slot."""
+    problems = []
+    summary = {}
+    try:
+        manifest = json.loads(z.read(folder + "manifest.json"))
+    except (KeyError, ValueError) as e:
         return summary, [f"not a firmware bundle: {e}"]
 
     fw = manifest.get("firmware")
@@ -87,32 +120,32 @@ def check_bundle(path, expect_hwrev=None):
     )
     if fw.get("type") != "normal":
         problems.append(f"firmware type is {fw.get('type')!r}, not 'normal'")
-    if fw.get("slot") != 0:
-        problems.append(f"firmware slot is {fw.get('slot')!r}, not 0 (PRF writes slot 0)")
+    if fw.get("slot") != slot:
+        problems.append(f"firmware slot is {fw.get('slot')!r}, not {slot}")
     if expect_hwrev and fw.get("hwrev") != expect_hwrev:
         problems.append(f"hwrev is {fw.get('hwrev')!r}, not {expect_hwrev!r}")
 
     res = manifest.get("resources")
     summary["resources"] = res.get("size") if res else None
-    if not res:
+    if not res and slot == 0:
         problems.append("the bundle has no system resources: PRF only completes an "
                         "update with both the firmware and the resources")
-    elif res.get("name") not in z.namelist():
+    elif res and folder + res.get("name") not in z.namelist():
         problems.append(f"resources file {res.get('name')!r} is missing")
 
     try:
-        image = z.read(fw["name"])
+        image = z.read(folder + fw["name"])
     except KeyError:
         return summary, problems + [f"firmware file {fw.get('name')!r} is missing"]
     if len(image) != fw.get("size"):
         problems.append(f"firmware is {len(image)} bytes, the manifest says {fw.get('size')}")
     summary["image_size"] = len(image)
-    problems += check_image(image, summary)
+    problems += check_image(image, summary, slot)
     return summary, problems
 
 
-def check_image(image, summary):
-    """Check a slot image as pblboot does, and that its code runs from slot 0."""
+def check_image(image, summary, slot=0):
+    """Check a slot image as pblboot does, and that its code runs from the slot."""
     problems = []
     if len(image) < FIRMWARE_OFFSET + 8:
         return ["image too short for a PBLBOOT header and a vector table"]
@@ -135,9 +168,10 @@ def check_image(image, summary):
     summary["reset_vector"] = f"0x{reset:08x}"
     if not SRAM_BASE < sp <= SRAM_END:
         problems.append(f"initial stack pointer 0x{sp:08x} is not in SRAM")
-    if not (reset & 1 and SLOT0_CODE <= reset < SLOT0_CODE + length):
-        problems.append(f"reset vector 0x{reset:08x} is not Thumb code in slot 0 "
-                        f"(0x{SLOT0_CODE:08x}..): linked for another slot or board")
+    code = slot_code(slot)
+    if not (reset & 1 and code <= reset < code + length):
+        problems.append(f"reset vector 0x{reset:08x} is not Thumb code in slot {slot} "
+                        f"(0x{code:08x}..): linked for another slot or board")
     return problems
 
 
@@ -312,6 +346,29 @@ def watch_info(pebble):
     }
 
 
+def updates_itself(pebble, info):
+    """Whether the watch runs a SandOS that takes a firmware while it runs.
+
+    Those before it never answer the app that an update starts, and the app
+    would wait forever. They do not answer this question either: how much of
+    an update they have.
+    """
+    if info["in_recovery"] or not info["running"].endswith("-sandos"):
+        return False
+    answered = threading.Event()
+    handle = pebble._handle_watch_message
+
+    def look(message):  # libpebble2 fails on the answer
+        if message[2:4] == b"\x00\x12" and message[5:6] == b"\x0c":
+            answered.set()
+        else:
+            handle(message)
+
+    pebble._handle_watch_message = look
+    pebble.send_raw(struct.pack(">HHBB", 2, 0x0012, 0, 0x0B))
+    return answered.wait(5)
+
+
 def print_watch(info):
     for key in ("serial", "bt_address", "board", "running", "running_commit", "in_recovery",
                 "slot", "recovery", "bootloader", "hardware_platform", "recovery_platform"):
@@ -331,10 +388,10 @@ def install_bundle(address, path, identity):
     """Have the Pebble app install the bundle, then follow it to the end.
 
     The watch the phone is connected to is checked against the dev watch and
-    the bundle's hardware revision right before sending. The app then reboots the watch into PRF when needed
-    and installs over Bluetooth. The connection may drop while the watch
-    reboots; the tool reconnects to the app only to hear the result (our
-    firmware has no Bluetooth, so the watch is not asked again).
+    the bundle's hardware revision right before sending. The app then installs
+    over Bluetooth, after a reboot into PRF when the bundle has nothing for
+    the slot that is not running. The connection may drop while the watch
+    reboots; the tool reconnects to the app only to hear the result.
     """
     from libpebble2.communication.transports.websocket import MessageTargetPhone
     from libpebble2.communication.transports.websocket.protocol import (

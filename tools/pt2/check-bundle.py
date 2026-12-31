@@ -6,8 +6,9 @@
 
 Passes only for what the stock bootloader and recovery firmware expect: a
 normal firmware for slot 0 with system resources, a valid PBLBOOT header and
-CRC, and code linked to run from slot 0 (0x12021000). Works for our bundles
-and stock ones alike. install.py runs the same checks.
+CRC, and code linked to run from slot 0 (0x12021000); in a bundle for both
+slots, also one for slot 1. Works for our bundles and stock ones alike.
+install.py runs the same checks.
 """
 
 import argparse

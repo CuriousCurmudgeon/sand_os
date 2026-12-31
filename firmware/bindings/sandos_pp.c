@@ -9,6 +9,8 @@
  *         {sandos_pp, session, opened | closed}   for the system session
  *   sandos_pp:send(Endpoint, Payload) -> ok | {error, Errno}
  *       Queues a message on the system session.
+ *   sandos_pp:fast(Seconds) -> ok
+ *       Asks for the fastest link for that long, 0 to go back. Takes power.
  *
  * The forwarded endpoints are listed in sandos_pp_link.c.
  *
@@ -179,6 +181,17 @@ static term nif_send_bulk(Context *ctx, int argc, term argv[])
     return send_with(ctx, argv, sandos_pp_link_send_bulk);
 }
 
+static term nif_fast(Context *ctx, int argc, term argv[])
+{
+    UNUSED(argc);
+    if (!term_is_integer(argv[0]) || term_to_int(argv[0]) < 0 || term_to_int(argv[0]) > 3600) {
+        RAISE_ERROR(BADARG_ATOM);
+    }
+    sandos_pp_link_fast((uint16_t) term_to_int(argv[0]));
+    return OK_ATOM;
+}
+
+static const struct Nif fast_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_fast };
 static const struct Nif subscribe_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_subscribe };
 static const struct Nif send_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_send };
 static const struct Nif send_bulk_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_send_bulk };
@@ -187,6 +200,9 @@ const struct Nif *sandos_pp_get_nif(const char *name)
 {
     if (strcmp(name, "sandos_pp:subscribe/0") == 0) {
         return &subscribe_nif;
+    }
+    if (strcmp(name, "sandos_pp:fast/1") == 0) {
+        return &fast_nif;
     }
     if (strcmp(name, "sandos_pp:send/2") == 0) {
         return &send_nif;

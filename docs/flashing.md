@@ -14,11 +14,24 @@ tools refuse any watch but the recorded dev watch anyway.
 A firmware goes on the watch the way the Pebble app installs any update.
 The tools send it a bundle (`.pbz`, firmware and system resources) over the
 app's Developer Connection, a websocket on the phone's port 9000 that also
-reaches the watch. The app reboots the watch into the recovery firmware
-(PRF), which writes slot 0, then the watch boots the newest image. Our
-firmware always goes to slot 0. PRF erases both slots as it starts, so from
-then on the watch has no other firmware until an install finishes: a reboot
-just comes back to PRF. `pbl run` is not used: it refuses a
+reaches the watch. From there it goes one of two ways:
+
+- **While SandOS runs.** The bundle has our firmware twice, linked for each
+  slot, and the app sends the one for the slot that is not running. The watch
+  shows how far it is, checks what is in flash, and only at the end writes the
+  image header that lets the bootloader start it, one step above the priority of
+  the running one. If anything goes wrong before that, the watch goes on as
+  it was. The old firmware stays in its slot, but the bootloader takes it only
+  if the new one is damaged, not if it crashes.
+- **Through the recovery firmware (PRF)**, from any other firmware: the app
+  reboots the watch into PRF, which writes slot 0. PRF erases both slots as it
+  starts, so from then on the watch has no other firmware until an install
+  finishes: a reboot just comes back to PRF.
+
+`install.py` asks the watch whether it takes updates. A SandOS from before
+2026-12-31 does not, and would leave the app waiting forever, so it gets a
+bundle for slot 0 only, for which the app uses PRF. `--recovery` does the same
+for any. `pbl run` is not used: it refuses a
 firmware without its own resource pack, and with a programmer it would also
 write the bootloader.
 
@@ -34,10 +47,11 @@ write the bootloader.
 Before anything is sent, `install.py` checks that:
 
 - the bundle is a normal firmware for slot 0 and `obelix_pvt`, with system
-  resources (PRF completes an update only with both);
-- the image has a valid PBLBOOT header and CRC (magic `0x96F3B83D`, image at
-  4096) and its reset vector is Thumb code in slot 0 (from `0x12021000`), so
-  it is not linked for slot 1 or another board;
+  resources (PRF completes an update only with both), and in ours another for
+  slot 1;
+- each image has a valid PBLBOOT header and CRC (magic `0x96F3B83D`, image at
+  4096) and its reset vector is Thumb code in its slot (from `0x12021000` or
+  `0x12321000`), so it is not linked for the other slot or another board;
 - the watch the app is connected to has the recorded serial and Bluetooth
   address;
 - its running and recovery firmware are for the bundle's hardware revision
@@ -48,7 +62,7 @@ Before anything is sent, `install.py` checks that:
 - you type the last 4 characters of that serial.
 
 `make-bundle.py`, run by `flash-sandos.sh`, also refuses a firmware build
-that isn't configured for slot 0 (`CONFIG_SANDOS_PBLBOOT`, slot 0, header at
+that isn't configured for its slot (`CONFIG_SANDOS_PBLBOOT`, the slot, header at
 4096), has the boot ROM flash table on, lists more than our image in
 `images.yaml`, keeps the boot bits anywhere but BKP2R, or lacks the
 watchdog, reboot on VM exit or the reset keys.
@@ -144,10 +158,10 @@ tools/pt2/flash-sandos.sh --address PHONE_IP --dry-run   # everything but sendin
 tools/pt2/flash-sandos.sh --address PHONE_IP
 ```
 
-It builds the system pack and the firmware for `obelix@pvt`, builds stock
+It builds the system pack and the firmware for `obelix@pvt`, for each slot, builds stock
 PebbleOS of the same commit for the resources, bundles and checks, asks the
-watch who it is, and has you confirm. The app then reboots the watch into
-PRF and installs. The app may not report a result. Look at the watch: it
+watch who it is, and has you confirm. The app then installs, as described in
+[How it works](#how-it-works). It may not report a result. Look at the watch: it
 should show the watchface. Log output goes nowhere without a programmer.
 
 ### Bluetooth, the first time
@@ -161,12 +175,15 @@ should show the watchface. Log output goes nowhere without a programmer.
 - After pairing again, the recovery firmware and stock may still hold the old
   pairing. Forget the watch on the phone once more when going back.
 - **Updates.** We report PebbleOS's version with `-sandos` at the end, and
-  that we run from slot 0. By its source (2026-12-29), the app may still offer
+  which slot we run from. By its source (2026-12-29), the app may still offer
   an update to official firmware, but leaves starting it to you, even with
   automatic updates on: a release over a build like ours has to go through
   PRF. Decline it unless you want stock back. Builds before that date did not
   report the slot: the app could start an update by itself, which failed with
   "Failed to parse manifest" and left the watch as it was.
+  After an install the app compares the version in the bundle with the one the
+  watch reports, and uses PRF from then on when they differ: `make-bundle.py`
+  puts in what our firmware will report.
 - If Bluetooth keeps the watch from staying up, it is a crash loop: see the
   table above.
 
@@ -197,7 +214,7 @@ export PT2_IDENTITY=/tmp/dev-watch.json        # keep the real record out of it
 CONSOLE_PORT=23456 tools/qemu-headless.sh build/qemu_watch 120 &
 tools/pt2/fake-phone.py localhost:23456 &
 tools/pt2/identify.py --address localhost --save
-tools/pt2/install.py --address localhost --dry-run build/obelix_watch/normal_obelix_pvt_sandos-*_slot0.pbz
+tools/pt2/install.py --address localhost --dry-run build/obelix_watch/normal_obelix_pvt_sandos-*.pbz
 ```
 
 It passes the emulator off as an `obelix@pvt`. With `FAKE_HW_PLATFORM=22` it

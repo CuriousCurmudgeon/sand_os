@@ -102,6 +102,7 @@ Each binding is an Erlang module whose functions are NIFs, listed once in
 | `sandos_power` | `backlight/1`, `vibe/1` (0..100), `battery/0`, `charge/0` (percent, from Nordic's fuel gauge library on the watch), `asleep/0` (deep sleep since boot), `idle_times/0` (each idle state since boot), `wakes/0` (what ended deep sleep, how often and for how long), charger plug events |
 | `sandos_storage` | key-value settings on PFS, kept across reboots; whole files (`write_file/2`, `read_file/1`, `delete_file/1`) for app packs |
 | `sandos_accel` | shake and double-tap detection |
+| `sandos_fw` | A firmware from the phone, into the slot that is not running: `begin/2`, `write/1`, `commit/1`, `finish/0`, `abort/0`. The image header is written last. `SandOS.Phone.Update` drives it. |
 | `sandos_pp` | Pebble protocol: forwarded endpoints → `{sandos_pp, Endpoint, Payload}`, `send/2`, `send_bulk/2` for one message of many, session open/close. Holds a backlog until `SandOS.Phone` subscribes. |
 | `sandos_bt` | Bluetooth state, pairing requests and answers, forgetting the phone (see [Bluetooth](#bluetooth)) |
 | `sandos_ancs` | An iPhone's own notifications: events, and requests for what they say (see [iPhone notifications](#iphone-notifications)) |
@@ -241,6 +242,7 @@ says.
 | `tools/run-elixir.sh PlatformCheck elixir/examples/platform_check 60` | Timers, cross-thread ticks, 10,000 processes back to the heap baseline, event queue |
 | `tools/run-elixir.sh Watch elixir/watch 10` | The watch, headless. `SHOTS="3 5"` screenshots, `KEYS="4:select 5:touch=20,30"` presses buttons and touches, `KEEP_FLASH=1` keeps settings. |
 | `CONSOLE_PORT=23456 tools/qemu-headless.sh build/qemu_watch 30 &` then `tools/pp-check.py` | Plays the phone with libpebble2 over the console: ping, versions, time, a notification, a screenshot, the timeline, the weather |
+| `tools/fw-check.py [build/qemu_watch [BUNDLE]]` | Updates the firmware as the phone app does: bad images refused, a good one whole in the other slot, and to be started only once complete |
 | `tools/bt-check.py` (build above) | Bluetooth with virtual phones (Bumble): pairing accepted and refused, the bond across a reboot, strangers turned away, forgetting, PPoGATT hosted by either side, dropped links, an iPhone's notifications, and the stack left in every thread |
 | pp-check's emulator, then `tools/jira-phone.py` | Plays the Jira app's phone side over AppMessage with a made-up sprint (`elixir/apps/jira`, a port of jira_pebble's watch app) |
 | Same, then `tools/pp-reset.py` | The phone's "reset into recovery" sets the bootloader's FORCE_PRF bit across a reboot |

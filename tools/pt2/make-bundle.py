@@ -2,15 +2,18 @@
 # SPDX-License-Identifier: Apache-2.0
 """Package our obelix firmware into a bundle (.pbz) the Pebble app installs.
 
-    tools/pt2/make-bundle.py [--firmware build/obelix_watch] [--stock build/obelix_stock]
+    tools/pt2/make-bundle.py [--firmware build/obelix_watch] [--slot1 build/obelix_watch_slot1]
+                             [--stock build/obelix_stock]
+
+One firmware for each slot, since an image runs from its own slot only: the
+recovery firmware (PRF) writes slot 0, a running SandOS the one it is not in.
 
 Builds nothing; tools/pt2/flash-sandos.sh builds first. Refuses unless the
 firmware build is configured the way the safety of the watch depends on:
 
-  - PBLBOOT image for slot 0 after the 4 KiB header, at 0x20000 (no other
-    slot, ever: PRF only writes slot 0);
+  - PBLBOOT image for its slot after the 4 KiB header, at 0x20000 or 0x320000;
   - no boot ROM flash table (CONFIG_SF32LB_FTAB), and images.yaml lists only
-    our image, so nothing but slot 0 is ever written;
+    our image, so nothing but its slot is ever written;
   - boot bits at byte 8 of the retained memory (BKP2R), where pblboot counts
     crashes and reads FORCE_PRF;
   - hardware watchdog on, reboot when the VM exits;
@@ -18,9 +21,9 @@ firmware build is configured the way the safety of the watch depends on:
 
 The system resources come from a stock PebbleOS build of the same PebbleOS
 commit (--stock): PRF completes an update only with firmware and resources.
-Our firmware does not read them. The bundle is written next to the firmware
-build as normal_obelix_pvt_sandos-<commit>_slot0.pbz, then checked as
-check-bundle.py does.
+Our firmware does not read them, so slot 1's comes without. The bundle is
+written next to the firmware build as normal_obelix_pvt_sandos-<commit>.pbz,
+then checked as check-bundle.py does.
 """
 
 import argparse
@@ -29,6 +32,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -42,8 +46,6 @@ HWREV = "obelix_pvt"
 REQUIRED = {
     "CONFIG_BOARD_TARGET": '"obelix@pvt"',
     "CONFIG_SANDOS_PBLBOOT": "y",
-    "CONFIG_FIRMWARE_SLOT": "0",
-    "CONFIG_FLASH_OFFSET": "0x20000",
     "CONFIG_FIRMWARE_OFFSET": "4096",
     "CONFIG_SANDOS_BOOT_BITS": "y",
     "CONFIG_SANDOS_BOOT_BITS_OFFSET": "8",
@@ -64,10 +66,11 @@ def read_config(build):
     return config
 
 
-def check_build(build):
+def check_build(build, slot):
     problems = []
     config = read_config(build)
-    for key, want in REQUIRED.items():
+    place = {"CONFIG_FIRMWARE_SLOT": str(slot), "CONFIG_FLASH_OFFSET": hex(pt2lib.SLOT_OFFSETS[slot])}
+    for key, want in {**REQUIRED, **place}.items():
         if config.get(key) != want:
             problems.append(f"{key} is {config.get(key)!r}, must be {want}")
     for key in FORBIDDEN:
@@ -91,13 +94,27 @@ def git(*args, cwd):
                           check=True).stdout.strip()
 
 
+def reported_version(build):
+    """The version the firmware will say it is (SandOS.Phone, version_info).
+    The app compares it with the bundle's after an install: when they differ
+    it thinks the watch did not start the new one, and goes through PRF from
+    then on."""
+    with open(os.path.join(build, "generated", "include", "pbl", "version.h")) as f:
+        numbers = dict(re.findall(r"^#define PBL_VERSION_(MAJOR|MINOR|PATCH) (\d+)", f.read(), re.M))
+    return f"v{numbers['MAJOR']}.{numbers['MINOR']}.{numbers['PATCH']}-sandos"
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     p.add_argument("--firmware", default=os.path.join(ROOT, "build", "obelix_watch"))
+    p.add_argument("--slot1", default=os.path.join(ROOT, "build", "obelix_watch_slot1"))
     p.add_argument("--stock", default=os.path.join(ROOT, "build", "obelix_stock"))
     args = p.parse_args()
 
-    problems = check_build(args.firmware)
+    builds = (args.firmware, args.slot1)
+    problems = [f"slot {slot}: {p}" for slot, build in enumerate(builds) for p in check_build(build, slot)]
+    if len({reported_version(build) for build in builds}) != 1:
+        problems.append("the builds are of different versions")
     if problems:
         pt2lib.fail("the firmware build is not safe to bundle:\n  " + "\n  ".join(problems))
 
@@ -117,20 +134,26 @@ def main():
 
     # mkbundle and the stm32_crc it imports, as pebble/tools/cmake/bundle.py has them
     sys.path[:0] = [os.path.join(PEBBLEOS, "pebble", "tools"), os.path.join(PEBBLEOS, "tools")]
+    import merge_pbz  # noqa: E402
     import mkbundle  # noqa: E402
 
     ours = git("rev-parse", "--short=7", "HEAD", cwd=ROOT)
     dirty = "-dirty" if git("status", "--porcelain", "--untracked-files=no", cwd=ROOT) else ""
-    version = git("describe", "--tags", cwd=PEBBLEOS)
     timestamp = int(time.time())
-    out = os.path.join(args.firmware, f"normal_{HWREV}_sandos-{ours}{dirty}_slot0.pbz")
+    out = os.path.join(args.firmware, f"normal_{HWREV}_sandos-{ours}{dirty}.pbz")
 
-    bundle = mkbundle.PebbleBundle()
-    bundle.add_firmware(os.path.join(args.firmware, "pebbleos.bin"), "normal", timestamp,
-                        f"{ours}{dirty}", HWREV, version, 0)
-    bundle.add_resources(pbpack, timestamp)
-    bundle.add_license(os.path.join(PEBBLEOS, "LICENSE"))
-    bundle.write(out)
+    with tempfile.TemporaryDirectory() as tmp:
+        parts = []
+        for slot, build in enumerate(builds):
+            bundle = mkbundle.PebbleBundle()
+            bundle.add_firmware(os.path.join(build, "pebbleos.bin"), "normal", timestamp,
+                                f"{ours}{dirty}", HWREV, reported_version(build), slot)
+            if slot == 0:
+                bundle.add_resources(pbpack, timestamp)
+            bundle.add_license(os.path.join(PEBBLEOS, "LICENSE"))
+            parts.append(os.path.join(tmp, f"slot{slot}.pbz"))
+            bundle.write(parts[-1])
+        merge_pbz.merge_pbz_files(*parts, out)
 
     summary, problems = pt2lib.check_bundle(out, HWREV)
     pt2lib.print_bundle(summary)

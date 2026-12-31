@@ -9,6 +9,7 @@
 
 #include <errno.h>
 
+#include <pbl/bluetooth/responsiveness.h>
 #include <pbl/kernel/thread.h>
 #include <pbl/kernel/work.h>
 #include <pbl/pp/endpoint.h>
@@ -111,6 +112,13 @@ int sandos_pp_link_send(uint16_t endpoint, const uint8_t *data, size_t length)
         return -ENOTCONN;
     }
     return pbl_pp_send(session, endpoint, data, length, SEND_TIMEOUT_MS);
+}
+
+void sandos_pp_link_fast(uint16_t seconds)
+{
+    static struct pbl_bt_responsiveness_req s_req;
+    pbl_pp_session_set_responsiveness(pbl_pp_session_get_system(), &s_req,
+        seconds ? PBL_BT_RESPONSE_TIME_MIN : PBL_BT_RESPONSE_TIME_MAX, seconds);
 }
 
 int sandos_pp_link_send_bulk(uint16_t endpoint, const uint8_t *data, size_t length)

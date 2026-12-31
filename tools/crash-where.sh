@@ -7,7 +7,7 @@
 #   tools/crash-where.sh BUILD ADDRESS...
 #   tools/crash-where.sh 7127fa7 0x79754 0x53528
 #
-# BUILD is what the page says, or the path of a pebbleos.elf. flash-sandos.sh
+# BUILD is what the page says (-slot1 included), or the path of a pebbleos.elf. flash-sandos.sh
 # keeps the ELF file of every build it makes, in build/obelix_watch.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"

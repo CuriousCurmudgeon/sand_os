@@ -71,6 +71,8 @@ add_library(libAtomVMpebbleos STATIC
   $<$<BOOL:${CONFIG_SENSOR_ACCEL}>:${CMAKE_CURRENT_LIST_DIR}/../bindings/sandos_accel.c>
   $<$<BOOL:${CONFIG_PP}>:${CMAKE_CURRENT_LIST_DIR}/../bindings/sandos_pp.c>
   $<$<BOOL:${CONFIG_PP}>:${CMAKE_CURRENT_LIST_DIR}/../bindings/sandos_pp_link.c>
+  $<$<BOOL:${CONFIG_PP}>:${CMAKE_CURRENT_LIST_DIR}/../bindings/sandos_fw.c>
+  $<$<BOOL:${CONFIG_PP}>:${CMAKE_CURRENT_LIST_DIR}/../bindings/sandos_fw_flash.c>
   $<$<BOOL:${CONFIG_BT_ANCS_CLIENT}>:${CMAKE_CURRENT_LIST_DIR}/../bindings/sandos_ancs.c>
   $<$<BOOL:${CONFIG_BT_ANCS_CLIENT}>:${CMAKE_CURRENT_LIST_DIR}/../bindings/sandos_ancs_link.c>
   $<$<BOOL:${CONFIG_BT_AMS_CLIENT}>:${CMAKE_CURRENT_LIST_DIR}/../bindings/sandos_ams.c>

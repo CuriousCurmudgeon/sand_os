@@ -39,6 +39,13 @@
 
 #include "sandos_build.h"
 
+// The code is not at the same offsets in both slots.
+#if CONFIG_FIRMWARE_SLOT == 1
+#define BUILD SANDOS_BUILD "-slot1"
+#else
+#define BUILD SANDOS_BUILD
+#endif
+
 #define MAGIC 0xC5U
 #define OFFSET_BITS 21U
 #define OFFSET_MASK ((1U << OFFSET_BITS) - 1U)
@@ -52,7 +59,7 @@ static struct pbl_task_wdt_stall s_stall;
 
 const char *sandos_build(void)
 {
-    return SANDOS_BUILD;
+    return BUILD;
 }
 
 static void words_read(uint32_t words[2])
@@ -79,7 +86,7 @@ static void words_write(const uint32_t words[2])
 static uint32_t check(const uint32_t words[2])
 {
     uint32_t h = 2166136261U;
-    for (const char *s = SANDOS_BUILD; *s != '\0'; s++) {
+    for (const char *s = BUILD; *s != '\0'; s++) {
         h = (h ^ (uint8_t) *s) * 16777619U;
     }
     h = (h ^ words[0]) * 16777619U;
@@ -118,7 +125,7 @@ void sandos_crash_boot(void)
         }
     }
 #endif
-    printf("sandos: build " SANDOS_BUILD "\n");
+    printf("sandos: build " BUILD "\n");
     if (s_last.kind != 0) {
         printf("sandos: crashed before: kind %d, reason %d, at 0x%lx, 0x%lx\n", (int) s_last.kind,
             s_last.reason, (unsigned long) s_last.a, (unsigned long) s_last.b);

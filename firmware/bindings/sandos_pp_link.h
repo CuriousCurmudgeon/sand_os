@@ -37,4 +37,7 @@ int sandos_pp_link_send(uint16_t endpoint, const uint8_t *data, size_t length);
  */
 int sandos_pp_link_send_bulk(uint16_t endpoint, const uint8_t *data, size_t length);
 
+/** Ask for the fastest link for so many seconds, 0 to go back. */
+void sandos_pp_link_fast(uint16_t seconds);
+
 #endif

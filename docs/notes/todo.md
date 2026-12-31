@@ -20,6 +20,10 @@ To see on the watch, as they come up. All of it is on `main`.
       the watchface it does nothing.
 - [ ] The battery percentage falls evenly over a day.
       [Details](#battery-percentage)
+- [ ] Installing while SandOS runs. The first build that can is itself still
+      installed through the recovery firmware; the next one goes without, with
+      a progress bar, into slot 1, and the one after that back into slot 0.
+      How long does it take?
 - [ ] The loading screen: colours, whether the sand runs smoothly, and how long
       it stays.
 - [ ] Crashes: after a crash of the firmware itself (none can be caused on
@@ -28,11 +32,6 @@ To see on the watch, as they come up. All of it is on `main`.
 - [ ] Last of all, Erase all data: the settings are back to what they were at
       first, the phone must pair again, and SandOS stays. Then pair from the
       Bluetooth screen, which closes once the phone is paired.
-
-## Next
-
-- [ ] Install over Bluetooth from our own firmware, without going through the
-      recovery firmware first.
 
 ## Later
 

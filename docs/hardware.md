@@ -130,9 +130,9 @@ The stock layout (PebbleOS's `pebble/apps/normal/boards/flash-32m.dtsi`, copied 
 |---|---|---|---|
 | 0x0000000 | 64 KiB | `ptable` | Boot ROM flash table and **factory calibration data**. Never write. |
 | 0x0010000 | 64 KiB | `bootloader` | pblboot. Never write. |
-| 0x0020000 | 3 MiB | `firmware-slot-0` | **Our firmware** |
-| 0x0320000 | 3 MiB | `firmware-slot-1` | Stock firmware, if one is there |
-| 0x0620000 | 2 MiB | `system-resources-bank-0` | Stock system resources. Not used by us (fonts are in our image). |
+| 0x0020000 | 3 MiB | `firmware-slot-0` | **Our firmware**, from the recovery firmware or from slot 1 |
+| 0x0320000 | 3 MiB | `firmware-slot-1` | **Our firmware**, installed while slot 0 ran; or stock's |
+| 0x0620000 | 2 MiB | `system-resources-bank-0` | Stock system resources. Not used by us (fonts are in our image), but written with an update that brings them. |
 | 0x0820000 | 2 MiB | `system-resources-bank-1` | Same |
 | 0x0a20000 | 576 KiB | `safe-firmware` | Recovery firmware (PRF). Never write. |
 | 0x0ab0000 | 20.6 MiB | `filesystem` | PFS: our settings and installed app packs |
@@ -225,8 +225,8 @@ tools/pp-reset.py        # PASS: FORCE_PRF set across the reboot
 
 The procedure, the tools (`tools/pt2/`) and the rehearsal to do on stock
 firmware before the first flash are in [flashing.md](flashing.md). In short:
-through the Pebble app's Developer Connection, as a bundle for slot 0 that
-PRF writes, guarded by checks on the bundle and on the watch's identity.
+through the Pebble app's Developer Connection, as a bundle for both slots that
+PRF or the running SandOS writes, guarded by checks on the bundle and on the watch's identity.
 
 A programmer (pblprog_sifli on the mainboard's B2B connector, PebbleOS
 `docs/programmers/pblprog_sifli.md`) would be the fallback if PRF itself
@@ -257,8 +257,10 @@ image of the build: use `--image app` only.
 - **Never write `bootloader`, `safe-firmware`, `ptable`, `mfg-*`,
   `shared-prf-storage`.** Plain `pbl run` for stock firmware also writes the
   bootloader. For ours, use `--image app`, or the phone.
-- **Slot 1 builds** (`-DCONFIG_FIRMWARE_SLOT=1`) only install from a watch
-  running in slot 0. PRF always writes slot 0. Keep ours in slot 0.
+- **A build runs from its own slot only** (`-DCONFIG_FIRMWARE_SLOT=1` for
+  slot 1). PRF always writes slot 0; a running firmware may only write the
+  other one. `firmware/bindings/sandos_fw_flash.c` refuses an image linked for
+  another address.
 - **Low battery.** Below 3.3 V the bootloader won't boot. Charge before
   flashing.
 - **Licensing.** Don't publish built images yet: see
