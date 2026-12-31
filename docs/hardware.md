@@ -18,6 +18,9 @@ PebbleOS calls the board `obelix@pvt` and the platform `emery`.
 
 ## Seen on the dev watch
 
+Installing while SandOS runs works, into slot 1 and back into slot 0. It takes
+about as long as through the recovery firmware (not timed).
+
 First flash, 2026-12-28, `main` without Bluetooth:
 
 - It installs through the Pebble app and boots. All four buttons work, apps
