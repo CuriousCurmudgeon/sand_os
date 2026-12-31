@@ -17,6 +17,8 @@ defmodule SandOS.Phone.Codec do
   @factory_registry 0x1389
   @screenshot 0x1F40
   @blob_db 0xB1DB
+  # The other way: the watch writes, the phone answers.
+  @blob_db_2 0xB2DB
   @put_bytes 0xBEEF
 
   def endpoints,
@@ -54,7 +56,7 @@ defmodule SandOS.Phone.Codec do
   def decode(@reset, <<cmd, _::binary>>), do: {:reset, reset_kind(cmd)}
 
   # BlobDB: little-endian. Databases: 1 pins, 2 apps, 3 reminders,
-  # 4 notifications, 11 app glances.
+  # 4 notifications, 5 weather, 6 an iPhone's apps, 11 app glances.
   def decode(@blob_db, <<1, token::little-16, db, ks, key::binary-size(ks), vs::little-16, value::binary-size(vs)>>),
     do: {:blob_insert, token, db, key, value}
 
@@ -63,6 +65,9 @@ defmodule SandOS.Phone.Codec do
 
   def decode(@blob_db, <<5, token::little-16, db>>), do: {:blob_clear, token, db}
   def decode(@blob_db, <<_cmd, token::little-16, db, _::binary>>), do: {:blob_unknown, token, db}
+
+  # What the phone answers to what the watch wrote.
+  def decode(@blob_db_2, <<0x88, token::little-16, status>>), do: {:blob_written, token, status}
 
   # Put Bytes. Object types: 5 app executable, 6 file, ...; bit 7 set means
   # the init carries an app install id instead of a bank and a filename.
@@ -131,6 +136,16 @@ defmodule SandOS.Phone.Codec do
   def encode({:blob_response, token, status}),
     do: {@blob_db, <<token::little-16, Map.fetch!(@blob_statuses, status)>>}
 
+  # Written as of 1970, so that it never takes the place of what the user chose
+  # for the app on the phone. Muted on no day.
+  def encode({:app_seen, token, app_id, name}) do
+    value = <<0::32, 2, 0, 30, byte_size(name)::little-16, name::binary, 40, 1::little-16, 0>>
+
+    {@blob_db_2,
+     <<8, token::little-16, 6, 0::32, byte_size(app_id), app_id::binary, byte_size(value)::little-16,
+       value::binary>>}
+  end
+
   # ---- Timeline items (BlobDB values of pins, reminders, notifications) ----
 
   @item_types %{1 => :notification, 2 => :pin, 3 => :reminder}
@@ -152,7 +167,12 @@ defmodule SandOS.Phone.Codec do
     25 => :headings,
     26 => :paragraphs,
     28 => :background_color,
-    51 => :timestamp
+    30 => :app_name,
+    40 => :mute_days,
+    48 => :icon,
+    49 => :vibration,
+    50 => :mute_until,
+    51 => :filters
   }
 
   @action_types %{
@@ -167,6 +187,16 @@ defmodule SandOS.Phone.Codec do
     9 => :remove,
     10 => :open_pin
   }
+
+  @doc """
+  The attributes of BlobDB's settings of an iPhone's app, or `:error`. Actions
+  may follow, for replies.
+  """
+  def decode_app_prefs(<<_flags::32, n_attrs, _n_actions, data::binary>>) do
+    with {:ok, attrs, _} <- attributes(data, n_attrs, []), do: {:ok, attrs}
+  end
+
+  def decode_app_prefs(_), do: :error
 
   @doc "Decodes a timeline item, or returns `:error`."
   def decode_timeline_item(

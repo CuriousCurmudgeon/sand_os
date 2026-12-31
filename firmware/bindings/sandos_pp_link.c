@@ -67,6 +67,7 @@ FORWARD(0x07d3) // reset
 FORWARD(0x1389) // factory registry
 FORWARD(0x1f40) // screenshot
 FORWARD(0xb1db) // blob db
+FORWARD(0xb2db) // blob db, written by the watch
 FORWARD(0xbeef) // put bytes
 
 static void session_cb(struct pbl_pp_session *session, enum pbl_pp_session_event event, void *user_data)

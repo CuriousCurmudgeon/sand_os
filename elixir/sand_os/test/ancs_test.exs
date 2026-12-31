@@ -113,6 +113,64 @@ defmodule SandOS.AncsTest do
     assert Look.on(Color.blue()) == Color.white()
   end
 
+  test "what the user chose for an app in the Pebble app" do
+    alias SandOS.Notify.{Look, Prefs}
+    alias SandOS.Phone.Codec
+    attr = fn id, value -> <<id, byte_size(value)::little-16, value::binary>> end
+    record = fn attrs -> <<0::32, length(attrs), 0, IO.iodata_to_binary(attrs)::binary>> end
+
+    prefs = fn attrs ->
+      {:ok, attributes} = Codec.decode_app_prefs(record.(attrs))
+      Prefs.from_attributes(attributes)
+    end
+
+    # As the phone sends an app that is allowed.
+    assert prefs.([attr.(30, "Mail"), attr.(40, <<0>>), attr.(14, <<9::32>>), attr.(50, <<0::32>>)]) == %{}
+    assert Codec.decode_app_prefs(<<0::32, 3, 0, 30, 9>>) == :error
+
+    # 2026-12-31 10:16 UTC, a Thursday.
+    now = 1_798_712_160
+    out = fn prefs, attributes, now, offset -> Prefs.left_out(prefs, attributes, now, offset) end
+    assert out.(nil, %{}, now, 0) == nil
+    assert out.(prefs.([attr.(40, <<127>>)]), %{}, now, 0) == :muted
+
+    weekdays = prefs.([attr.(40, <<0b0111110>>)])
+    weekends = prefs.([attr.(40, <<0b1000001>>)])
+    days = fn prefs -> for d <- 0..6, do: out.(prefs, %{}, now + d * 86_400, 0) == :muted end
+    #                          Thu   Fri    Sat   Sun   Mon   Tue   Wed
+    assert days.(weekdays) == [true, true, false, false, true, true, true]
+    assert days.(weekends) == [false, false, true, true, false, false, false]
+    # Friday evening here is Saturday there.
+    assert out.(weekends, %{}, now + 86_400, 14 * 3600) == :muted
+
+    hour = prefs.([attr.(50, <<now + 3600::little-32>>)])
+    assert out.(hour, %{}, now, 0) == :muted
+    assert out.(hour, %{}, now + 3600, 0) == nil
+
+    # Not the title, any field but in this case only, and a regular expression.
+    filters = prefs.([attr.(51, <<3, 0, 2, 0, "Sale", 0, 0, 0, 1, "Ad", 0, 1, 0, 0, ".*", 0>>)])
+    assert out.(filters, %{title: "SALE", body: "big ad"}, now, 0) == nil
+    assert out.(filters, %{title: "Shop", body: "Our wholeSALE"}, now, 0) == :filtered
+    assert out.(filters, %{title: "Shop", subtitle: "Ad"}, now, 0) == :filtered
+
+    look = prefs.([attr.(28, <<0xC3>>), attr.(48, <<0x80000074::little-32>>), attr.(49, <<3::little-32, 200::little-32, 50::little-32, 99_999::little-32>>)])
+    item = %{attributes: %{app_id: "com.apple.MobileSMS"}}
+    assert Look.of(Prefs.dress(item, look)) == {:slack, 0xC3}
+    assert Prefs.dress(item, look).vibe == [200, 50, 10_000]
+    # One we have no drawing for leaves the app its own.
+    assert {:message, _} = Look.of(Prefs.dress(item, %{icon: 0x1E}))
+  end
+
+  test "the phone is told of an app, and never to change what it has" do
+    {0xB2DB, <<8, 7::little-16, 6, time::little-32, 5, "a.b.c", len::little-16, value::binary>>} =
+      SandOS.Phone.Codec.encode({:app_seen, 7, "a.b.c", "Abc"})
+
+    assert time == 0
+    assert byte_size(value) == len
+    assert SandOS.Phone.Codec.decode_app_prefs(value) == {:ok, %{app_name: "Abc", mute_days: <<0>>}}
+    assert SandOS.Phone.Codec.decode(0xB2DB, <<0x88, 7::little-16, 1>>) == {:blob_written, 7, 1}
+  end
+
   test "what is kept for after a restart" do
     item = %{id: {:ancs, make_ref(), <<1>>}, timestamp: 5, attributes: %{title: "Alice"}, actions: [], offers: [:negative]}
     call = Map.merge(item, %{id: {:ancs, make_ref(), <<2>>}, category: :incoming_call})

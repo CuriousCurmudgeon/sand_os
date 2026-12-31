@@ -300,6 +300,8 @@ def check_iphone(check, watch, phone, ancs):
             ancs.post("One of many", title=f"Burst {i}")
     logs("the last of 60 at once", posted("Burst 59"), burst, 20)
 
+    check_app_settings(check, watch, phone, ancs, logs, posted)
+
     # While away. iOS then tells of all it has, as there before.
     phone.disconnect()
     watch.wait("sandos: phone disconnected", 5, phone.since)
@@ -317,6 +319,55 @@ def check_iphone(check, watch, phone, ancs):
     watch.shot("iphone-denied")
     ancs.control_point_error = None
     logs("shared again", posted("Heidi"), lambda: ancs.post("Hello", title="Heidi"))
+
+
+def check_app_settings(check, watch, phone, ancs, logs, posted):
+    """What the user chose for an app in the Pebble app: BlobDB's database 6."""
+    import queue
+    import struct
+    pebble = phone.pebble
+    inbound = queue.Queue()
+    handle = pebble.register_raw_inbound_handler(inbound.put)
+
+    def receive(endpoint, timeout=5):
+        end = time.monotonic() + timeout
+        while (left := end - time.monotonic()) > 0:
+            try:
+                packet = inbound.get(timeout=left)
+            except queue.Empty:
+                break
+            if struct.unpack(">H", packet[2:4])[0] == endpoint:
+                return packet[4:]
+        return b""
+
+    def send(endpoint, payload):
+        pebble.send_raw(struct.pack(">HH", len(payload), endpoint) + payload)
+
+    def choose(app_id, *attributes):
+        value = struct.pack("<IBB", 0, len(attributes), 0) + b"".join(
+            struct.pack("<BH", i, len(v)) + v for i, v in attributes)
+        key = app_id.encode()
+        send(0xB1DB, struct.pack("<BHBB", 1, 77, 6, len(key)) + key + struct.pack("<H", len(value)) + value)
+        answer = receive(0xB1DB)
+        check(f"iPhone: settings of {app_id} taken", answer == struct.pack("<HB", 77, 1), answer.hex())
+
+    app = "com.example.news"
+    logs("from an app not known", posted("Kim"), lambda: ancs.post("News", title="Kim", app_id=app))
+    told = receive(0xB2DB)
+    check("iPhone: the Pebble app is told of it, as of 1970",
+          told[:1] == b"\x08" and told[3:8] == b"\x06" + bytes(4) and app.encode() in told, told.hex())
+    send(0xB2DB, b"\x88" + told[1:3] + b"\x01")
+
+    choose(app, (30, b"News"), (40, b"\x7f"))
+    logs("from a muted app, left out", f"sandos: notification left out, {app} is muted",
+         lambda: ancs.post("More news", title="Muted", app_id=app))
+    choose(app, (30, b"News"), (40, b"\x00"), (51, b"\x01\x00\x00\x00sport\x00"))
+    logs("with a filtered word, left out", f"sandos: notification left out, {app} is filtered",
+         lambda: ancs.post("Sports today", title="Filtered", app_id=app))
+    logs("allowed again", posted("Lee"), lambda: ancs.post("Quiet day", title="Lee", app_id=app))
+    check("iPhone: nothing of those left out", not re.search("from (Muted|Filtered)", watch.log()))
+    watch.wait("sandos: settings of 1 apps kept", 5)
+    pebble.unregister_endpoint(handle)
 
 
 async def read_battery(peer):
@@ -447,6 +498,10 @@ def run(check, watch):
         ancs.post("All work and no play. " * 60, title="Ivan")
         watch.wait("sandos: notification from Ivan", 5, since)
         check("after a reboot: iPhone notification", True)
+        since = watch.mark()
+        ancs.post("Sports today", title="Filtered", app_id="com.example.news")
+        watch.wait("left out, com.example.news is filtered", 5, since)
+        check("after a reboot: iPhone's app settings kept", True)
 
         # Forgotten from the Bluetooth screen: the launcher's fifth entry
         time.sleep(0.5)  # it is told of before it shows

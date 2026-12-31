@@ -6,7 +6,8 @@ defmodule SandOS.Phone do
   Handled so far: ping, time (get, set local, set UTC and time zone), the
   watch's versions and colour, which app runs, BlobDB's databases of
   notifications (`SandOS.Notify`), pins and reminders (`SandOS.Timeline`),
-  the weather (`SandOS.Weather`), screenshots (`SandOS.Phone.Screenshot`) and
+  the weather (`SandOS.Weather`), what the user chose for each app
+  (`SandOS.Notify.Prefs`), screenshots (`SandOS.Phone.Screenshot`) and
   Put Bytes for app packs (`SandOS.Installer`). `connected?/0` says whether the phone's session is
   open; `subscribe/0` gets `{:sandos_phone, :connected | :disconnected}`.
 
@@ -42,6 +43,8 @@ defmodule SandOS.Phone do
 
   def app_subscribe(uuid), do: GenServer.call(__MODULE__, {:app_subscribe, uuid, self()})
   def app_send(uuid, dict), do: GenServer.cast(__MODULE__, {:app_send, uuid, dict})
+  @doc "An iPhone's app sent a notification. The Pebble app lists it then, for the user to choose."
+  def app_seen(app_id, name), do: GenServer.cast(__MODULE__, {:app_seen, app_id, name})
   def app_started(uuid), do: GenServer.cast(__MODULE__, {:app_started, uuid})
 
   @impl true
@@ -59,6 +62,8 @@ defmodule SandOS.Phone do
        apps: apps,
        txid: 0,
        running: running,
+       # Of an iPhone's, told of on this connection.
+       seen: [],
        screenshot: nil
      }}
   end
@@ -81,6 +86,15 @@ defmodule SandOS.Phone do
     txid = rem(state.txid + 1, 256)
     send_raw(AppMessage.endpoint(), AppMessage.encode_push(txid, uuid, dict))
     {:noreply, %{state | txid: txid}}
+  end
+
+  def handle_cast({:app_seen, app_id, name}, state) do
+    if state.connected and app_id not in state.seen and byte_size(app_id) < 256 do
+      reply({:app_seen, length(state.seen) + 1, app_id, name})
+      {:noreply, %{state | seen: [app_id | state.seen]}}
+    else
+      {:noreply, state}
+    end
   end
 
   # The phone learns which app runs from this, now and when it asks.
@@ -128,7 +142,7 @@ defmodule SandOS.Phone do
     IO.puts("sandos: phone #{if connected, do: "connected", else: "disconnected"}")
     note = if connected, do: :connected, else: :disconnected
     for pid <- state.subs, do: send(pid, {:sandos_phone, note})
-    {:noreply, %{state | connected: connected}}
+    {:noreply, %{state | connected: connected, seen: []}}
   end
 
   def handle_info({:sandos_pp, endpoint, payload}, state) do
@@ -227,10 +241,11 @@ defmodule SandOS.Phone do
   defp handle_message(:color_request), do: reply({:color, :sandos_sys.color()})
   defp handle_message(:registry_request), do: reply(:registry_error)
 
-  # BlobDB: databases of pins, reminders, notifications and the weather; the others not yet.
+  # BlobDB: databases of pins, reminders, notifications, the weather and apps' settings; the others not yet.
   @timeline %{1 => :pin, 3 => :reminder}
   @notifications 4
   @weather 5
+  @app_prefs 6
 
   defp handle_message({:blob_insert, token, db, _key, value}) when is_map_key(@timeline, db) do
     status =
@@ -298,6 +313,32 @@ defmodule SandOS.Phone do
     SandOS.Weather.clear()
     reply({:blob_response, token, :success})
   end
+
+  defp handle_message({:blob_insert, token, @app_prefs, app_id, value}) do
+    status =
+      with {:ok, attributes} <- Codec.decode_app_prefs(value),
+           :ok <- SandOS.Notify.Prefs.insert(app_id, attributes) do
+        :success
+      else
+        {:error, :full} -> :database_full
+        _ -> :invalid_data
+      end
+
+    reply({:blob_response, token, status})
+  end
+
+  defp handle_message({:blob_delete, token, @app_prefs, app_id}) do
+    SandOS.Notify.Prefs.delete(app_id)
+    reply({:blob_response, token, :success})
+  end
+
+  defp handle_message({:blob_clear, token, @app_prefs}) do
+    SandOS.Notify.Prefs.clear()
+    reply({:blob_response, token, :success})
+  end
+
+  defp handle_message({:blob_written, _token, 1}), do: :ok
+  defp handle_message({:blob_written, _token, status}), do: IO.puts("sandos: the phone did not take an app (#{status})")
 
   defp handle_message({:blob_insert, token, _db, _key, _value}),
     do: reply({:blob_response, token, :not_supported})

@@ -10,6 +10,9 @@ To see on the watch, as they come up. All of it is on `main`.
 
 - [ ] Notifications have the icon of their app, in the list and opened, and its
       colour at the top when opened. An app not known has a bell on orange.
+- [ ] Only the apps allowed in the Pebble app send notifications, also after a
+      restart. A new app shows up in the Pebble app's list, and what was chosen
+      there for the others stays as it was.
 - [ ] Low battery: warnings at 10 % and 5 %; at 4 % only the time, with touch
       and shake off, until it is on the charger. An alarm still rings then.
 - [ ] An alarm on chosen days rings on those only.
@@ -67,10 +70,12 @@ order: the first one is what most of the others need.
 - [ ] Wake up at a set time for alarms, reminders and apps, also after a
       reboot.
 - [ ] Keep more data in flash: notifications, pins, alarms.
-- [ ] The rest of BlobDB: we take notifications, pins, reminders and weather.
-      Also apps, iOS notification settings, preferences, contacts,
-      app glances and settings; and BlobDB2, by which the watch sends
-      its own changes to the phone.
+- [ ] The rest of BlobDB: we take notifications, pins, reminders, weather
+      and the settings of an iPhone's apps. Also apps, preferences, contacts,
+      app glances and settings; and all of BlobDB2, by which the watch sends
+      its own changes to the phone: we only tell of new apps.
+- [ ] After Erase all data, does the phone send everything again (pins, weather,
+      apps' settings)? Stock says in its versions that it lost its data; we don't.
 - [ ] Report the capabilities we have to the phone; we report the weather app
       only.
 - [ ] Emoji and non-Latin text, languages and language packs.
@@ -90,6 +95,11 @@ order: the first one is what most of the others need.
       across reboots.
 - [x] Notifications have the icon and colour of their app, for the apps
       PebbleOS knows.
+- [x] An iPhone's apps as chosen in the Pebble app: muted, filtered, their icon,
+      colour and vibration.
+- [ ] Draw the rest of PebbleOS's icons the Pebble app offers for an app: sports,
+      travel, events. Until then the app keeps its own.
+- [ ] Mute an app from the watch.
 - [ ] Notifications as stock shows them: images, grouping by sender.
 - [ ] Phone calls of other phones: who calls, accept, decline.
 - [ ] Hands-free calls over Bluetooth Classic, with sound on the watch, and the

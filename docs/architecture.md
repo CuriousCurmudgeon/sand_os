@@ -132,7 +132,8 @@ Connections with that comparison is the only kind of pairing accepted.
 ### iPhone notifications
 
 iOS gives its notifications to a paired watch itself, through the Apple
-Notification Center Service (ANCS): the Pebble app has no part in it.
+Notification Center Service (ANCS): the Pebble app has no part in it but for
+what the user chooses there for each app.
 PebbleOS's ANCS client talks to it, `bindings/sandos_ancs_link.c` only carries,
 and `SandOS.Ancs` decides. The phone announces a notification by number; the
 watch then asks what it says, and once per app what the app is called, one
@@ -144,6 +145,13 @@ request at a time. The result goes to `SandOS.Notify`, like any other.
   hours without news, it subscribes again.
 - On connecting, iOS announces everything it has again. The watch takes only
   what came while it was away.
+- iOS sends the notifications of all apps. What the user chose in the Pebble app
+  (muted always, on some days or until a time, text filters, icon, colour,
+  vibration) comes over BlobDB, is kept by `SandOS.Notify.Prefs`, and those
+  muted or filtered are left out.
+- That list has the apps the watch told the phone of. It tells of an app when it
+  sends its first notification, dated 1970, as the phone lets the newer one win:
+  what the user chose must never lose to it.
 - Select on a notification clears it on the phone too. A call has a screen of
   its own (`SandOS.Notify.Call`): Up answers and Down declines, on the phone.
 - If the user does not share notifications with the watch, it says once how to

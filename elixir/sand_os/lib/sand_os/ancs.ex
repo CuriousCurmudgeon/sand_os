@@ -12,6 +12,9 @@ defmodule SandOS.Ancs do
   Those are for the phone to show, except the ones that came while the watch
   was away: see `verdict/4`.
 
+  iOS sends the notifications of all apps: those the user muted in the Pebble
+  app are left out here (`SandOS.Notify.Prefs`).
+
   An iPhone may stop sending although it stays connected. So every 15 minutes
   the watch asks for a notification that does not exist, to see whether it is
   answered. If not, or after 6 hours without news, it asks anew to be sent
@@ -20,6 +23,7 @@ defmodule SandOS.Ancs do
   use GenServer
 
   alias SandOS.Ancs.Codec
+  alias SandOS.Notify.Prefs
 
   @compile {:no_warn_undefined, :sandos_ancs}
 
@@ -258,6 +262,24 @@ defmodule SandOS.Ancs do
   defp drop_request(state, _uid), do: state
 
   defp got(state, event, %{app_id: app_id} = attrs) do
+    now = :erlang.system_time(:second)
+
+    case Prefs.left_out(Prefs.of(app_id), attrs, now, SandOS.Time.utc_offset()) do
+      nil ->
+        named(state, event, attrs)
+
+      why ->
+        IO.puts("sandos: notification left out, #{app_id} is #{why}")
+        finished(state)
+    end
+  end
+
+  defp got(state, event, attrs) do
+    put(state, event, attrs, nil)
+    finished(state)
+  end
+
+  defp named(state, event, %{app_id: app_id} = attrs) do
     case state.names do
       %{^app_id => name} ->
         put(state, event, attrs, name)
@@ -267,11 +289,6 @@ defmodule SandOS.Ancs do
         :ok = :sandos_ancs.get_app(app_id)
         request(state, {:app, event, attrs})
     end
-  end
-
-  defp got(state, event, attrs) do
-    put(state, event, attrs, nil)
-    finished(state)
   end
 
   defp put(state, event, attrs, app) do
@@ -288,7 +305,12 @@ defmodule SandOS.Ancs do
       offers: event.actions
     }
 
-    SandOS.Notify.insert(item, verdict(event, date, state.lost, now))
+    app_id = Map.get(attrs, :app_id)
+    prefs = if app_id, do: Prefs.of(app_id)
+    # The Pebble app has only the apps the watch told it of.
+    if app_id && prefs == nil, do: SandOS.Phone.app_seen(app_id, app || Map.get(attrs, :title) || app_id)
+
+    SandOS.Notify.insert(Prefs.dress(item, prefs), verdict(event, date, state.lost, now))
   end
 
   # The connection, or the service, is gone or starts anew.

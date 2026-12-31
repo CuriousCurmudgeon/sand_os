@@ -6,7 +6,8 @@ defmodule SandOS.Notify do
   (`SandOS.QuietTime`), vibrates.
 
   A notification is a map: `:id`, `:timestamp`, `:attributes` (`:title`,
-  `:subtitle`, `:body`, `:app`, ...) and `:actions`.
+  `:subtitle`, `:body`, `:app`, ...) and `:actions`; `:icon`, `:color` and
+  `:vibe` if the user chose them for its app (`SandOS.Notify.Prefs`).
 
   They are kept in flash, for after a restart.
 
@@ -74,7 +75,7 @@ defmodule SandOS.Notify do
 
           true ->
             unless SandOS.QuietTime.on?() do
-              SandOS.Power.vibrate(:double)
+              SandOS.Power.vibrate(Map.get(item, :vibe, :double))
               SandOS.Power.light_on()
             end
 

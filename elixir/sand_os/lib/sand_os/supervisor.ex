@@ -20,6 +20,7 @@ defmodule SandOS.Supervisor do
       SandOS.Display,
       SandOS.Input,
       SandOS.Notify,
+      SandOS.Notify.Prefs,
       SandOS.Ancs,
       SandOS.Alarm,
       SandOS.Timeline,

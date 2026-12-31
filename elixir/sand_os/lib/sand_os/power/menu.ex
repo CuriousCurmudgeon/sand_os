@@ -11,8 +11,8 @@ defmodule SandOS.Power.Menu do
 
   @compile {:no_warn_undefined, [:sandos_storage, :sandos_sys]}
 
-  # What services keep besides `SandOS.Storage`: SandOS.Notify, SandOS.Timeline.
-  @files ["sandos-notify", "sandos-timeline"]
+  # What services keep besides `SandOS.Storage`: SandOS.Notify, its Prefs, SandOS.Timeline.
+  @files ["sandos-notify", "sandos-app-prefs", "sandos-timeline"]
 
   alias SandOS.UI
   alias SandOS.UI.{Color, Menu}

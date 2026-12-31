@@ -5,7 +5,8 @@ defmodule SandOS.Notify.Look do
   are our own.
 
   An iPhone tells the app's id. The Pebble app sends the number of an icon of
-  PebbleOS, and a colour.
+  PebbleOS, and a colour. What the user chose for an app there goes first
+  (`SandOS.Notify.Prefs`).
   """
 
   import Bitwise
@@ -93,11 +94,22 @@ defmodule SandOS.Notify.Look do
     0x09 => :gmail,
     0x0A => :messenger,
     0x0B => :facebook,
+    0x0D => :alarm,
+    0x0E => :sun_cloud,
+    0x10 => :sun,
     0x13 => :mail,
     0x15 => :calendar,
+    0x19 => :cloud,
+    0x20 => :rain,
+    0x21 => :snow,
+    0x23 => :music,
+    0x25 => :sun_cloud,
     0x26 => :pay,
+    0x28 => :calendar,
     0x2D => :message,
     0x31 => :call,
+    0x34 => :rain,
+    0x35 => :snow,
     0x3A => :bbm,
     0x3B => :instagram,
     0x3C => :mailbox,
@@ -116,6 +128,12 @@ defmodule SandOS.Notify.Look do
     0x4F => :kakaotalk,
     0x50 => :kik,
     0x5F => :call,
+    0x52 => :maps,
+    0x53 => :settings,
+    0x54 => :sun,
+    0x55 => :sun,
+    0x60 => :calendar,
+    0x65 => :moon,
     0x6E => :facetime,
     0x6F => :amazon,
     0x70 => :maps,
@@ -148,10 +166,13 @@ defmodule SandOS.Notify.Look do
 
   @doc "The name of the icon, and the colour. A bell on orange for an app not known."
   def of(%{attributes: a} = item) do
-    case Map.get(@apps, Map.get(a, :app_id)) do
-      {icon, {r, g, b}} -> {icon, Color.rgb(r, g, b)}
-      nil -> {sent_icon(a) || by_category(Map.get(item, :category)), sent_color(a) || Color.rgb(3, 1, 0)}
-    end
+    {icon, color} =
+      case Map.get(@apps, Map.get(a, :app_id)) do
+        {icon, {r, g, b}} -> {icon, Color.rgb(r, g, b)}
+        nil -> {sent_icon(a) || by_category(Map.get(item, :category)), sent_color(a) || Color.rgb(3, 1, 0)}
+      end
+
+    {Map.get(@icons, Map.get(item, :icon)) || icon, Map.get(item, :color) || color}
   end
 
   @doc "Black or white, whichever can be read on a colour."
