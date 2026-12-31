@@ -22,14 +22,6 @@ To see on the watch, as they come up. All of it is on `main`.
       [Details](#battery-percentage)
 - [ ] The loading screen: colours, whether the sand runs smoothly, and how long
       it stays.
-- [ ] Crashes: after a crash of the firmware itself (none can be caused on
-      purpose), Hardware test > Crashes has it after the restart. Those of apps
-      were seen there on the watch.
-- [ ] Going back to the previous build. Install a normal one,
-      then one that crashes 20 s after each boot (`flash-sandos.sh --crashing`).
-      After the 3rd crash the first one is back, says so in a notification, and
-      has the crash under Hardware test > Crashes. If the recovery firmware
-      starts instead (a QR code), install again as from there.
 - [ ] Last of all, Erase all data: the settings are back to what they were at
       first, the phone must pair again, and SandOS stays. Then pair from the
       Bluetooth screen, which closes once the phone is paired.

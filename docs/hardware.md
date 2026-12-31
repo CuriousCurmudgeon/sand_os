@@ -217,7 +217,8 @@ The bootloader is [pblboot](https://github.com/coredevices/pblboot) v0.9.21
   4th crash. The previous build shows a notification, and logs the crash. This
   doesn't help a build that crashes before `main()`, or that only the hardware
   watchdog ends. `tools/fallback-check.py` checks it in the emulator, which
-  counts strikes as the bootloader does.
+  counts strikes as the bootloader does. Seen on the dev watch too, with a build
+  that crashes on purpose (`tools/pt2/flash-sandos.sh --crashing`).
 - `sandos_sys:reboot(:recovery)` sets `FORCE_PRF` and reboots. `SandOS.Phone`
   calls it when the phone sends Reset with the PRF command (endpoint 2003,
   `0xFF`), which is how the phone app gets a watch into PRF before installing
