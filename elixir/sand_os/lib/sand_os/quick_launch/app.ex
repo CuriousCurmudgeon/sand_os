@@ -1,6 +1,6 @@
 defmodule SandOS.QuickLaunch.App do
   @moduledoc "Which app each button opens from the watchface: select a button, then its app."
-  use SandOS.App, name: "Quick launch"
+  use SandOS.App, name: "Quick launch", icon: :launch
 
   alias SandOS.QuickLaunch
   alias SandOS.UI.Menu

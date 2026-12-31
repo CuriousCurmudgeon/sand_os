@@ -7,7 +7,7 @@ defmodule SandOS.Launcher do
   # SandOS.Apps starts the launcher with what to list: it cannot be called
   # back while it does.
   def init(%{apps: apps}) do
-    labels = for m <- apps, do: SandOS.App.name(m)
+    labels = for m <- apps, do: {:icon, SandOS.App.icon(m), SandOS.App.name(m)}
     {:ok, %{menu: %{title: "Apps", items: labels, selected: 0}, apps: apps}}
   end
 

@@ -4,8 +4,9 @@ defmodule SandOS.Timeline.View do
   alias SandOS.{Notify, Timeline, UI}
   alias SandOS.UI.Color
 
-  @title_h 32
-  @row_h 48
+  # The status bar and the title: SandOS.UI.Header. Four rows fill the rest.
+  @title_h 52
+  @row_h 44
   @line_h 24
 
   @doc "The pins from the selected one's neighbours on, as many as fit."
@@ -14,9 +15,8 @@ defmodule SandOS.Timeline.View do
     first = UI.Menu.first_row(selected, rows, length(pins))
 
     [
-      {:fill, Color.white()},
-      {:rect, 0, 0, w, @title_h - 2, Color.vivid_cerulean()},
-      {:text, 0, 1, w, "Timeline", :gothic_24_bold, Color.white(), :center}
+      {:fill, Color.white()}
+      | UI.Header.render("Timeline", w)
     ] ++
       (pins
        |> Enum.slice(first, rows)
@@ -38,8 +38,8 @@ defmodule SandOS.Timeline.View do
 
     [
       {:rect, 0, y, w, @row_h, bg},
-      {:text, 10, y + 1, w - 14, UI.fit(heading(pin, now, offset), :gothic_18, w - 18), :gothic_18, small, :left},
-      {:text, 10, y + 18, w - 14, UI.fit(pin.title, :gothic_24_bold, w - 18), :gothic_24_bold, fg, :left}
+      {:text, 10, y - 1, w - 14, UI.fit(heading(pin, now, offset), :gothic_18, w - 18), :gothic_18, small, :left},
+      {:text, 10, y + 15, w - 14, UI.fit(pin.title, :gothic_24_bold, w - 18), :gothic_24_bold, fg, :left}
     ]
   end
 

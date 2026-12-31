@@ -4,11 +4,10 @@ defmodule SandOS.Notify.App do
   again dismisses it, back returns to the list. The last line clears all of
   them, on the watch only.
   """
-  use SandOS.App, name: "Notifications"
+  use SandOS.App, name: "Notifications", icon: :bell
 
   alias SandOS.Notify.View
   alias SandOS.UI.Menu
-  alias SandOS.UI.Color
 
   def init(_), do: {:ok, list_state(0)}
 
@@ -79,14 +78,8 @@ defmodule SandOS.Notify.App do
 
   defp last(menu, label), do: %{menu | items: Enum.slice(menu.items, 0, length(menu.items) - 1) ++ [label]}
 
-  def render(%{view: :list, items: []}) do
-    {w, _} = SandOS.Display.size()
-
-    [
-      {:fill, Color.white()},
-      {:text, 0, 90, w, "No notifications", :gothic_24_bold, Color.dark_gray(), :center}
-    ]
-  end
+  def render(%{view: :list, items: []}),
+    do: SandOS.UI.Header.empty("Notifications", :bell, "No notifications", "", SandOS.Display.size())
 
   def render(%{view: :list} = s), do: Menu.render(s.menu, SandOS.Display.size())
 

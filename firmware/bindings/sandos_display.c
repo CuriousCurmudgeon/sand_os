@@ -28,6 +28,10 @@
  *   {ring, CX, CY, R, Color}             1 px outline
  *   {text, X, Y, Text, Font, Color}      left aligned, Y is the line top
  *   {text, X, Y, W, Text, Font, Color, Align}   Align: left | center | right
+ *   {icon, X, Y, Icon, Color}            Icon a binary: width, height, then
+ *       its rows from the top, 2 bits a pixel, the leftmost in the high bits,
+ *       each row filled up to a byte. 0 leaves what is there, 3 is Color, 1
+ *       and 2 are in between. Made by tools/make-icons.py.
  *   {clip, X, Y, W, H} | {clip, none}
  *
  * SPDX-License-Identifier: Apache-2.0
@@ -313,6 +317,46 @@ static void draw_text(int x, int y, const struct pbf_font *font, const uint8_t *
     dirty(y, y + font->max_height - 1);
 }
 
+// ---- Icons -------------------------------------------------------------------
+
+// c over what is there, a thirds of it.
+static inline void blend(int x, int y, uint8_t c, unsigned a)
+{
+    if (x < s_cx0 || x > s_cx1 || y < s_cy0 || y > s_cy1) {
+        return;
+    }
+    uint8_t *p = &s_fb.data[y * s_fb.pitch + x];
+    unsigned out = 0xC0;
+    for (unsigned shift = 0; shift < 6; shift += 2) {
+        unsigned from = (*p >> shift) & 3, to = (c >> shift) & 3;
+        out |= ((from * (3 - a) + to * a + 1) / 3) << shift;
+    }
+    *p = (uint8_t) out;
+}
+
+static bool draw_icon(int x, int y, const uint8_t *icon, size_t len, uint8_t c)
+{
+    if (len < 2) {
+        return false;
+    }
+    int w = icon[0], h = icon[1];
+    size_t pitch = ((size_t) w + 3) / 4;
+    if (len != 2 + pitch * (size_t) h) {
+        return false;
+    }
+    const uint8_t *row = icon + 2;
+    for (int j = 0; j < h; j++, row += pitch) {
+        for (int i = 0; i < w; i++) {
+            unsigned a = (row[i / 4] >> (6 - 2 * (i % 4))) & 3;
+            if (a != 0) {
+                blend(x + i, y + j, c, a);
+            }
+        }
+    }
+    dirty(y, y + h - 1);
+    return true;
+}
+
 // ---- Commands --------------------------------------------------------------
 
 static inline bool int_at(term t, int i, int *out)
@@ -393,6 +437,11 @@ static bool render_one(GlobalContext *glb, term cmd)
         }
         draw_text(x, y, font, s, len, (uint8_t) color);
         return true;
+    }
+    if (ATOM_IS(op, "\x4", "icon") && n == 5 && int_at(cmd, 1, &a) && int_at(cmd, 2, &b) && int_at(cmd, 4, &c)) {
+        term icon = term_get_tuple_element(cmd, 3);
+        return term_is_binary(icon)
+            && draw_icon(a, b, (const uint8_t *) term_binary_data(icon), term_binary_size(icon), (uint8_t) c);
     }
     if (ATOM_IS(op, "\x4", "clip")) {
         if (n == 2 && ATOM_IS(term_get_tuple_element(cmd, 1), "\x4", "none")) {

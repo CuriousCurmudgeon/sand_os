@@ -12,7 +12,7 @@ defmodule Jira do
   Screens: home (the columns), list (one column's issues), issue. Up and
   Down move or scroll, Select or a tap opens, Back goes up a screen.
   """
-  use SandOS.App, name: "Jira", heap_kib: 96
+  use SandOS.App, name: "Jira", icon: :board, heap_kib: 96
 
   @compile {:no_warn_undefined, :sandos_display}
 

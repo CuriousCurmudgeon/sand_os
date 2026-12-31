@@ -3,7 +3,7 @@ defmodule SandOS.Music.App do
   What plays on the phone. Select plays and pauses; up and down go to the
   track before and after, and held change the volume.
   """
-  use SandOS.App, name: "Music"
+  use SandOS.App, name: "Music", icon: :music
 
   alias SandOS.Music
   alias SandOS.UI
@@ -63,9 +63,8 @@ defmodule SandOS.Music.App do
 
   def draw(info, elapsed, {w, h}) do
     [
-      {:fill, Color.white()},
-      {:rect, 0, 0, w, 34, Color.orange()},
-      {:text, 0, 2, w, "Music", :gothic_24_bold, Color.white(), :center}
+      {:fill, Color.white()}
+      | UI.Header.render("Music", w, Color.orange())
     ] ++ body(info, elapsed, w, h)
   end
 
@@ -77,10 +76,10 @@ defmodule SandOS.Music.App do
 
     title =
       for {line, i} <- Enum.with_index(lines),
-          do: {:text, @margin, 72 + i * 30, line, :gothic_28_bold, Color.black()}
+          do: {:text, @margin, 82 + i * 30, line, :gothic_28_bold, Color.black()}
 
-    [{:text, @margin, 42, UI.fit(info.artist, :gothic_24, w - 2 * @margin), :gothic_24, Color.dark_gray()}] ++
-      title ++ progress(info, elapsed, w, h - 66) ++ foot(info, w, h - 26)
+    [{:text, @margin, 56, UI.fit(info.artist, :gothic_24, w - 2 * @margin), :gothic_24, Color.dark_gray()}] ++
+      title ++ progress(info, elapsed, w, h - 62) ++ foot(info, w, h - 24)
   end
 
   defp progress(%{duration: 0}, elapsed, _w, y),

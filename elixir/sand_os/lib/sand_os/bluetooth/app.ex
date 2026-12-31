@@ -3,7 +3,7 @@ defmodule SandOS.Bluetooth.App do
   Bluetooth settings: the watch's name, and its phone. While this is open a
   new phone can pair, which closes it. Select, twice, forgets the paired phone.
   """
-  use SandOS.App, name: "Bluetooth"
+  use SandOS.App, name: "Bluetooth", icon: :bluetooth
 
   alias SandOS.UI.Color
 
@@ -36,17 +36,16 @@ defmodule SandOS.Bluetooth.App do
 
   def draw(info, sure, {w, h}) do
     [
-      {:fill, Color.white()},
-      {:rect, 0, 0, w, 34, Color.vivid_cerulean()},
-      {:text, 0, 2, w, "Bluetooth", :gothic_24_bold, Color.white(), :center}
+      {:fill, Color.white()}
+      | SandOS.UI.Header.render("Bluetooth", w)
     ] ++ body(info, sure, w, h)
   end
 
   defp body(%{state: :up} = info, sure, w, h) do
     [
-      {:text, 0, 46, w, info.name, :gothic_28_bold, Color.black(), :center},
-      {:text, 0, 80, w, SandOS.Bluetooth.format_address(info.address), :gothic_18, Color.dark_gray(), :center},
-      {:text, 0, 116, w, phone(info), :gothic_24, Color.black(), :center},
+      {:text, 0, 58, w, info.name, :gothic_28_bold, Color.black(), :center},
+      {:text, 0, 90, w, SandOS.Bluetooth.format_address(info.address), :gothic_18, Color.dark_gray(), :center},
+      {:text, 0, 124, w, phone(info), :gothic_24, Color.black(), :center},
       {:text, 0, h - 44, w, hint(info, sure), :gothic_18_bold, if(sure, do: Color.red(), else: Color.dark_gray()),
        :center}
     ]

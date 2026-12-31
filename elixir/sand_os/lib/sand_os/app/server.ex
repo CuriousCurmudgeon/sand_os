@@ -12,6 +12,8 @@ defmodule SandOS.App.Server do
     words = div(SandOS.App.heap_kib(module) * 1024, :erlang.system_info(:wordsize))
     :erlang.process_flag(:max_heap_size, words)
     ref = Process.monitor(apps)
+    # Popups and watchfaces have no status bar.
+    if SandOS.App.type(module) == :app and SandOS.App.popup(module) == nil, do: SandOS.Status.subscribe()
     {:ok, app_state} = module.init(arg)
     {:ok, %{module: module, app: app_state, apps: apps, apps_ref: ref, touch: Touch.new()}}
   end

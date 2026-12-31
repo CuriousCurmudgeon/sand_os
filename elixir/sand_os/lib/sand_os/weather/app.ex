@@ -1,6 +1,6 @@
 defmodule SandOS.Weather.App do
   @moduledoc "The weather at one place, now, today and tomorrow. Up and Down go through the places."
-  use SandOS.App, name: "Weather"
+  use SandOS.App, name: "Weather", icon: :sun_cloud
 
   alias SandOS.{UI, Weather}
   alias SandOS.UI.Color
@@ -30,15 +30,8 @@ defmodule SandOS.Weather.App do
   def handle_input({:tap, _, _}, s), do: {:ok, %{s | index: rem(s.index + 1, max(1, length(s.places)))}}
   def handle_input(_, s), do: {:ok, s}
 
-  def render(%{places: []}) do
-    {w, _} = SandOS.Display.size()
-
-    [
-      {:fill, Color.white()},
-      {:text, 0, 80, w, "No weather yet", :gothic_24_bold, Color.black(), :center},
-      {:text, 0, 112, w, "It comes from the phone app", :gothic_18, Color.dark_gray(), :center}
-    ]
-  end
+  def render(%{places: []}),
+    do: UI.Header.empty("Weather", :sun_cloud, "No weather yet", "It comes from the phone app", SandOS.Display.size())
 
   def render(s) do
     age = :erlang.system_time(:second) - Enum.at(s.places, s.index).updated
@@ -54,16 +47,17 @@ defmodule SandOS.Weather.App do
 
     [
       {:fill, Color.white()},
-      {:rect, 0, 0, w, 34, color(place.type)},
-      {:text, 0, 2, w, UI.fit(place.name, :gothic_24_bold, wide), :gothic_24_bold, Color.white(), :center},
-      {:text, @margin, 40, degrees(place.now), :leco_42_numbers, Color.black()},
-      {:text, @margin, 88, UI.fit(place.says, :gothic_24_bold, wide), :gothic_24_bold, Color.black()},
-      {:text, @margin, 114, range(high, low), :gothic_24, Color.dark_gray()},
+      UI.Icon.draw(Weather.icon(place.type), w - @margin - 48, 56, color(place.type), 48),
+      UI.Icon.draw(Weather.icon(type), w - @margin - 24, 180, color(type)),
+      {:text, @margin, 52, degrees(place.now), :leco_42_numbers, Color.black()},
+      {:text, @margin, 95, UI.fit(place.says, :gothic_24_bold, wide), :gothic_24_bold, Color.black()},
+      {:text, @margin, 118, range(high, low), :gothic_24, Color.dark_gray()},
       {:rect, @margin, 148, wide, 1, Color.light_gray()},
       {:text, @margin, 150, "Tomorrow", :gothic_18_bold, Color.dark_gray()},
-      {:text, @margin, 168, UI.fit(Weather.words(type), :gothic_24_bold, wide), :gothic_24_bold, Color.black()},
+      {:text, @margin, 168, UI.fit(Weather.words(type), :gothic_24_bold, wide - 30), :gothic_24_bold, Color.black()},
       {:text, @margin, 194, range(high2, low2), :gothic_24, Color.dark_gray()}
     ] ++
+      UI.Header.fit(place.name, w, color(place.type)) ++
       if(count > 1, do: [{:text, 0, 150, w - @margin, "#{index + 1} of #{count}", :gothic_18, Color.dark_gray(), :right}], else: []) ++
       if(age > @old_s, do: [{:text, 0, h - 20, w - 4, ago(age), :gothic_18, Color.red(), :right}], else: [])
   end

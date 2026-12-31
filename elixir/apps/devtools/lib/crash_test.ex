@@ -4,7 +4,7 @@ defmodule Devtools.CrashTest do
   down: select raises, down exits with an error, up eats memory until its
   heap limit.
   """
-  use SandOS.App, name: "Crash test"
+  use SandOS.App, name: "Crash test", icon: :bug
 
   alias SandOS.UI.Color
 

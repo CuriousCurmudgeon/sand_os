@@ -1,6 +1,6 @@
 defmodule SandOS.Settings.App do
   @moduledoc "The settings. Select goes to the next choice."
-  use SandOS.App, name: "Settings"
+  use SandOS.App, name: "Settings", icon: :settings
 
   alias SandOS.Settings
   alias SandOS.UI.Menu

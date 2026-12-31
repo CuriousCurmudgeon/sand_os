@@ -33,6 +33,11 @@ defmodule SandOS.App do
   the highest priority is in front, the newest of equals. Ours: notifications
   1, pairing 2, calls 3, alarms 4.
 
+  `icon: name` is its picture in the launcher, one of `SandOS.UI.Icon`'s or a
+  binary of its own.
+
+  While it is open, it is also redrawn when what the status bar shows changes.
+
   With the battery almost empty nothing opens, except with `low_power: true`:
   for alarms.
   """
@@ -56,6 +61,7 @@ defmodule SandOS.App do
     popup = Keyword.get(opts, :popup)
     low_power = Keyword.get(opts, :low_power, false)
     swipe_back = Keyword.get(opts, :swipe_back, true)
+    icon = Keyword.get(opts, :icon, :app)
 
     quote do
       @behaviour SandOS.App
@@ -66,7 +72,8 @@ defmodule SandOS.App do
           heap_kib: unquote(heap_kib),
           popup: unquote(popup),
           low_power: unquote(low_power),
-          swipe_back: unquote(swipe_back)
+          swipe_back: unquote(swipe_back),
+          icon: unquote(icon)
         }
     end
   end
@@ -74,6 +81,9 @@ defmodule SandOS.App do
   def type(module), do: module.__sandos_app__().type
   def name(module), do: module.__sandos_app__().name
   def heap_kib(module), do: module.__sandos_app__().heap_kib
+
+  # Installed packs may be older than this key.
+  def icon(module), do: Map.get(module.__sandos_app__(), :icon, :app)
 
   @doc "The priority of a popup, nil for anything else."
   # Installed packs may be older than this key.

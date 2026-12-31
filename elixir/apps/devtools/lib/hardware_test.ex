@@ -7,7 +7,7 @@ defmodule Devtools.HardwareTest do
   watch there is no console to read them from.
   """
   # The touch page follows the finger wherever it goes.
-  use SandOS.App, name: "Hardware test", swipe_back: false
+  use SandOS.App, name: "Hardware test", icon: :chip, swipe_back: false
 
   alias SandOS.UI
   alias SandOS.UI.{Color, Menu}

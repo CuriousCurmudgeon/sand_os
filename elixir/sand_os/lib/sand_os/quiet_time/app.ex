@@ -3,7 +3,7 @@ defmodule SandOS.QuietTime.App do
   Quiet time now, daily, and its hours. Select changes a line: the first two
   between on and off, a time as an alarm's. Setting one turns the daily hours on.
   """
-  use SandOS.App, name: "Quiet time"
+  use SandOS.App, name: "Quiet time", icon: :moon
 
   alias SandOS.QuietTime
   alias SandOS.UI.Menu

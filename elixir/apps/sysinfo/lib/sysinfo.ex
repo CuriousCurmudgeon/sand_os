@@ -3,7 +3,7 @@ defmodule SysInfo do
   System information, refreshed every second. Opening it also prints the
   threads' stacks and the kernel heap on the console.
   """
-  use SandOS.App, name: "System"
+  use SandOS.App, name: "System", icon: :info
 
   @compile {:no_warn_undefined, :sandos_debug}
 
@@ -56,20 +56,19 @@ defmodule SysInfo do
     ]
 
     header = [
-      {:fill, Color.white()},
-      {:rect, 0, 0, w, 34, Color.vivid_cerulean()},
-      {:text, 0, 2, w, "System", :gothic_24_bold, Color.white(), :center}
+      {:fill, Color.white()}
+      | SandOS.UI.Header.render("System", w)
     ]
 
     body =
       rows
       |> Enum.with_index()
       |> Enum.flat_map(fn {{label, value}, i} ->
-        y = 36 + i * 24
+        y = 51 + i * 22
 
         [
           {:text, 6, y, value, :gothic_18_bold, Color.black()},
-          {:text, 6, y + 14, w - 12, label, :gothic_14, Color.dark_gray(), :right}
+          {:text, 6, y + 4, w - 12, label, :gothic_14, Color.dark_gray(), :right}
         ]
       end)
 

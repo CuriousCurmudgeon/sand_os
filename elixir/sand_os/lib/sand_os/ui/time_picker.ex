@@ -57,14 +57,13 @@ defmodule SandOS.UI.TimePicker do
     half = div(w, 2)
 
     [
-      {:fill, Color.white()},
-      {:rect, 0, 0, w, 30, Color.vivid_cerulean()},
-      {:text, 0, 1, w, title(p), :gothic_24_bold, Color.white(), :center}
+      {:fill, Color.white()}
+      | UI.Header.render(title(p), w)
     ] ++
       number(UI.two_digits(h), 8, half - 16, part == :hour) ++
       number(UI.two_digits(m), half + 8, half - 16, part == :minute) ++
       [
-        {:text, 0, 74, w, ":", :leco_60_numbers_am_pm, Color.black(), :center},
+        {:text, 0, 88, w, ":", :leco_60_numbers_am_pm, Color.black(), :center},
         {:text, 0, height - 34, w, "Select: " <> if(part == :hour, do: "minutes", else: "done"), :gothic_18,
          Color.dark_gray(), :center}
       ]
@@ -77,6 +76,6 @@ defmodule SandOS.UI.TimePicker do
 
   defp number(text, x, w, chosen?) do
     {bg, fg} = if chosen?, do: {Color.vivid_cerulean(), Color.white()}, else: {Color.white(), Color.black()}
-    [{:rect, x, 66, w, 86, bg}, {:text, x, 74, w, text, :leco_60_numbers_am_pm, fg, :center}]
+    [{:rect, x, 80, w, 86, bg}, {:text, x, 88, w, text, :leco_60_numbers_am_pm, fg, :center}]
   end
 end

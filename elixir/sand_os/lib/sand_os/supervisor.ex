@@ -25,6 +25,7 @@ defmodule SandOS.Supervisor do
       SandOS.Timeline,
       SandOS.Phone,
       SandOS.Bluetooth,
+      SandOS.Status,
       SandOS.Music,
       {SandOS.Apps, opts},
       SandOS.Power.Low

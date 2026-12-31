@@ -22,6 +22,7 @@ defmodule RestartCheck do
     SandOS.Notify,
     SandOS.Phone,
     SandOS.Bluetooth,
+    SandOS.Status,
     SandOS.Apps
   ]
 

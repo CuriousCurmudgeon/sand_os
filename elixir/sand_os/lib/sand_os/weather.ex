@@ -82,4 +82,11 @@ defmodule SandOS.Weather do
   def words(7), do: "Sunny"
   def words(8), do: "Rain and snow"
   def words(_), do: ""
+
+  @doc "Its picture, of `SandOS.UI.Icon`'s."
+  def icon(0), do: :sun_cloud
+  def icon(type) when type in [2, 5, 8], do: :snow
+  def icon(type) when type in [3, 4], do: :rain
+  def icon(7), do: :sun
+  def icon(_), do: :cloud
 end

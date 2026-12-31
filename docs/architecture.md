@@ -20,6 +20,7 @@ reasons for the design, are in [design.md](design.md).
 │                      ├─ SandOS.Timeline pins, reminders                      │
 │                      ├─ SandOS.Phone    Pebble protocol endpoints (+ Codec)  │
 │                      ├─ SandOS.Bluetooth  who may pair, pairing, its app     │
+│                      ├─ SandOS.Status   what the status bar shows            │
 │                      ├─ SandOS.Music    what plays on an iPhone              │
 │                      └─ SandOS.Apps     watchface, one app in front, launcher│
 ├──────────────────── NIFs: Erlang modules implemented in C ───────────────────┤
@@ -96,7 +97,7 @@ Each binding is an Erlang module whose functions are NIFs, listed once in
 | Module | What |
 |---|---|
 | `sandos_time` | `start_ticks/1`, `stop_ticks/1` (wall-clock boundaries from `pbl_wallclock_work`), `utc_ms/0`, `set_utc/1` (also the RTC) |
-| `sandos_display` | `render/1` (command list), `flush/0` (async, dirty rows), `info/0`, `text_width/2`, `font_height/1`. PebbleOS's PBF fonts, read in place. |
+| `sandos_display` | `render/1` (command list), `flush/0` (async, dirty rows), `info/0`, `text_width/2`, `font_height/1`. PebbleOS's PBF fonts, read in place. Icons: shapes in one colour, with soft edges. |
 | `sandos_input` | buttons, touch, gestures → `{sandos_input, ...}` |
 | `sandos_power` | `backlight/1`, `vibe/1` (0..100), `battery/0`, `charge/0` (percent, from Nordic's fuel gauge library on the watch), `asleep/0` (deep sleep since boot), `idle_times/0` (each idle state since boot), `wakes/0` (what ended deep sleep, how often and for how long), charger plug events |
 | `sandos_storage` | key-value settings on PFS, kept across reboots; whole files (`write_file/2`, `read_file/1`, `delete_file/1`) for app packs |
@@ -173,6 +174,15 @@ accepts frames from the owner, which `SandOS.Apps` sets.
 A popup is an app with `popup: priority`: it comes up over what is open, which
 runs on unseen and is there again when the popup closes. A popup waits under
 more important ones.
+
+`SandOS.UI.Header` draws the top of a screen: the status bar (time, battery,
+quiet time, phone away) and a title; menus have it by themselves.
+`SandOS.Status` keeps what the bar shows where `render/1` can read it without
+asking another process, and has the open app draw again when it changes.
+
+Icons are drawn in `art/icons` (SVG). `tools/make-icons.py` makes from them the
+shapes in `elixir/sand_os/icons`, which `SandOS.UI.Icon` takes in when it is
+compiled: they stay in flash. `icon: name` gives an app its own in the launcher.
 
 ## Installed apps
 

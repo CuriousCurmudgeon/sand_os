@@ -1,6 +1,6 @@
 defmodule Stopwatch do
   @moduledoc "A stopwatch: select starts and stops, down resets."
-  use SandOS.App, name: "Stopwatch"
+  use SandOS.App, name: "Stopwatch", icon: :stopwatch
 
   alias SandOS.UI
   alias SandOS.UI.Color

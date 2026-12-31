@@ -7,7 +7,7 @@ defmodule SandOS.Power.Menu do
   the paired phone. Unlike stock's factory reset it leaves the firmware, which
   stock erases to have the phone install it again.
   """
-  use SandOS.App, name: "Power"
+  use SandOS.App, name: "Power", icon: :power
 
   @compile {:no_warn_undefined, [:sandos_storage, :sandos_sys]}
 

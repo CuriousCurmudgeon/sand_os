@@ -1,18 +1,19 @@
 defmodule SandOS.UI.Menu do
   @moduledoc """
-  A vertical list menu: a title bar and rows, one highlighted, scrolled to
+  A vertical list menu: a header and rows, one highlighted, scrolled to
   keep it visible. Pure: `render/2` gives canvas commands, `move/3` the
   new selection. An item is its label, or `{label, value}` with the value at
-  the right.
+  the right. `{:icon, icon, item}` has an icon (`SandOS.UI.Icon`) before it.
 
       menu = %{title: "Apps", items: ["System", "Stopwatch"], selected: 0}
       SandOS.UI.Menu.render(menu, {200, 228})
   """
 
-  alias SandOS.UI.Color
+  alias SandOS.UI.{Color, Header, Icon}
 
-  @title_h 32
-  @row_h 40
+  # The status bar and the title: SandOS.UI.Header. Four rows fill the rest.
+  @title_h 52
+  @row_h 44
 
   def move(%{items: items, selected: i} = menu, :up, _), do: %{menu | selected: wrap(i - 1, length(items))}
   def move(%{items: items, selected: i} = menu, :down, _), do: %{menu | selected: wrap(i + 1, length(items))}
@@ -45,11 +46,7 @@ defmodule SandOS.UI.Menu do
     first = first_row(selected, rows, length(items))
     shown = items |> Enum.slice(first, rows)
 
-    header = [
-      {:fill, Color.white()},
-      {:rect, 0, 0, w, @title_h - 2, Color.vivid_cerulean()},
-      {:text, 0, 1, w, title, :gothic_24_bold, Color.white(), :center}
-    ]
+    header = [{:fill, Color.white()} | Header.render(title, w)]
 
     body =
       shown
@@ -59,7 +56,7 @@ defmodule SandOS.UI.Menu do
         selected? = i == selected
         bg = if selected?, do: Color.vivid_cerulean(), else: Color.white()
         fg = if selected?, do: Color.white(), else: Color.black()
-        [{:rect, 0, y, w, @row_h, bg} | row(label, y, w, fg)]
+        [{:rect, 0, y, w, @row_h, bg} | row(label, 10, y, w, fg)]
       end)
 
     scroll =
@@ -74,9 +71,10 @@ defmodule SandOS.UI.Menu do
     header ++ body ++ scroll
   end
 
-  defp row({label, value}, y, w, fg) do
-    row(label, y, w, fg) ++ [{:text, 10, y + 10, w - 18, value, :gothic_18, fg, :right}]
-  end
+  defp row({:icon, icon, item}, x, y, w, fg), do: [Icon.draw(icon, x, y + 10, fg) | row(item, x + 34, y, w, fg)]
 
-  defp row(label, y, _w, fg), do: [{:text, 10, y + 6, label, :gothic_24_bold, fg}]
+  defp row({label, value}, x, y, w, fg),
+    do: row(label, x, y, w, fg) ++ [{:text, 10, y + 12, w - 18, value, :gothic_18, fg, :right}]
+
+  defp row(label, x, y, _w, fg), do: [{:text, x, y + 8, label, :gothic_24_bold, fg}]
 end

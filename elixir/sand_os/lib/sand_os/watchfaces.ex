@@ -3,7 +3,7 @@ defmodule SandOS.Watchfaces do
   Chooses the watchface: Up and Down go through them, each shown as it will
   look, ticking. Select keeps the one shown, across reboots too.
   """
-  use SandOS.App, name: "Watchfaces", heap_kib: 96
+  use SandOS.App, name: "Watchfaces", icon: :watch, heap_kib: 96
 
   alias SandOS.UI.Color
 

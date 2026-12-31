@@ -18,7 +18,11 @@ defmodule SandOS.QuietTime do
   `:by_hand`: `:on`, `{:off_until, seconds}` or nil.
   """
   def get, do: Map.merge(@default, SandOS.Storage.get(@key, %{}))
-  def put(set), do: SandOS.Storage.put(@key, set)
+
+  def put(set) do
+    :ok = SandOS.Storage.put(@key, set)
+    SandOS.Status.refresh()
+  end
 
   def on?, do: on?(get(), SandOS.Time.now())
 

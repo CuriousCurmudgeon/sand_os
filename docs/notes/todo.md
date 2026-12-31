@@ -55,10 +55,12 @@ order: the first one is what most of the others need.
 
 ### Groundwork
 
-- [ ] Draw bitmaps and icons; the canvas has only shapes and text.
+- [x] Icons, in one colour.
+- [ ] Bitmaps in many colours.
 - [ ] Animations and transitions between screens.
-- [ ] The common UI parts: status bar, scrolling text, action menu, option
-      list, dialogs, number and time pickers, progress. We have a list menu.
+- [ ] The common UI parts: scrolling text, action menu, option list, dialogs,
+      number picker, progress. We have a list menu, a time picker, and a header
+      with a status bar.
 - [x] Popups that queue by priority and return to what was open.
 - [ ] Wake up at a set time for alarms, reminders and apps, also after a
       reboot.
@@ -117,7 +119,7 @@ that are not among stock's: stopwatch, system information, Jira.
 - [ ] **Send Text.**
 - [ ] Watchfaces like stock's TicToc and Kickstart, without the health data.
 - [x] Battery on the watchface: when low, always or never.
-- [ ] Launcher: icons, app glances, the order chosen on the phone.
+- [ ] Launcher: app glances, the order chosen on the phone.
 - [x] Quick launch: hold or press a button on the watchface to open an app, with
       its setup.
 - [ ] Toggles for quick launch: quiet time, airplane mode, backlight, wake on

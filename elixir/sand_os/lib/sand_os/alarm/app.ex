@@ -3,7 +3,7 @@ defmodule SandOS.Alarm.App do
   The alarms: a list, and a way to add one. Selecting one shows what can be
   changed.
   """
-  use SandOS.App, name: "Alarms"
+  use SandOS.App, name: "Alarms", icon: :alarm
 
   alias SandOS.UI.Menu
   alias SandOS.UI.TimePicker

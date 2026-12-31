@@ -3,7 +3,7 @@ defmodule SandOS.Timeline.App do
   The timeline: what is next at the top when it opens, what was above. Up and
   Down move, Select shows one pin.
   """
-  use SandOS.App, name: "Timeline"
+  use SandOS.App, name: "Timeline", icon: :calendar
 
   alias SandOS.Timeline
   alias SandOS.Timeline.View
@@ -41,10 +41,8 @@ defmodule SandOS.Timeline.App do
   def handle_back(%{scroll: nil}), do: :close
   def handle_back(s), do: {:ok, %{s | scroll: nil}}
 
-  def render(%{pins: []}) do
-    {w, _} = SandOS.Display.size()
-    [{:fill, Color.white()}, {:text, 0, 90, w, "Nothing planned", :gothic_24_bold, Color.dark_gray(), :center}]
-  end
+  def render(%{pins: []}),
+    do: SandOS.UI.Header.empty("Timeline", :calendar, "Nothing planned", "", SandOS.Display.size())
 
   def render(%{scroll: nil} = s), do: View.list(s.pins, s.selected, s.now, s.offset, SandOS.Display.size())
 

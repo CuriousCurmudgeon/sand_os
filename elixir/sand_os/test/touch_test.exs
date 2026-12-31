@@ -57,12 +57,13 @@ defmodule SandOS.TouchTest do
     size = {200, 228}
     menu = %{title: "T", items: ~w(a b c d e f g h), selected: 0}
     assert Menu.tap(menu, 10, size) == nil
-    assert Menu.tap(menu, 33, size).selected == 0
-    assert Menu.tap(menu, 32 + 85, size).selected == 2
-    # Below the last row that fits.
-    assert Menu.tap(menu, 227, size) == nil
+    assert Menu.tap(menu, 53, size).selected == 0
+    assert Menu.tap(menu, 52 + 90, size).selected == 2
+    # The rows go down to the edge; on a higher screen there is some rest.
+    assert Menu.tap(menu, 227, size).selected == 3
+    assert Menu.tap(menu, 229, {200, 230}) == nil
     # Scrolled, the row is another.
-    assert Menu.tap(%{menu | selected: 7}, 33, size).selected == 4
+    assert Menu.tap(%{menu | selected: 7}, 53, size).selected == 4
     assert Menu.tap(%{menu | items: ["a"]}, 100, size) == nil
 
     assert Menu.scroll(menu, :up).selected == 0
