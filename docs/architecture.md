@@ -246,7 +246,7 @@ says.
 | Same, then `tools/pp-reset.py` | The phone's "reset into recovery" sets the bootloader's FORCE_PRF bit across a reboot |
 | `tools/alarm-check.py` | Sets an alarm with the buttons: it rings, stays in front of a notification, snoozes, and rings again after a reboot |
 | `tools/pt2/check-timeouts.py` | The flashing tools give up, saying why, when the phone or the watch does not answer |
-| `tools/crash-check.sh` | Crashes an app and then the firmware in three ways: each must be in the crash log after the reboot, without values, and its addresses lead to the code (`elixir/examples/crash_check`) |
+| `tools/crash-check.sh` | Crashes an app, also by its memory limit, and then the firmware in three ways: each must be in the crash log after the reboot, without values, and its addresses lead to the code (`elixir/examples/crash_check`) |
 | `tools/restart-check.sh` | Kills each service in turn with an app open: the app, buttons, ticks and drawing must go on (`elixir/examples/restart_check`) |
 | `tools/reset-keys-check.sh` | The reset keys: Back+Select held 3 s does nothing, 6 s reboots, with Up into recovery (held from inside with `sandos_debug:button/2`) |
 | `tools/screenshots.py` | Not a check: takes the README's screenshots again, after the UI changes |

@@ -36,7 +36,7 @@ defmodule CrashCheck do
         end
 
         # The app's were kept, and a plain reboot is no crash.
-        verdict(length(crashes) == 5)
+        verdict(length(crashes) == 6)
 
       other ->
         IO.inspect(other)
@@ -52,6 +52,10 @@ defmodule CrashCheck do
     send(elem(SandOS.Apps.front(), 1), :crash)
     Process.sleep(500)
     [app, process] = SandOS.CrashLog.all()
+    # Dies of its limit, alone.
+    send(elem(SandOS.Apps.front(), 1), :eat)
+    Process.sleep(2000)
+    [%{what: "CrashCheck.Face", reason: ":out_of_memory"}, _, _] = SandOS.CrashLog.all()
     IO.puts("crash_check: app: #{app.what} #{app.reason} x#{app.count}: #{where(app)}")
     IO.puts("crash_check: process: #{process.what} #{process.reason}: #{where(process)}")
   end
@@ -67,8 +71,11 @@ defmodule CrashCheck.Face do
 
   def init(_), do: {:ok, 0}
   def handle_info(:crash, state), do: {:ok, broken({state, "a secret"})}
+  def handle_info(:eat, _), do: {:ok, grow([])}
   def handle_info(_, state), do: {:ok, state}
   def render(_), do: [{:fill, SandOS.UI.Color.black()}]
+
+  defp grow(acc), do: grow([:erlang.make_tuple(64, 0) | acc])
 
   defp broken({n, _} = value) do
     {:other, _} = value

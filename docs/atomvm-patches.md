@@ -17,6 +17,7 @@ Each change is meant to go upstream. None is specific to PebbleOS.
 | `a82800ab`…`24087183` (merged in `925fe5a3`) | exavmlib: `Process`, `Map`, `Enum`, `String` (new), `Integer`, `Keyword` functions. estdlib: `erlang:send/3`, `get_keys`, `maps:intersect`. Fixes: stepped ranges, cancelable `send_after` timers. | Idiomatic Elixir did not run. Done by a delegated agent on branch `exavmlib-gaps`, reviewed by running its tests and our system on it. |
 | `0a91b298` | Timer list sorted by deadline | Timers expiring together fired in insertion order |
 | `d656db4b` | `timer_manager`: one sorted queue instead of a process per timer | Timers measured from their process's start; worst lateness went from 19–46 ms to 1 ms on the emulator |
+| `00b4814e` | A process out of memory no longer aborts the VM when it has monitors or links, with a test | An app that reached its limit restarted the watch |
 
 Known differences of the new `String` from Elixir's: it works on code points
 (not graphemes), case conversion is ASCII only, and there are no regexes.

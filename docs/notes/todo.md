@@ -22,9 +22,10 @@ To see on the watch, as they come up. All of it is on `main`.
       [Details](#battery-percentage)
 - [ ] The loading screen: colours, whether the sand runs smoothly, and how long
       it stays.
-- [ ] Crashes: in Crash test, Select closes the app, and Hardware test > Crashes
-      has it. After a crash of the firmware itself (none can be caused on
-      purpose), it is there after the restart.
+- [ ] Crashes: in Crash test, Select, Down and Up (after a moment) each close the
+      app without restarting the watch, and Hardware test > Crashes has them.
+      After a crash of the firmware itself (none can be caused on purpose), it is
+      there after the restart.
 - [ ] Last of all, Erase all data: the settings are back to what they were at
       first, the phone must pair again, and SandOS stays. Then pair from the
       Bluetooth screen, which closes once the phone is paired.
