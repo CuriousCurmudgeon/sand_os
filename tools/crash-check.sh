@@ -25,6 +25,7 @@ for kind in fault panic abort; do
   expect "sandos_debug_${kind}" "${where}"
   expect "nif_debug_crash" "${where}"
 done
-boots="$(grep -ac Booting <<<"${out}" || true)"
+# In the whole log: what is printed is only its end.
+boots="$(grep -ac Booting "${here}/../build/qemu_crash_check/qemu-out/uart3.log" || true)"
 [ "${boots}" -eq 5 ] || { echo "${boots} boots instead of 5"; ok=0; }
 if [ "${ok}" -eq 1 ]; then echo "crash-check: PASS"; else echo "crash-check: FAIL"; exit 1; fi
