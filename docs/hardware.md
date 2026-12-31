@@ -208,6 +208,16 @@ The bootloader is [pblboot](https://github.com/coredevices/pblboot) v0.9.21
 - On any kernel panic, CPU fault, `abort()`, or the VM exiting with an error,
   set `SOFTWARE_FAILURE_OCCURRED`. So a firmware that keeps crashing ends up
   in PRF after four tries, instead of looping.
+- At the boot after the 3rd crash, go back to the previous build, which an
+  install leaves in the other slot (`src/fallback.c`): set the priority in our
+  own image header to 0, clear the strikes, reboot. The bootloader then starts
+  the other slot. Clearing bits needs no erase, and our image stays valid, so
+  there is always one to start. A build with priority 0 has given up, and is not
+  gone back to: if the previous one keeps crashing as well, PRF starts after its
+  4th crash. The previous build shows a notification, and logs the crash. This
+  doesn't help a build that crashes before `main()`, or that only the hardware
+  watchdog ends. `tools/fallback-check.py` checks it in the emulator, which
+  counts strikes as the bootloader does.
 - `sandos_sys:reboot(:recovery)` sets `FORCE_PRF` and reboots. `SandOS.Phone`
   calls it when the phone sends Reset with the PRF command (endpoint 2003,
   `0xFF`), which is how the phone app gets a watch into PRF before installing
@@ -243,7 +253,7 @@ image of the build: use `--image app` only.
 | Situation | Way back |
 |---|---|
 | Our firmware runs, or hangs with the buttons alive | Back+Select+Up held 5 s (our reset keys) reboots into PRF. Then `tools/pt2/restore-stock.py`. |
-| Our firmware crash-loops | After 4 failed starts, the bootloader starts PRF by itself. |
+| Our firmware crash-loops | After 3 crashes the previous build starts, if there is one in the other slot. Otherwise the bootloader starts PRF after the 4th. |
 | Our firmware hangs without crashing | The hardware watchdog resets it; hold Back+Up+Select while it boots for PRF. Or hold Back ~10 s to restart it. Seen on the dev watch with stock: it restarts by itself and does not stay off. PebbleOS's `reset_keys.c` puts this in the PMIC (~8-11 s), so it should work with the firmware hung; not tried that way. |
 | Bootloader panic screen (reset-loop limit) | Any button reboots. Then Back+Up+Select for PRF. |
 | PRF itself broken | Programmer only. We never write `safe-firmware`, so this shouldn't happen. |

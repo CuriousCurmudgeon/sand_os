@@ -38,6 +38,9 @@
 #include "board_info.h"
 #include "boot_bits.h"
 #include "crash.h"
+#ifdef CONFIG_SANDOS_FALLBACK
+#include "fallback.h"
+#endif
 #include "pebbleos_sys.h"
 #include "vm_heap.h"
 
@@ -308,8 +311,9 @@ static term nif_build(Context *ctx, int argc, term argv[])
     return term_from_literal_binary(build, len, &ctx->heap, ctx->global);
 }
 
-// sandos_sys:last_crash() -> undefined | {Kind, Reason, A, B}: what ended the
-// last run, as in src/crash.h. The same until the next boot.
+// sandos_sys:last_crash() -> undefined | {Kind, Reason, A, B} | {.., Build}: what
+// ended the last run, as in src/crash.h; with Build if it was the other slot's
+// build, which gave up. The same until the next boot.
 static term nif_last_crash(Context *ctx, int argc, term argv[])
 {
     UNUSED(argc);
@@ -318,10 +322,23 @@ static term nif_last_crash(Context *ctx, int argc, term argv[])
     if (!sandos_crash_last(&crash)) {
         return UNDEFINED_ATOM;
     }
-    if (UNLIKELY(memory_ensure_free(ctx, TUPLE_SIZE(4)) != MEMORY_GC_OK)) {
+    const char *build = NULL;
+#ifdef CONFIG_SANDOS_FALLBACK
+    if (crash.handed_over) {
+        build = sandos_fallback_from();
+    }
+#endif
+    if (crash.handed_over && !build) {
+        build = "unknown";
+    }
+    size_t len = build ? strlen(build) : 0;
+    if (UNLIKELY(memory_ensure_free(ctx, TUPLE_SIZE(5) + term_binary_heap_size(len)) != MEMORY_GC_OK)) {
         RAISE_ERROR(OUT_OF_MEMORY_ATOM);
     }
-    term t = term_alloc_tuple(4, &ctx->heap);
+    term t = term_alloc_tuple(build ? 5 : 4, &ctx->heap);
+    if (build) {
+        term_put_tuple_element(t, 4, term_from_literal_binary(build, len, &ctx->heap, ctx->global));
+    }
     term_put_tuple_element(t, 0, term_from_int(crash.kind));
     term_put_tuple_element(t, 1, term_from_int(crash.reason));
     term_put_tuple_element(t, 2, term_from_int((avm_int_t) crash.a));

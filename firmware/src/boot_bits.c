@@ -11,7 +11,7 @@
  * FORCE_PRF starts PRF on the next boot. Holding Back+Up+Select for 5 s at
  * boot also starts PRF, whatever the firmware does. See docs/hardware.md.
  *
- * In QEMU there is no bootloader: the bits are kept, and nothing reads them.
+ * In QEMU there is no bootloader: bootloader() below counts strikes as it does.
  *
  * SPDX-License-Identifier: Apache-2.0
  */
@@ -76,12 +76,33 @@ static void stable(struct pbl_work *work)
 
 static PBL_DELAYED_WORK_DEFINE(s_stable_work, stable);
 
+#ifdef CONFIG_SOC_QEMU_PEBBLE
+static uint32_t bootloader(uint32_t bits)
+{
+    uint32_t strikes = (bits & SANDOS_BOOT_BIT_STRIKES_MASK) >> SANDOS_BOOT_BIT_STRIKES_SHIFT;
+    if (bits & SANDOS_BOOT_BIT_FW_STABLE) {
+        bits &= ~SANDOS_BOOT_BIT_FW_STABLE;
+        strikes = 0;
+    } else if (bits & SANDOS_BOOT_BIT_SOFTWARE_FAILURE_OCCURRED) {
+        bits &= ~SANDOS_BOOT_BIT_SOFTWARE_FAILURE_OCCURRED;
+        if (strikes++ == 3) {
+            printf("sandos: the bootloader would start the recovery firmware\n");
+            strikes = 0;
+        }
+    }
+    return (bits & ~SANDOS_BOOT_BIT_STRIKES_MASK) | (strikes << SANDOS_BOOT_BIT_STRIKES_SHIFT);
+}
+#endif
+
 void sandos_boot_bits_boot(void)
 {
     if (!HAVE_BOOT_BITS) {
         return;
     }
     uint32_t bits = rd();
+#ifdef CONFIG_SOC_QEMU_PEBBLE
+    bits = bootloader(bits);
+#endif
     s_at_boot = bits;
     if (!(bits & SANDOS_BOOT_BIT_INITIALIZED)) {
         bits = SANDOS_BOOT_BIT_INITIALIZED;

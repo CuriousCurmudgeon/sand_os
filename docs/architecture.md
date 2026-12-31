@@ -218,7 +218,9 @@ them: what crashed, the kind of error, where, in which build, and when.
   The next boot takes them and clears them. It covers CPU faults, panics,
   `abort()`, the VM stopping with an error, and threads the task watchdog finds
   stuck. After a reset by the hardware watchdog only that much is known. A crash
-  before the log runs, or of another build, is lost.
+  before the log runs, or of another build, is lost, except the last one of a
+  build that gave up: the one that takes over logs it
+  ([hardware.md](hardware.md#what-our-firmware-does-about-it)).
   `tools/crash-where.sh BUILD ADDRESS...` finds the code.
 
 **They never reach Pebble.** Stock hands its crashes to the Pebble app, which
@@ -248,6 +250,7 @@ says.
 | Same, then `tools/pp-reset.py` | The phone's "reset into recovery" sets the bootloader's FORCE_PRF bit across a reboot |
 | `tools/alarm-check.py` | Sets an alarm with the buttons: it rings, stays in front of a notification, snoozes, and rings again after a reboot |
 | `tools/pt2/check-timeouts.py` | The flashing tools give up, saying why, when the phone or the watch does not answer |
+| `tools/fallback-check.py` | A build that keeps crashing makes way for the one in the other slot, but only for one that can start and has not given up itself; crashes far apart don't add up |
 | `tools/crash-check.sh` | Crashes an app, also by its memory limit, and then the firmware in three ways: each must be in the crash log after the reboot, without values, and its addresses lead to the code (`elixir/examples/crash_check`) |
 | `tools/restart-check.sh` | Kills each service in turn with an app open: the app, buttons, ticks and drawing must go on (`elixir/examples/restart_check`) |
 | `tools/reset-keys-check.sh` | The reset keys: Back+Select held 3 s does nothing, 6 s reboots, with Up into recovery (held from inside with `sandos_debug:button/2`) |

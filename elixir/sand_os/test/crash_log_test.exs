@@ -38,6 +38,8 @@ defmodule SandOS.CrashLogTest do
              %{what: "Firmware", reason: "memory fault", where: [{"", "0x79754"}]}
 
     assert CrashLog.firmware({6, 0, 0, 0}).where == []
+    assert %{reason: "abort", build: "abc1234-slot1"} = CrashLog.firmware({3, 0, 2, 0, "abc1234-slot1"})
+    refute is_map_key(CrashLog.firmware({3, 0, 2, 0}), :build)
   end
 
   test "the latest first, the same one again only counted, eight at most" do

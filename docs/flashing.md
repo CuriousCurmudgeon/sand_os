@@ -76,7 +76,7 @@ on the watch:
 | Situation | Way out |
 |---|---|
 | Runs, or hangs with the buttons alive | **Back + Select + Up held 5 s**: reboot into PRF (our reset keys, `firmware/src/reset_keys.c`, below the VM). Back + Select alone: plain reboot. |
-| Crashes at boot | After 4 failed starts the bootloader starts PRF by itself |
+| Crashes at boot | After 3 crashes the previous build starts, if it is in the other slot (`firmware/src/fallback.c`). Otherwise the bootloader starts PRF after the 4th |
 | Hangs | The hardware watchdog resets it; then hold **Back + Up + Select** while it boots, 5 s, for PRF (the bootloader's, firmware-independent) |
 | Anything else | **Hold Back ~10 s**: the watch restarts, with no help from the firmware as far as we know. Let go, then at once use the bootloader combination |
 | PRF on screen (a QR code) | `tools/pt2/restore-stock.py`: the app installs official firmware |

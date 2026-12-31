@@ -6,6 +6,8 @@
 #   tools/pt2/flash-sandos.sh --address PHONE_IP           # build, check, install
 #   tools/pt2/flash-sandos.sh --address PHONE_IP --dry-run # build, check, ask the watch; send nothing
 #   tools/pt2/flash-sandos.sh --build-only                 # build and check; no phone
+#   ... --crashing                     # a build that crashes 20 s after each boot, to see
+#                                      # the watch go back to the one before it
 #   ... --recovery                     # install through the recovery firmware in any case
 #
 # Steps, each stopping everything on failure:
@@ -25,13 +27,14 @@ here="$(cd "$(dirname "$0")" && pwd)"
 root="$(cd "${here}/../.." && pwd)"
 . "${root}/tools/env.sh"
 
-address=""; dry_run=""; build_only=""; recovery=""
+address=""; dry_run=""; build_only=""; recovery=""; crash=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --address) address="$2"; shift 2 ;;
     --dry-run) dry_run="--dry-run"; shift ;;
     --build-only) build_only=1; shift ;;
     --recovery) recovery="--recovery"; shift ;;
+    --crashing) crash=20; shift ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
 done
@@ -55,9 +58,9 @@ run "${root}/tools/build-avm.sh" watch Watch "${root}/elixir/watch"
 
 step "2/5 our firmware for obelix@pvt"
 (cd "${PEBBLEOS_BASE}" && run pbl configure -b "${watch}" --board obelix@pvt "${root}/firmware" \
-    -DSANDOS_AVM="${root}/build/avm/watch.avm" && run pbl build -b "${watch}" \
+    -DSANDOS_AVM="${root}/build/avm/watch.avm" -DCONFIG_SANDOS_TEST_CRASH_S="${crash}" && run pbl build -b "${watch}" \
   && run pbl configure -b "${slot1}" --board obelix@pvt "${root}/firmware" \
-    -DSANDOS_AVM="${root}/build/avm/watch.avm" -DCONFIG_FIRMWARE_SLOT=1 && run pbl build -b "${slot1}")
+    -DSANDOS_AVM="${root}/build/avm/watch.avm" -DCONFIG_SANDOS_TEST_CRASH_S="${crash}" -DCONFIG_FIRMWARE_SLOT=1 && run pbl build -b "${slot1}")
 
 step "3/5 stock PebbleOS resources"
 (cd "${PEBBLEOS_BASE}" && run pbl configure -b "${stock}" --board obelix@pvt pebble/apps/normal \

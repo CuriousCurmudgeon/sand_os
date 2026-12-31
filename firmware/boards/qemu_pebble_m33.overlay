@@ -2,8 +2,8 @@
 //
 // The emulator's SPI flash holds the PFS filesystem (settings), as in
 // PebbleOS's settings sample. The obelix layout, with the sandos and apps
-// partitions, is open question Q1. The last two are where a firmware from the
-// phone goes (sandos_fw); nothing starts it here.
+// partitions, is open question Q1. The slots are where a firmware from the
+// phone goes (sandos_fw); nothing starts it here. src/fallback.c looks at both.
 
 &flash0 {
 	partitions {
@@ -13,7 +13,12 @@
 
 		partition@0 {
 			label = "filesystem";
-			reg = <0x0 0x1b00000>;
+			reg = <0x0 0x1800000>;
+		};
+
+		partition@1800000 {
+			label = "firmware-slot-0";
+			reg = <0x1800000 0x300000>;
 		};
 
 		partition@1b00000 {

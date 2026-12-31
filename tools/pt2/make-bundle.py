@@ -139,6 +139,10 @@ def main():
 
     ours = git("rev-parse", "--short=7", "HEAD", cwd=ROOT)
     dirty = "-dirty" if git("status", "--porcelain", "--untracked-files=no", cwd=ROOT) else ""
+    crashing = {read_config(build).get("CONFIG_SANDOS_TEST_CRASH_S", "0") != "0" for build in builds}
+    if len(crashing) != 1:
+        pt2lib.fail("one of the builds crashes on purpose, the other does not")
+    dirty += "-crashing" if crashing.pop() else ""
     timestamp = int(time.time())
     out = os.path.join(args.firmware, f"normal_{HWREV}_sandos-{ours}{dirty}.pbz")
 

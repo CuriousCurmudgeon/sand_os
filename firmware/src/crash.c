@@ -12,7 +12,8 @@
  *
  * Addresses are offsets into the image, halved, so they are the same in both
  * firmware slots. The check covers the build too: a crash of another build
- * is dropped, as its addresses would mislead.
+ * is dropped, as its addresses would mislead, unless that one handed it over
+ * (fallback.c).
  *
  * Not in the registers where stock keeps its reboot reason (BKP5R to BKP8R),
  * nor its core dump partition: stock and the recovery firmware report what
@@ -41,10 +42,17 @@
 
 // The code is not at the same offsets in both slots.
 #if CONFIG_FIRMWARE_SLOT == 1
-#define BUILD SANDOS_BUILD "-slot1"
+#define SLOT "-slot1"
 #else
-#define BUILD SANDOS_BUILD
+#define SLOT ""
 #endif
+#if CONFIG_SANDOS_TEST_CRASH_S > 0
+#define BUILD SANDOS_BUILD "-crashing" SLOT
+#else
+#define BUILD SANDOS_BUILD SLOT
+#endif
+// Instead of the build, in what a build that gives up leaves for the other one.
+#define HANDED_OVER "handed over"
 
 #define MAGIC 0xC5U
 #define OFFSET_BITS 21U
@@ -83,10 +91,10 @@ static void words_write(const uint32_t words[2])
 }
 
 // FNV-1a over the build and both words but for the check itself, folded.
-static uint32_t check(const uint32_t words[2])
+static uint32_t check(const char *build, const uint32_t words[2])
 {
     uint32_t h = 2166136261U;
-    for (const char *s = BUILD; *s != '\0'; s++) {
+    for (const char *s = build; *s != '\0'; s++) {
         h = (h ^ (uint8_t) *s) * 16777619U;
     }
     h = (h ^ words[0]) * 16777619U;
@@ -104,8 +112,11 @@ void sandos_crash_boot(void)
 {
     uint32_t words[2];
     words_read(words);
-    if ((words[0] >> 24) == MAGIC && (words[1] >> 24) == check(words)) {
+    bool ours = (words[0] >> 24) == MAGIC && (words[1] >> 24) == check(BUILD, words);
+    bool handed_over = (words[0] >> 24) == MAGIC && (words[1] >> 24) == check(HANDED_OVER, words);
+    if (ours || handed_over) {
         s_last = (struct sandos_crash) {
+            .handed_over = !ours,
             .kind = (enum sandos_crash_kind) ((words[0] >> OFFSET_BITS) & 7U),
             .reason = (uint8_t) ((words[1] >> OFFSET_BITS) & 7U),
             .a = (words[0] & OFFSET_MASK) << 1,
@@ -120,14 +131,15 @@ void sandos_crash_boot(void)
     pbl_reset_cause_t causes;
     if (pbl_reset_cause_get(RESET_CAUSE, &causes) == 0) {
         (void) pbl_reset_cause_clear(RESET_CAUSE);
-        if (s_last.kind == 0 && (causes & PBL_RESET_CAUSE_WATCHDOG) != 0U) {
+        if (s_last.kind == 0 && !s_last.handed_over && (causes & PBL_RESET_CAUSE_WATCHDOG) != 0U) {
             s_last.kind = SANDOS_CRASH_WATCHDOG;
         }
     }
 #endif
     printf("sandos: build " BUILD "\n");
-    if (s_last.kind != 0) {
-        printf("sandos: crashed before: kind %d, reason %d, at 0x%lx, 0x%lx\n", (int) s_last.kind,
+    if (s_last.kind != 0 || s_last.handed_over) {
+        printf("sandos: %s before: kind %d, reason %d, at 0x%lx, 0x%lx\n", s_last.handed_over ? "the other build crashed" : "crashed",
+            (int) s_last.kind,
             s_last.reason, (unsigned long) s_last.a, (unsigned long) s_last.b);
     }
 }
@@ -135,7 +147,19 @@ void sandos_crash_boot(void)
 bool sandos_crash_last(struct sandos_crash *crash)
 {
     *crash = s_last;
-    return s_last.kind != 0;
+    return s_last.kind != 0 || s_last.handed_over;
+}
+
+void sandos_crash_hand_over(void)
+{
+    uint32_t words[2];
+    words_read(words);
+    if ((words[0] >> 24) != MAGIC || (words[1] >> 24) != check(BUILD, words)) {
+        words[0] = MAGIC << 24;
+        words[1] = 0;
+    }
+    words[1] = (words[1] & 0x00FFFFFFU) | (check(HANDED_OVER, words) << 24);
+    words_write(words);
 }
 
 void sandos_crash_save(enum sandos_crash_kind kind, uint8_t reason, uintptr_t a, uintptr_t b)
@@ -148,7 +172,7 @@ void sandos_crash_save(enum sandos_crash_kind kind, uint8_t reason, uintptr_t a,
         (MAGIC << 24) | ((uint32_t) kind << OFFSET_BITS) | to_offset(a),
         ((reason & 7U) << OFFSET_BITS) | to_offset(b),
     };
-    words[1] |= check(words) << 24;
+    words[1] |= check(BUILD, words) << 24;
     words_write(words);
 }
 

@@ -17,6 +17,7 @@ defmodule SandOS.CrashLog do
 
   @max 8
   @max_frames 4
+  @tell_ms 3000
 
   # In a stack trace of every process, and of no use.
   @plumbing [:gen_server, :proc_lib, GenServer, SandOS.App.Server]
@@ -41,7 +42,10 @@ defmodule SandOS.CrashLog do
       {:ok, %{crashes: crashes, build: build}}
     else
       SandOS.Keep.put(:last_crash_logged, true)
-      {:ok, log(firmware(:sandos_sys.last_crash()), %{crashes: crashes, build: build})}
+      crash = firmware(:sandos_sys.last_crash())
+      # Once what shows it is up, too.
+      if is_map_key(crash || %{}, :build), do: :erlang.send_after(@tell_ms, self(), {:went_back, crash.build})
+      {:ok, log(crash, %{crashes: crashes, build: build})}
     end
   end
 
@@ -53,12 +57,32 @@ defmodule SandOS.CrashLog do
   def handle_info({:sandos_crash, name, class, reason, stack}, state),
     do: {:noreply, log(process(name, class, reason, stack), state)}
 
+  # The bootloader starts this build again: firmware/src/fallback.c
+  def handle_info({:went_back, from}, state) do
+    IO.puts("sandos: went back from build #{from} to #{state.build}")
+    SandOS.Notify.insert(went_back(from, state.build))
+    {:noreply, state}
+  end
+
   def handle_info(_, state), do: {:noreply, state}
+
+  @doc "The notification that the build `from` was given up for this one."
+  def went_back(from, build) do
+    %{
+      id: :went_back,
+      timestamp: :erlang.system_time(:second),
+      attributes: %{
+        title: "Older SandOS",
+        body: "Build #{from} crashed 3 times. This is build #{build} again. Hardware test, Crashes has more."
+      },
+      actions: []
+    }
+  end
 
   defp log(nil, state), do: state
 
   defp log(crash, state) do
-    crash = Map.merge(crash, %{time: SandOS.Time.now(), build: state.build})
+    crash = Map.merge(%{time: SandOS.Time.now(), build: state.build}, crash)
     crashes = add(crash, state.crashes)
     [latest | _] = crashes
     if store?(latest.count), do: SandOS.Storage.put({:crash, rem(latest.n, @max)}, latest)
@@ -123,11 +147,15 @@ defmodule SandOS.CrashLog do
   @doc "What `:sandos_sys.last_crash/0` says, or nil. The numbers are those of firmware/src/crash.h."
   def firmware(:undefined), do: nil
 
+  # Of the build in the other slot, which gave up.
+  def firmware({kind, reason, a, b, build}), do: Map.put(firmware({kind, reason, a, b}), :build, build)
+
   def firmware({kind, reason, a, b}) do
     where = for offset <- [a, b], offset != 0, do: {"", "0x" <> Integer.to_string(offset, 16)}
     %{what: "Firmware", reason: firmware_reason(kind, reason), where: where}
   end
 
+  defp firmware_reason(0, _), do: "crashed 3 times"
   defp firmware_reason(1, 0), do: "stack overflow"
   defp firmware_reason(1, 1), do: "memory fault"
   defp firmware_reason(1, 2), do: "bus fault"
