@@ -5,7 +5,7 @@ The other pages in `docs/` say how things are; these say how we found out.
 
 - [todo.md](todo.md): what to do next, and what we know about it. Start here.
 - One page per day of work, named by date: [2026-12-28](2026-12-28.md),
-  [2026-12-29](2026-12-29.md).
+  [2026-12-29](2026-12-29.md), [2026-12-30](2026-12-30.md).
 
 How we keep them:
 

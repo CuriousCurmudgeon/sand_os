@@ -6,29 +6,34 @@ Done with its commit and date; what we learned goes on that day's page.
 
 ## Now
 
-- [ ] **Confirm the battery drain is fixed.** 16 minutes at 99.5 % deep sleep;
-      wanted: a night on the desk, off the charger, and the voltage before and
-      after.
-      [Details](#battery-drain)
-- [ ] **Check the battery percentage** on the watch: that it falls evenly over
-      a day. It reached 100 % on the charger, without jumping.
+To see on the watch, as they come up. All of it is on `main`.
+
+- [ ] Low battery: warnings at 10 % and 5 %; at 4 % only the time, with touch
+      and shake off, until it is on the charger. An alarm still rings then.
+- [ ] An alarm on chosen days rings on those only.
+- [ ] The phone's calendar is at the right times, all-day events too.
+- [ ] A reminder pops up on time, and Up brings it back in 10 minutes.
+- [ ] iPhone notifications still come after a full day. After a night they do.
+- [ ] With Share System Notifications turned off on the iPhone (Settings >
+      Bluetooth > (i)), the watch says so once.
+- [ ] Touch: nothing happens by accident, under a sleeve or with a wet hand. On
+      the watchface it does nothing.
+- [ ] The battery percentage falls evenly over a day.
       [Details](#battery-percentage)
-- [ ] **An hour connected to the phone, then a night:** the Sleep log and the
-      battery's voltage. [Details](#bluetooth)
-- [ ] Look at the loading screen on the watch: colours, whether
-      the sand runs smoothly, and how long it stays.
+- [ ] The loading screen: colours, whether the sand runs smoothly, and how long
+      it stays.
+- [ ] Last of all, Erase all data: the settings are back to what they were at
+      first, the phone must pair again, and SandOS stays. Then pair from the
+      Bluetooth screen, which closes once the phone is paired.
 
 ## Next
 
 - [ ] Install over Bluetooth from our own firmware, without going through the
       recovery firmware first.
-- [ ] Notifications from the phone, for a full day. From an iPhone
-      see [Parity](#phone-and-notifications).
-- [ ] Lower `CONFIG_SANDOS_IDLE_CURRENT_UA` once the drain is fixed.
+- [ ] Lower `CONFIG_SANDOS_IDLE_CURRENT_UA`, now that the drain is fixed.
 
 ## Later
 
-- [ ] Scroll the app list by touch.
 - [ ] Rehearse the bootloader's own way into recovery (Back + Up + Select while
       booting) on the watch.
 - [ ] Run app packs from flash instead of loading them into RAM
@@ -58,8 +63,8 @@ order: the first one is what most of the others need.
 - [ ] Wake up at a set time for alarms, reminders and apps, also after a
       reboot.
 - [ ] Keep more data in flash: notifications, pins, alarms.
-- [ ] The rest of BlobDB: we take notifications, pins and reminders. Also apps,
-      weather, iOS notification settings, preferences, contacts,
+- [ ] The rest of BlobDB: we take notifications, pins, reminders and weather.
+      Also apps, iOS notification settings, preferences, contacts,
       app glances and settings; and BlobDB2, by which the watch sends
       its own changes to the phone.
 - [ ] Report the capabilities we have to the phone; we report the weather app
@@ -68,31 +73,27 @@ order: the first one is what most of the others need.
 
 ### Phone and notifications
 
-- [ ] **iPhone notifications (ANCS)** on the watch. They work in the emulator,
-      see [architecture.md](../architecture.md#iphone-notifications). To see
-      with a real iPhone: that it asks to share notifications, or shows the
-      switch, for a watch paired before; calls; a day of use, and the battery.
+- [x] **iPhone notifications (ANCS)**, see
+      [architecture.md](../architecture.md#iphone-notifications).
 - [x] Notice when iOS stops sending although connected: ask every 15 minutes
-      whether the service answers, subscribe again after 6 hours of silence. To
-      confirm on the watch, over a day.
+      whether the service answers, subscribe again after 6 hours of silence.
 - [x] With an iPhone: clear a notification on the phone too, answer and decline
-      calls. To confirm on the watch.
+      calls.
 - [ ] Actions on a notification of other phones: dismiss, reply, mute an app.
       Needs the timeline action endpoint.
 - [ ] Canned, emoji and dictated replies.
 - [x] Notifications: when they came, clear all, closing by themselves, kept
-      across reboots. To confirm on the watch.
+      across reboots.
 - [ ] Notifications as stock shows them: app icons and colours, images,
       grouping by sender.
 - [ ] Phone calls of other phones: who calls, accept, decline.
 - [ ] Hands-free calls over Bluetooth Classic, with sound on the watch, and the
       phone's contacts.
 - [x] Tell the phone our battery level, and vibrate when the phone has been gone
-      for 25 seconds. To confirm on the watch.
+      for 25 seconds.
 - [ ] Our own watchfaces and apps in the phone app: listing, ordering and
       starting them.
-- [x] Screenshots for the phone app and `pebble screenshot`. To confirm on the
-      watch.
+- [x] Screenshots for the phone app and `pebble screenshot`.
 - [ ] Endpoints for the phone app's tools: app and system logs,
       getting files (core dumps), data logging, remote input.
 
@@ -102,67 +103,59 @@ We have a launcher, notifications, Bluetooth, four watchfaces, and three apps
 that are not among stock's: stopwatch, system information, Jira.
 
 - [ ] **Settings.** Its parts are [below](#settings).
-- [x] **Music** of an iPhone (AMS): what plays, play/pause, skip, volume. To
-      confirm on the watch.
+- [x] **Music** of an iPhone (AMS): what plays, play/pause, skip, volume.
 - [ ] Music of other phones, by the Pebble protocol's music endpoint.
-- [x] **Alarms:** once, every day, weekdays, weekends; snooze. To confirm on the
-      watch.
-- [x] Alarms on chosen days. To confirm on the watch.
+- [x] **Alarms:** once, every day, weekdays, weekends; snooze.
+- [x] Alarms on chosen days.
 - [ ] The smart alarm, and an alarm tone.
-- [x] **Timeline,** future and past, with pins and reminders. To confirm with
-      the phone app's calendar.
+- [x] **Timeline,** future and past, with pins and reminders.
 - [ ] Timeline: icons, colours and layouts (weather, sports), actions, and a peek
       at what is next on the watchface (Quick View).
-- [x] **Weather,** from the phone: now, today and tomorrow for each place. To
-      confirm that the phone app sends it.
+- [x] **Weather,** from the phone: now, today and tomorrow for each place.
 - [ ] Weather by the hour and for a week (records of version 4).
 - [x] **Watchfaces:** a chooser of its own, showing each as it looks.
 - [ ] **Send Text.**
 - [ ] Watchfaces like stock's TicToc and Kickstart, without the health data.
-- [x] Battery on the watchface: when low, always or never. To confirm on the
-      watch.
+- [x] Battery on the watchface: when low, always or never.
 - [ ] Launcher: icons, app glances, the order chosen on the phone.
 - [x] Quick launch: hold or press a button on the watchface to open an app, with
-      its setup. To confirm on the watch.
+      its setup.
 - [ ] Toggles for quick launch: quiet time, airplane mode, backlight, wake on
       motion, touch.
 
 ### Settings
 
 - [x] The Settings app: 12/24 h, backlight brightness and time, light on shake,
-      vibration strength. To confirm on the watch.
+      vibration strength.
 - [ ] Date and time: set by hand or by the phone, time zone. We keep
       the zone's offset only, so summer time changes when the phone says so.
 - [ ] Notifications: which ones to allow, text size, timeout, style.
 - [ ] Sounds and vibrations: a pattern per kind, speaker volume and
       mute, hourly notice.
-- [x] Quiet time: by hand and every day between two times. To confirm on the
-      watch.
+- [x] Quiet time: by hand and every day between two times.
 - [ ] Quiet time: other hours at weekends, during calendar events, a mark on the
       watchface, who may interrupt.
 - [ ] Display: wake on touch, text size,
       orientation (left-handed), touch.
 - [ ] Themes: accent colour, dark mode and its schedule.
 - [ ] Timeline.
-- [x] Restart, shut down, erase all data (the Power app). To confirm on the
-      watch.
+- [x] Restart, shut down, erase all data (the Power app).
 - [ ] System: information, motion sensitivity, stand-by, legal notices.
 
 ### Hardware and system
 
-- [x] Light sensor: no backlight in daylight. To confirm on the watch.
+- [x] Light sensor: no backlight in daylight.
 - [ ] Backlight brightness that follows the light around.
 - [ ] Speaker: alarm tones and notification sounds.
 - [ ] Microphone: dictation through the phone.
-- [ ] Vibration strength and stock's patterns.
+- [ ] Stock's vibration patterns.
 - [ ] Compass, with calibration.
 - [ ] Airplane mode.
 - [x] Low battery: a warning at 10 and 5 %, and at 4 % the bare low-power
-      watchface. To confirm on the watch.
+      watchface.
 - [ ] Doing less while the watch lies still.
 - [ ] Crashes: core dumps kept and sent to the phone.
-- [x] Touch in lists and notifications: scrolling, taps, a swipe to go back. To
-      confirm on the watch.
+- [x] Touch in lists and notifications: scrolling, taps, a swipe to go back.
 - [ ] Touch elsewhere, with haptics.
 - [ ] Battery life of at least 7 days.
 
@@ -177,6 +170,9 @@ again later.
 
 ## Done
 
+- [x] Battery drain: two nights at 3 % each (2026-12-31).
+      [Details](#battery-drain)
+- [x] An hour connected to the phone, then a night (2026-12-31)
 - [x] A service that crashes and restarts keeps its subscribers, and the app in
       front its buttons and screen (2026-12-29)
 - [x] The `tools/pt2` scripts give up with a message when the phone does not
@@ -194,6 +190,10 @@ again later.
 ## Details
 
 ### Battery drain
+
+Fixed: with the sleep fix a night took 12 mV and 3 % on a desk
+([2026-12-29](2026-12-29.md)), and 10 mV and 3 % connected and worn
+([2026-12-30](2026-12-30.md)). Before it:
 
 A night on a desk on the watchface took about 16 % in 12 hours by the
 battery's model: roughly 2 mA, where stock expects 0.13 mA. The watch was in
@@ -223,5 +223,5 @@ It no longer jumps when the charger is connected.
 
 Works on the watch with the Pebble iOS app, which accepts our firmware
 once it gets the case's colour, the running app, the recovery firmware's
-version and our slot. Open: what it costs in power, and whether the app starts
+version and our slot. A night connected took 3 %. Open: whether the app starts
 updates by itself with automatic updates on: it should not, by its source.
