@@ -12,6 +12,9 @@
 
 /* As pblboot and PebbleOS's firmware (pebble/include/pebble/boot/bootbit.h) number them. */
 #define SANDOS_BOOT_BIT_INITIALIZED (1u << 0)
+/* How often the firmware crashed, up to 3: the 4th time starts the recovery firmware. */
+#define SANDOS_BOOT_BIT_STRIKES_SHIFT 3u
+#define SANDOS_BOOT_BIT_STRIKES_MASK (3u << SANDOS_BOOT_BIT_STRIKES_SHIFT)
 #define SANDOS_BOOT_BIT_SOFTWARE_FAILURE_OCCURRED (1u << 9)
 #define SANDOS_BOOT_BIT_RESET_LOOP_MASK (7u << 11)
 #define SANDOS_BOOT_BIT_FW_STABLE (1u << 14)
@@ -29,11 +32,15 @@ uint32_t sandos_boot_bits(void);
 /**
  * At boot, once the kernel is up: clear the bootloader's reset-loop count and
  * set the stable bit after 15 minutes of uptime, as PebbleOS's firmware does.
+ * Then the strikes are forgotten too.
  */
 void sandos_boot_bits_boot(void);
 
 /** Record a firmware failure, which the bootloader counts towards recovery. */
 void sandos_boot_bits_failure(void);
+
+/** Forget the strikes: another firmware starts next. */
+void sandos_boot_bits_clear_strikes(void);
 
 /** Reboot. With `recovery`, have the bootloader start the recovery firmware. */
 [[noreturn]] void sandos_boot_bits_reboot(bool recovery);

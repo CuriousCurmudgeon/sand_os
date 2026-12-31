@@ -71,6 +71,13 @@ config SANDOS_BOOT_BITS_OFFSET
       Where the bootloader keeps them: BKP2R for PBLBOOT, as
       CONFIG_BOOT_BOOTBITS_OFFSET in pebble/subsys/boot.
 
+config SANDOS_STABLE_AFTER_S
+    int "Seconds of uptime after which earlier crashes are forgotten"
+    default 900
+    help
+      As PebbleOS's own firmware. Until then crashes add up, and the
+      bootloader starts the recovery firmware after the 4th.
+
 config SANDOS_CRASH_OFFSET
     int "Crash record offset in the retained memory, in bytes"
     depends on SANDOS_BOOT_BITS

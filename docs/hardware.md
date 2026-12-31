@@ -181,7 +181,7 @@ The bootloader is [pblboot](https://github.com/coredevices/pblboot) v0.9.21
     for a button. It doesn't fall back to anything.
   - **`SOFTWARE_FAILURE_OCCURRED` (bit 9).** Set by the firmware before a
     crash reset. Each one counts a strike, and the 4th starts PRF.
-  - **`FW_STABLE` (bit 14).** Clears the strikes.
+  - **`FW_STABLE` (bit 14).** Clears the strikes, if it is set at the next boot.
   - **`FORCE_PRF` (bit 17).** Starts PRF on the next boot.
 - **PRF erases the firmware.** Not the bootloader's doing, but it follows any
   way into PRF: PRF invalidates both slots each time it starts
@@ -202,7 +202,9 @@ The bootloader is [pblboot](https://github.com/coredevices/pblboot) v0.9.21
 
 - At boot, clear the reset-loop counter and log the boot bits
   (`sandos: boot bits 0x...`).
-- After 15 minutes up, set `FW_STABLE`.
+- After 15 minutes up, set `FW_STABLE` and clear the strikes. A crash clears
+  `FW_STABLE`, so without the second, crashes weeks apart would add up.
+- After an install, clear the strikes: they were the other firmware's.
 - On any kernel panic, CPU fault, `abort()`, or the VM exiting with an error,
   set `SOFTWARE_FAILURE_OCCURRED`. So a firmware that keeps crashing ends up
   in PRF after four tries, instead of looping.

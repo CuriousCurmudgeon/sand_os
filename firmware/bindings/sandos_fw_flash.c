@@ -21,6 +21,8 @@
 #include <pbl/drivers/flash.h>
 #include <pbl/util/math.h>
 
+#include "boot_bits.h"
+
 #define HEADER_MAGIC 0x96F3B83Du
 #define CODE_OFFSET 4096u
 
@@ -225,7 +227,15 @@ int sandos_fw_flash_finish(void)
     }
     uint8_t back[sizeof(s_head)];
     ret = pbl_flash_read(FLASH, DEST_OFFSET, back, sizeof(back));
-    return ret < 0 ? ret : memcmp(back, s_head, sizeof(back)) == 0 ? 0 : -EIO;
+    if (ret < 0) {
+        return ret;
+    }
+    if (memcmp(back, s_head, sizeof(back)) != 0) {
+        return -EIO;
+    }
+    // Those of the firmware that runs now are not the new one's.
+    sandos_boot_bits_clear_strikes();
+    return 0;
 }
 
 void sandos_fw_flash_abort(void)

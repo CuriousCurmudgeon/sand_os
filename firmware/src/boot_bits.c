@@ -5,7 +5,9 @@
  * On every boot it counts up a reset-loop counter (bits 11-13) and panics on
  * the 8th boot unless the firmware clears it. It counts a "strike" when the
  * firmware set SOFTWARE_FAILURE_OCCURRED before resetting, and starts the
- * recovery firmware (PRF) after three; FW_STABLE resets the strikes.
+ * recovery firmware (PRF) after three; FW_STABLE resets the strikes, but only
+ * if it is still set at the next boot, which it is not after a crash. So we
+ * clear them ourselves once stable: only crashes in a row are to add up.
  * FORCE_PRF starts PRF on the next boot. Holding Back+Up+Select for 5 s at
  * boot also starts PRF, whatever the firmware does. See docs/hardware.md.
  *
@@ -46,7 +48,7 @@ static uint32_t rd(void) { return 0; }
 static void wr(uint32_t v) { (void) v; }
 #endif
 
-#define STABLE_AFTER_MS (15u * 60u * 1000u)
+#define STABLE_AFTER_MS (CONFIG_SANDOS_STABLE_AFTER_S * 1000u)
 
 static uint32_t s_at_boot;
 
@@ -68,8 +70,8 @@ uint32_t sandos_boot_bits(void)
 static void stable(struct pbl_work *work)
 {
     (void) work;
-    wr(rd() | SANDOS_BOOT_BIT_FW_STABLE);
-    printf("sandos: up %u minutes, firmware marked stable\n", STABLE_AFTER_MS / 60000u);
+    wr((rd() & ~SANDOS_BOOT_BIT_STRIKES_MASK) | SANDOS_BOOT_BIT_FW_STABLE);
+    printf("sandos: up %u s, firmware marked stable\n", STABLE_AFTER_MS / 1000u);
 }
 
 static PBL_DELAYED_WORK_DEFINE(s_stable_work, stable);
@@ -92,6 +94,11 @@ void sandos_boot_bits_boot(void)
 void sandos_boot_bits_failure(void)
 {
     wr((rd() | SANDOS_BOOT_BIT_SOFTWARE_FAILURE_OCCURRED) & ~SANDOS_BOOT_BIT_FW_STABLE);
+}
+
+void sandos_boot_bits_clear_strikes(void)
+{
+    wr(rd() & ~(SANDOS_BOOT_BIT_STRIKES_MASK | SANDOS_BOOT_BIT_SOFTWARE_FAILURE_OCCURRED));
 }
 
 void sandos_boot_bits_reboot(bool recovery)
