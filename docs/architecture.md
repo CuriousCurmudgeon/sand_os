@@ -106,7 +106,7 @@ Each binding is an Erlang module whose functions are NIFs, listed once in
 | `sandos_bt` | Bluetooth state, pairing requests and answers, forgetting the phone (see [Bluetooth](#bluetooth)) |
 | `sandos_ancs` | An iPhone's own notifications: events, and requests for what they say (see [iPhone notifications](#iphone-notifications)) |
 | `sandos_ams` | What plays on an iPhone (Apple Media Service), and commands for it. `SandOS.Music` listens only while the Music app is open |
-| `sandos_sys` | `board/0`, `hw_platform/0`, `serial/0`, `os_version/0`, `crc32_legacy/1`, `reboot/1` (`normal` or `recovery`), `power_off/0`, `boot_bits/0` |
+| `sandos_sys` | `board/0`, `hw_platform/0`, `serial/0`, `os_version/0`, `crc32_legacy/1`, `reboot/1` (`normal` or `recovery`), `power_off/0`, `boot_bits/0`, `build/0`, `last_crash/0` (see [Crashes](#crashes)) |
 
 PebbleOS's `settings`, `pp` and Bluetooth headers clash with AtomVM's `list.h`, so
 those bindings are split. The `*_flash.c` / `*_link.c` file sees only
@@ -204,6 +204,34 @@ Pebble's legacy CRC). `SandOS.Installer` saves it on PFS, loads it with
 `atomvm:get_start_beam`. `SandOS.Apps` adds it to the launcher, and installed
 packs load again at boot. A loaded pack currently lives in the VM heap.
 
+## Crashes
+
+`SandOS.CrashLog` keeps the last eight in flash. Hardware test > Crashes shows
+them: what crashed, the kind of error, where, in which build, and when.
+
+- **Apps and services.** AtomVM prints a process that dies of an error to the
+  console. `platform/crash_hook.c` is linked into that and tells the log, with
+  the stack trace. Killing a process (`:kill`) isn't an error and isn't logged.
+- **The firmware.** `src/crash.c` keeps the kind of crash and two code addresses
+  in the RTC's backup registers 3 and 4, which survive the reset (RAM doesn't).
+  The next boot takes them and clears them. It covers CPU faults, panics,
+  `abort()`, the VM stopping with an error, and threads the task watchdog finds
+  stuck. After a reset by the hardware watchdog only that much is known. A crash
+  before the log runs, or of another build, is lost.
+  `tools/crash-where.sh BUILD ADDRESS...` finds the code.
+
+**They never reach Pebble.** Stock hands its crashes to the Pebble app, which
+uploads them to Core Devices, and a bug report filed in the app asks the watch
+for its logs and core dump. SandOS answers none of that, on purpose: don't add
+the log dump (2002), data logging (6778) or get bytes (9000) endpoints for it.
+Nor does it write where stock keeps its reboot reason (backup registers 5 to 8)
+or core dumps, which a stock firmware installed later would report. Fetching the log over the
+Developer Connection doesn't work either: the app drops messages of a type it
+doesn't know.
+
+The log has no values, only the kind of error: they may be what a notification
+says.
+
 ## Tests and tools
 
 | Command | Checks |
@@ -218,6 +246,7 @@ packs load again at boot. A loaded pack currently lives in the VM heap.
 | Same, then `tools/pp-reset.py` | The phone's "reset into recovery" sets the bootloader's FORCE_PRF bit across a reboot |
 | `tools/alarm-check.py` | Sets an alarm with the buttons: it rings, stays in front of a notification, snoozes, and rings again after a reboot |
 | `tools/pt2/check-timeouts.py` | The flashing tools give up, saying why, when the phone or the watch does not answer |
+| `tools/crash-check.sh` | Crashes an app and then the firmware in three ways: each must be in the crash log after the reboot, without values, and its addresses lead to the code (`elixir/examples/crash_check`) |
 | `tools/restart-check.sh` | Kills each service in turn with an app open: the app, buttons, ticks and drawing must go on (`elixir/examples/restart_check`) |
 | `tools/reset-keys-check.sh` | The reset keys: Back+Select held 3 s does nothing, 6 s reboots, with Up into recovery (held from inside with `sandos_debug:button/2`) |
 | `tools/screenshots.py` | Not a check: takes the README's screenshots again, after the UI changes |

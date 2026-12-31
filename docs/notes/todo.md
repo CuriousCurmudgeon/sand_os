@@ -22,6 +22,9 @@ To see on the watch, as they come up. All of it is on `main`.
       [Details](#battery-percentage)
 - [ ] The loading screen: colours, whether the sand runs smoothly, and how long
       it stays.
+- [ ] Crashes: in Crash test, Select closes the app, and Hardware test > Crashes
+      has it. After a crash of the firmware itself (none can be caused on
+      purpose), it is there after the restart.
 - [ ] Last of all, Erase all data: the settings are back to what they were at
       first, the phone must pair again, and SandOS stays. Then pair from the
       Bluetooth screen, which closes once the phone is paired.
@@ -103,8 +106,9 @@ order: the first one is what most of the others need.
 - [ ] Our own watchfaces and apps in the phone app: listing, ordering and
       starting them.
 - [x] Screenshots for the phone app and `pebble screenshot`.
-- [ ] Endpoints for the phone app's tools: app and system logs,
-      getting files (core dumps), data logging, remote input.
+- [ ] Endpoints for the phone app's tools: app logs, remote input. Not system
+      logs, core dumps or data logging: the app passes those on to Core Devices
+      ([architecture.md](../architecture.md#crashes)).
 
 ### Apps
 
@@ -163,7 +167,8 @@ that are not among stock's: stopwatch, system information, Jira.
 - [x] Low battery: a warning at 10 and 5 %, and at 4 % the bare low-power
       watchface.
 - [ ] Doing less while the watch lies still.
-- [ ] Crashes: core dumps kept and sent to the phone.
+- [x] Crashes kept on the watch. Not sent to the phone, unlike stock
+      ([architecture.md](../architecture.md#crashes)).
 - [x] Touch in lists and notifications: scrolling, taps, a swipe to go back.
 - [ ] Touch elsewhere, with haptics.
 - [ ] Battery life of at least 7 days.

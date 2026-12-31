@@ -5,6 +5,7 @@
  */
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #ifdef CONFIG_RNG
@@ -12,6 +13,7 @@
 #endif
 #include <pbl/input/input.h>
 #include <pbl/kernel/debug.h>
+#include <pbl/kernel/fatal.h>
 #include <pbl/kernel/heap.h>
 #include <pbl/kernel/malloc.h>
 #include <pbl/kernel/reboot.h>
@@ -35,6 +37,7 @@
 #include "bindings.h"
 #include "board_info.h"
 #include "boot_bits.h"
+#include "crash.h"
 #include "pebbleos_sys.h"
 #include "vm_heap.h"
 
@@ -292,6 +295,40 @@ static term nif_boot_bits(Context *ctx, int argc, term argv[])
     return t;
 }
 
+// sandos_sys:build() -> binary(): the commit this firmware was built from.
+static term nif_build(Context *ctx, int argc, term argv[])
+{
+    UNUSED(argc);
+    UNUSED(argv);
+    const char *build = sandos_build();
+    size_t len = strlen(build);
+    if (UNLIKELY(memory_ensure_free(ctx, term_binary_heap_size(len)) != MEMORY_GC_OK)) {
+        RAISE_ERROR(OUT_OF_MEMORY_ATOM);
+    }
+    return term_from_literal_binary(build, len, &ctx->heap, ctx->global);
+}
+
+// sandos_sys:last_crash() -> undefined | {Kind, Reason, A, B}: what ended the
+// last run, as in src/crash.h. The same until the next boot.
+static term nif_last_crash(Context *ctx, int argc, term argv[])
+{
+    UNUSED(argc);
+    UNUSED(argv);
+    struct sandos_crash crash;
+    if (!sandos_crash_last(&crash)) {
+        return UNDEFINED_ATOM;
+    }
+    if (UNLIKELY(memory_ensure_free(ctx, TUPLE_SIZE(4)) != MEMORY_GC_OK)) {
+        RAISE_ERROR(OUT_OF_MEMORY_ATOM);
+    }
+    term t = term_alloc_tuple(4, &ctx->heap);
+    term_put_tuple_element(t, 0, term_from_int(crash.kind));
+    term_put_tuple_element(t, 1, term_from_int(crash.reason));
+    term_put_tuple_element(t, 2, term_from_int((avm_int_t) crash.a));
+    term_put_tuple_element(t, 3, term_from_int((avm_int_t) crash.b));
+    return t;
+}
+
 // sandos_sys:reboot(normal | recovery): reboot the watch. recovery has the
 // stock bootloader start the recovery firmware (PRF), from which the phone
 // app installs a firmware, as PebbleOS does for "reset into recovery".
@@ -319,6 +356,37 @@ static term nif_power_off(Context *ctx, int argc, term argv[])
 }
 
 #ifdef CONFIG_SOC_QEMU_PEBBLE
+// sandos_debug:crash(fault | panic | abort): crash the firmware, for
+// tools/crash-check.sh. Emulator builds only.
+static __attribute__((noinline)) void sandos_debug_fault(void)
+{
+    __asm__ volatile("udf #0");
+}
+
+static __attribute__((noinline)) void sandos_debug_panic(void)
+{
+    pbl_panic("on purpose");
+}
+
+static __attribute__((noinline)) void sandos_debug_abort(void)
+{
+    abort();
+}
+
+static term nif_debug_crash(Context *ctx, int argc, term argv[])
+{
+    UNUSED(argc);
+    if (argv[0] == globalcontext_make_atom(ctx->global, ATOM_STR("\x5", "fault"))) {
+        sandos_debug_fault();
+    } else if (argv[0] == globalcontext_make_atom(ctx->global, ATOM_STR("\x5", "panic"))) {
+        sandos_debug_panic();
+    } else if (argv[0] == globalcontext_make_atom(ctx->global, ATOM_STR("\x5", "abort"))) {
+        sandos_debug_abort();
+    }
+    RAISE_ERROR(BADARG_ATOM);
+}
+static const struct Nif debug_crash_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_debug_crash };
+
 // sandos_debug:button(back | select | up | down, Pressed :: boolean()) -> ok:
 // report a button press or release as the button driver does, to every input
 // listener (sandos_input, the reset keys). Emulator builds only: QEMU reports a
@@ -353,6 +421,8 @@ static const struct Nif debug_button_nif = { .base.type = NIFFunctionType, .nif_
 
 static const struct Nif boot_bits_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_boot_bits };
 static const struct Nif power_off_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_power_off };
+static const struct Nif build_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_build };
+static const struct Nif last_crash_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_last_crash };
 static const struct Nif reboot_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_reboot };
 static const struct Nif crc32_legacy_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_crc32_legacy };
 static const struct Nif os_version_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_os_version };
@@ -373,6 +443,12 @@ const struct Nif *platform_nifs_get_nif(const char *nifname)
     }
     if (strcmp("sandos_sys:power_off/0", nifname) == 0) {
         return &power_off_nif;
+    }
+    if (strcmp("sandos_sys:build/0", nifname) == 0) {
+        return &build_nif;
+    }
+    if (strcmp("sandos_sys:last_crash/0", nifname) == 0) {
+        return &last_crash_nif;
     }
     if (strcmp("sandos_sys:reboot/1", nifname) == 0) {
         return &reboot_nif;
@@ -411,6 +487,9 @@ const struct Nif *platform_nifs_get_nif(const char *nifname)
         return &heap_trace_dump_nif;
     }
 #ifdef CONFIG_SOC_QEMU_PEBBLE
+    if (strcmp("sandos_debug:crash/1", nifname) == 0) {
+        return &debug_crash_nif;
+    }
     if (strcmp("sandos_debug:button/2", nifname) == 0) {
         return &debug_button_nif;
     }

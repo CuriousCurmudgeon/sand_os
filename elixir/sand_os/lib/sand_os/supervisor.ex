@@ -15,6 +15,7 @@ defmodule SandOS.Supervisor do
     children = [
       SandOS.Settings,
       SandOS.Time,
+      SandOS.CrashLog,
       SandOS.Power,
       SandOS.SleepLog,
       SandOS.Display,

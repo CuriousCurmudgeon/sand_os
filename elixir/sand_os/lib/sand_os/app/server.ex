@@ -9,6 +9,8 @@ defmodule SandOS.App.Server do
 
   @impl true
   def init({module, arg, apps}) do
+    # For SandOS.CrashLog.
+    Process.put(:sandos_app, module)
     words = div(SandOS.App.heap_kib(module) * 1024, :erlang.system_info(:wordsize))
     :erlang.process_flag(:max_heap_size, words)
     ref = Process.monitor(apps)

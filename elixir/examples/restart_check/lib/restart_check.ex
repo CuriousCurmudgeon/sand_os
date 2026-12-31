@@ -19,6 +19,7 @@ defmodule RestartCheck do
     SandOS.Time,
     SandOS.Power,
     SandOS.SleepLog,
+    SandOS.CrashLog,
     SandOS.Notify,
     SandOS.Phone,
     SandOS.Bluetooth,

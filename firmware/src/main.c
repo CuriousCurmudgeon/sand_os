@@ -22,6 +22,7 @@
 #include "bindings.h"
 #include "boot.h"
 #include "boot_bits.h"
+#include "crash.h"
 #include "pebbleos_sys.h"
 #include "vm_heap.h"
 
@@ -46,6 +47,7 @@ int main(void)
     sandos_boot_clock();
     sandos_boot_console();
     sandos_boot_bits_boot();
+    sandos_crash_boot();
     printf("sandos: AtomVM %s on PebbleOS %s\n", ATOMVM_VERSION, CONFIG_BOARD);
     print_heap("at boot");
 
@@ -99,6 +101,7 @@ int main(void)
         (unsigned long) (pbl_uptime_ms() - t0));
     print_heap("at exit");
     if (result != RUN_SUCCESS) {
+        sandos_crash_save(SANDOS_CRASH_VM_EXIT, 0, 0, 0);
         sandos_boot_bits_failure();
     }
     sys_forget_static_listeners(glb);

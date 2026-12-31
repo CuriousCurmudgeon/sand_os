@@ -25,6 +25,7 @@ defmodule Devtools.HardwareTest do
     battery: "Battery",
     sleep: "Sleep test",
     log: "Sleep log",
+    crashes: "Crashes",
     clock: "Set clock"
   ]
 
@@ -111,6 +112,8 @@ defmodule Devtools.HardwareTest do
 
   defp open(:log), do: %{rows: SandOS.SleepLog.rows(), row: 0, detail: false}
 
+  defp open(:crashes), do: %{rows: SandOS.CrashLog.all(), row: 0, detail: false}
+
   defp open(:clock) do
     :ok = SandOS.Time.subscribe(:second)
     %{time: SandOS.Time.now(), field: 0}
@@ -156,10 +159,13 @@ defmodule Devtools.HardwareTest do
   defp input(:sleep, {:button, :select, :pressed}, %{run: nil} = s),
     do: phase(%{s | run: make_ref(), results: []})
 
-  defp input(:log, {:button, dir, :pressed}, s) when dir in [:up, :down],
+  defp input(page, {:button, _, _}, %{rows: []} = s) when page in [:log, :crashes], do: s
+
+  defp input(page, {:button, dir, :pressed}, s) when page in [:log, :crashes] and dir in [:up, :down],
     do: %{s | row: step(s.row, dir, length(s.rows))}
 
-  defp input(:log, {:button, :select, :pressed}, s), do: %{s | detail: not s.detail}
+  defp input(page, {:button, :select, :pressed}, s) when page in [:log, :crashes],
+    do: %{s | detail: not s.detail}
 
   defp input(:clock, {:button, :select, :pressed}, s),
     do: %{s | field: rem(s.field + 1, length(@fields))}
@@ -295,6 +301,9 @@ defmodule Devtools.HardwareTest do
   defp deep(split), do: Enum.at(split, length(split) - 1)
 
   defp log_time(%{time: {_, {h, m, _}}}), do: UI.two_digits(h) <> ":" <> UI.two_digits(m)
+
+  defp crash_time(%{time: {{_, m, d}, {h, mi, _}}}),
+    do: "#{d}/#{m} " <> UI.two_digits(h) <> ":" <> UI.two_digits(mi)
 
   @doc "Milliseconds as seconds with one decimal."
   def seconds(ms), do: "#{div(ms, 1000)}.#{div(rem(ms, 1000), 100)}"
@@ -490,6 +499,52 @@ defmodule Devtools.HardwareTest do
         {:text, 4, 34, "deep %  awake %   #{split_text(row.split)}", :gothic_14, Color.dark_gray()},
         {:text, 0, 34, w - 4, "secs", :gothic_14, Color.dark_gray(), :right}
       ] ++ Enum.flat_map(rows, fn row -> row end) ++ hint("UP / DOWN: other hours", w)
+  end
+
+  defp page(:crashes, %{rows: []}, {w, _}), do: value("Crashes", "None", "", "", w)
+
+  defp page(:crashes, %{detail: false} = s, {w, _}) do
+    first = max(0, s.row - 3)
+
+    rows =
+      for {crash, i} <- Enum.with_index(Enum.slice(s.rows, first, 4)) do
+        y = 34 + i * 41
+        mark = if first + i == s.row, do: [{:rect, 0, y, w, 41, Color.light_gray()}], else: []
+
+        mark ++
+          [
+            {:text, 4, y, crash.what, :gothic_18_bold, Color.black()},
+            {:text, 4, y + 20, crash.reason, :gothic_14, Color.black()},
+            {:text, 0, y + 20, w - 4, crash_time(crash), :gothic_14, Color.dark_gray(), :right}
+          ]
+      end
+
+    title("Crashes", w) ++ Enum.flat_map(rows, fn row -> row end) ++ hint("SELECT: where", w)
+  end
+
+  defp page(:crashes, s, {w, _}) do
+    crash = Enum.at(s.rows, s.row)
+    times = if crash.count > 1, do: ", #{crash.count} times", else: ""
+
+    where =
+      for {{module, function}, i} <- Enum.with_index(crash.where) do
+        y = 86 + i * 28
+
+        # The firmware's have an address only, for tools/crash-where.sh.
+        if module == "",
+          do: [{:text, 4, y, function, :gothic_24_bold, Color.black()}],
+          else: [
+            {:text, 4, y, module, :gothic_14, Color.dark_gray()},
+            {:text, 4, y + 12, function, :gothic_14_bold, Color.black()}
+          ]
+      end
+
+    title(crash_time(crash), w) ++
+      [
+        {:text, 4, 30, crash.what, :gothic_18_bold, Color.black()},
+        {:text, 4, 50, crash.reason, :gothic_18, Color.black()},
+        {:text, 4, 71, "build #{crash.build}#{times}", :gothic_14, Color.dark_gray()}
+      ] ++ Enum.flat_map(where, fn lines -> lines end) ++ hint("UP / DOWN: other crashes", w)
   end
 
   defp page(:clock, %{time: {{y, m, d}, {h, mi, s}}} = state, {w, _}) do

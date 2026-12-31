@@ -71,6 +71,14 @@ config SANDOS_BOOT_BITS_OFFSET
       Where the bootloader keeps them: BKP2R for PBLBOOT, as
       CONFIG_BOOT_BOOTBITS_OFFSET in pebble/subsys/boot.
 
+config SANDOS_CRASH_OFFSET
+    int "Crash record offset in the retained memory, in bytes"
+    depends on SANDOS_BOOT_BITS
+    default 12
+    help
+      Where the 2 words saying what crashed the firmware are kept
+      (src/crash.c): BKP3R and BKP4R on the SF32LB52.
+
 config SANDOS_FUEL_GAUGE
     bool "State of charge from the nRF Fuel Gauge library"
     default y

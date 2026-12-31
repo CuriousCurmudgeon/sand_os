@@ -57,6 +57,7 @@ add_library(libAtomVMpebbleos STATIC
   ${AVM_PLATFORM_DIR}/sys.c
   ${AVM_PLATFORM_DIR}/platform_nifs.c
   ${AVM_PLATFORM_DIR}/board_info.c
+  ${AVM_PLATFORM_DIR}/crash_hook.c
   ${CMAKE_CURRENT_LIST_DIR}/../bindings/bindings.c
   ${CMAKE_CURRENT_LIST_DIR}/../bindings/sandos_time.c
   $<$<BOOL:${CONFIG_DISPLAY}>:${CMAKE_CURRENT_LIST_DIR}/../bindings/sandos_display.c>
@@ -127,6 +128,9 @@ set_property(GLOBAL APPEND PROPERTY PBL_STATIC_LIBS ${SANDOS_VM_LIBS} sandos_vm_
 # The VM heap: RAM at the end of SRAM, taken from the kernel's heap.
 pbl_linker_sources(memory ${CMAKE_CURRENT_LIST_DIR}/../linker/vm_ram.ld)
 pbl_linker_sources(footer ${CMAKE_CURRENT_LIST_DIR}/../linker/vm_ram_check.ld)
+
+# A process that dies of an error: platform/crash_hook.c first.
+pbl_link_options(-Wl,--wrap=mailbox_crashdump)
 
 # picolibc's default printf has no floating point; AtomVM formats floats
 # with snprintf (float_to_binary/list, io_lib).

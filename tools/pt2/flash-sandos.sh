@@ -62,6 +62,10 @@ step "4/5 bundle"
 "${here}/make-bundle.py" --firmware "${watch}" --stock "${stock}" | tee -a "${log}"
 bundle="$(ls -t "${watch}"/normal_obelix_pvt_sandos-*_slot0.pbz | head -1)"
 
+# For tools/crash-where.sh. The firmware's build is in the bundle's name.
+name="$(basename "${bundle}" _slot0.pbz)"
+cp "${watch}/pebbleos.elf" "${watch}/sandos-${name##*sandos-}.elf"
+
 if [ -n "${build_only}" ]; then
   echo "Built and checked: ${bundle}"
   exit 0

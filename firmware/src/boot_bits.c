@@ -15,6 +15,7 @@
  */
 
 #include "boot_bits.h"
+#include "crash.h"
 
 #include <stdio.h>
 
@@ -113,7 +114,7 @@ void sandos_boot_bits_reboot(bool recovery)
 // Every fatal error and CPU fault counts as a firmware failure.
 [[noreturn]] void pbl_fatal_error_handler(uintptr_t lr)
 {
-    (void) lr;
+    sandos_crash_panic(lr);
     sandos_boot_bits_failure();
     pbl_log_panic();
     pbl_reboot_emergency();

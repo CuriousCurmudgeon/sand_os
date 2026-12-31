@@ -54,6 +54,7 @@ target_sources(app PRIVATE
   src/${SANDOS_MAIN}.c
   src/boot.c
   src/boot_bits.c
+  src/crash.c
   src/avm_blob.S
 )
 # Back+Select (+Up) held 5 s reboots (into PRF): the way out that needs
@@ -64,7 +65,13 @@ endif()
 if(SANDOS_MAIN STREQUAL "test_runner")
   include(cmake/erlang_tests.cmake)
 endif()
-target_include_directories(app PRIVATE platform bindings)
+target_include_directories(app PRIVATE platform bindings ${CMAKE_BINARY_DIR}/sandos)
+# sandos_build.h: which build this is, for crash reports.
+add_custom_target(sandos_build_version
+  COMMAND ${CMAKE_COMMAND} -DROOT=${CMAKE_CURRENT_LIST_DIR}/.. -DOUT=${CMAKE_BINARY_DIR}/sandos/sandos_build.h
+          -P ${CMAKE_CURRENT_LIST_DIR}/cmake/build_version.cmake
+  BYPRODUCTS ${CMAKE_BINARY_DIR}/sandos/sandos_build.h)
+add_dependencies(app sandos_build_version)
 target_link_libraries(app PRIVATE libAtomVM)
 
 # ---- Embedded system pack -------------------------------------------------
