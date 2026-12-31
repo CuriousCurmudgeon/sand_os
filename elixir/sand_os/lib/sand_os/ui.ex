@@ -16,14 +16,30 @@ defmodule SandOS.UI do
   `text` cut to fit `width` pixels, ending in an ellipsis when cut.
   `measure` is `fn text -> pixels end` (the display's, by default).
   """
-  def fit(text, font, width, measure \\ nil) do
-    measure = measure || fn t -> text_width(t, font) end
+  def fit(text, font, width, measure \\ nil)
 
+  def fit(text, font, width, nil) do
+    if text_width(text, font) <= width do
+      text
+    else
+      fits = :sandos_display.text_fit(text, font, max(0, width - text_width(@ellipsis, font)))
+      :binary.part(text, 0, fits) <> @ellipsis
+    end
+  end
+
+  def fit(text, _font, width, measure) do
     if measure.(text) <= width do
       text
     else
-      chars = :unicode.characters_to_list(text)
-      cut(Enum.reverse(chars), width, measure)
+      cut(Enum.reverse(chars(text)), width, measure)
+    end
+  end
+
+  # What comes from a phone may be cut off in the middle of a character.
+  defp chars(text) do
+    case :unicode.characters_to_list(text) do
+      {_, good, _} -> good
+      chars -> chars
     end
   end
 

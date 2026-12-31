@@ -1,6 +1,12 @@
 # Stands in for firmware/bindings/sandos_display.c on the host: a render during
 # a flush is refused, as there.
 defmodule :sandos_display do
+  # Every character is 8 pixels wide.
+  def text_width(text, _font), do: 8 * length(String.to_charlist(text))
+
+  def text_fit(text, _font, width),
+    do: text |> String.to_charlist() |> Enum.take(div(width, 8)) |> List.to_string() |> byte_size()
+
   def render(commands) do
     update(fn s ->
       if s.flushing do

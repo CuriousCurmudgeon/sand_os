@@ -97,7 +97,7 @@ Each binding is an Erlang module whose functions are NIFs, listed once in
 | Module | What |
 |---|---|
 | `sandos_time` | `start_ticks/1`, `stop_ticks/1` (wall-clock boundaries from `pbl_wallclock_work`), `utc_ms/0`, `set_utc/1` (also the RTC) |
-| `sandos_display` | `render/1` (command list), `flush/0` (async, dirty rows), `info/0`, `text_width/2`, `font_height/1`. PebbleOS's PBF fonts, read in place. Icons: shapes in one colour, with soft edges. |
+| `sandos_display` | `render/1` (command list), `flush/0` (async, dirty rows), `info/0`, `text_width/2`, `text_fit/3`, `font_height/1`. PebbleOS's PBF fonts, read in place; see [Text](#text). Icons: shapes in one colour, with soft edges. |
 | `sandos_input` | buttons, touch, gestures → `{sandos_input, ...}` |
 | `sandos_power` | `backlight/1`, `vibe/1` (0..100), `battery/0`, `charge/0` (percent, from Nordic's fuel gauge library on the watch), `asleep/0` (deep sleep since boot), `idle_times/0` (each idle state since boot), `wakes/0` (what ended deep sleep, how often and for how long), charger plug events |
 | `sandos_storage` | key-value settings on PFS, kept across reboots; whole files (`write_file/2`, `read_file/1`, `delete_file/1`) for app packs |
@@ -205,6 +205,30 @@ Pebble's legacy CRC). `SandOS.Installer` saves it on PFS, loads it with
 `atomvm:get_start_beam`. `SandOS.Apps` adds it to the launcher, and installed
 packs load again at boot. A loaded pack currently lives in the VM heap.
 
+## Text
+
+`firmware/bindings/text.c` turns UTF-8 into glyphs. A character comes from the
+font an app asks for; if that lacks it, from a second one, then from the emoji.
+
+- **PebbleOS's Gothic** has Latin letters for western and part of central
+  Europe.
+- **Our second fonts** go with Gothic in each size: Cyrillic, Greek, the other
+  Latin letters (Vietnamese too), arrows, mathematics, shapes. The build makes
+  them (`tools/make-text-fonts.py`) from Fira Sans Condensed and Noto Sans SC.
+  About 200 KB.
+- **PebbleOS's emoji**, 1394 in colour, in four sizes. About 360 KB. Of one joined
+  from several (a family) the first is shown, without skin colours; a flag is
+  its country's letters.
+
+Anything else is a box. Left out on purpose:
+
+- **Chinese, Japanese, Korean:** the 6763 characters of simplified Chinese alone
+  take 240 to 650 KB in each size.
+- **Arabic and Hebrew:** they run from right to left, and Arabic letters join.
+- **Language packs and other languages for the watch itself:** stock's phone app
+  sends packs with fonts and translations. We would have to translate our own
+  texts, and to keep the packs in flash.
+
 ## Crashes
 
 `SandOS.CrashLog` keeps the last eight in flash. Hardware test > Crashes shows
@@ -251,6 +275,7 @@ says.
 | `tools/alarm-check.py` | Sets an alarm with the buttons: it rings, stays in front of a notification, snoozes, and rings again after a reboot |
 | `tools/pt2/check-timeouts.py` | The flashing tools give up, saying why, when the phone or the watch does not answer |
 | `tools/fallback-check.py` | A build that keeps crashing makes way for the one in the other slot, but only for one that can start and has not given up itself; crashes far apart don't add up |
+| `tools/text-check.sh` | Which characters there are, that what cannot be seen takes no room, and that cutting and wrapping leave emoji whole; leaves pictures (`elixir/examples/text_check`) |
 | `tools/crash-check.sh` | Crashes an app, also by its memory limit, and then the firmware in three ways: each must be in the crash log after the reboot, without values, and its addresses lead to the code (`elixir/examples/crash_check`) |
 | `tools/restart-check.sh` | Kills each service in turn with an app open: the app, buttons, ticks and drawing must go on (`elixir/examples/restart_check`) |
 | `tools/reset-keys-check.sh` | The reset keys: Back+Select held 3 s does nothing, 6 s reboots, with Up into recovery (held from inside with `sandos_debug:button/2`) |

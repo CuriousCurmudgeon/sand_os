@@ -14,6 +14,7 @@
  *       receives {sandos_display, flushed} when they are out. 'nothing' if no
  *       row is dirty, 'busy' if a flush is still in progress.
  *   sandos_display:text_width(Text, Font) -> Pixels
+ *   sandos_display:text_fit(Text, Font, Pixels) -> Bytes of it that fit
  *   sandos_display:font_height(Font) -> Pixels
  *
  * Colors are ARGB2222 bytes (0xC0 | R << 4 | G << 2 | B for opaque).
@@ -56,33 +57,111 @@
 #include <term.h>
 
 #include "bindings.h"
-#include "pbf_font.h"
+#include "text.h"
 #include "pebbleos_sys.h"
 
 // ---- Fonts, linked into flash by fonts.S -----------------------------------
 
 #define FONT(sym, atom_str) \
     extern const uint8_t font_##sym##_start[], font_##sym##_end[];
+#define EMOJI(size) \
+    extern const uint8_t font_emoji_##size##_start[], font_emoji_##size##_end[];
+#define MORE(sym) \
+    extern const uint8_t font_text_##sym##_start[], font_text_##sym##_end[];
 #include "fonts.inc"
 #undef FONT
+#undef EMOJI
+#undef MORE
 
 struct font_entry
 {
     const char *atom; // AtomString
     const uint8_t *start;
     const uint8_t *end;
-    struct pbf_font font;
+    struct text_font font;
     bool ok;
 };
 
 static struct font_entry s_fonts[] = {
 #define FONT(sym, atom_str) { atom_str, font_##sym##_start, font_##sym##_end },
+#define EMOJI(size)
+#define MORE(sym)
 #include "fonts.inc"
 #undef FONT
+#undef EMOJI
+#undef MORE
 };
 #define NUM_FONTS (sizeof(s_fonts) / sizeof(s_fonts[0]))
 
-static const struct pbf_font *find_font(GlobalContext *glb, term atom)
+// For what those lack, by the height of the line. From small to large.
+#define EMOJI_MAX 40
+struct extra_font
+{
+    const uint8_t *start;
+    const uint8_t *end;
+    bool bold;
+    struct pbf_font font;
+    bool ok;
+};
+#define IS_BOLD(name) (sizeof(name) > 3 && name[sizeof(name) - 2] == 'd')
+static struct extra_font s_emoji[] = {
+#define FONT(sym, atom_str)
+#define EMOJI(size) { .start = font_emoji_##size##_start, .end = font_emoji_##size##_end },
+#define MORE(sym)
+#include "fonts.inc"
+#undef EMOJI
+#undef MORE
+};
+static struct extra_font s_more[] = {
+#define EMOJI(size)
+#define MORE(sym) { .start = font_text_##sym##_start, .end = font_text_##sym##_end, .bold = IS_BOLD(#sym) },
+#include "fonts.inc"
+#undef FONT
+#undef EMOJI
+#undef MORE
+};
+
+static void open_extra(struct extra_font *fonts, size_t n)
+{
+    for (size_t i = 0; i < n; i++) {
+        fonts[i].ok = pbf_font_open(&fonts[i].font, fonts[i].start, (size_t) (fonts[i].end - fonts[i].start));
+        if (!fonts[i].ok) {
+            printf("sandos_display: cannot read an extra font (%u)\n", (unsigned) i);
+        }
+    }
+}
+
+// The largest one the line has room for, of that weight if there is one.
+static const struct pbf_font *extra_for(const struct extra_font *fonts, size_t n, unsigned height, bool bold)
+{
+    const struct extra_font *best = NULL;
+    for (size_t i = 0; i < n; i++) {
+        const struct extra_font *f = &fonts[i];
+        if (f->ok && f->font.max_height <= height
+            && (!best || f->font.max_height > best->font.max_height || (f->bold == bold && best->bold != bold))) {
+            best = f;
+        }
+    }
+    return best ? &best->font : NULL;
+}
+
+static bool open_font(struct font_entry *f)
+{
+    if (!pbf_font_open(&f->font.base, f->start, (size_t) (f->end - f->start))) {
+        return false;
+    }
+    unsigned height = f->font.base.max_height;
+    // The atom's length, then its text.
+    bool bold = strstr(f->atom + 1, "bold") != NULL;
+    f->font.emoji = extra_for(s_emoji, sizeof(s_emoji) / sizeof(s_emoji[0]), height, false);
+    // Drawn to go with Gothic.
+    if (strncmp(f->atom + 1, "gothic", 6) == 0) {
+        f->font.more = extra_for(s_more, sizeof(s_more) / sizeof(s_more[0]), height, bold);
+    }
+    return true;
+}
+
+static const struct text_font *find_font(GlobalContext *glb, term atom)
 {
     for (size_t i = 0; i < NUM_FONTS; i++) {
         if (s_fonts[i].ok && globalcontext_is_term_equal_to_atom_string(glb, atom, s_fonts[i].atom)) {
@@ -261,60 +340,38 @@ static void circle(int cx, int cy, int r, uint8_t c, bool filled)
 
 // ---- Text ------------------------------------------------------------------
 
-static uint32_t utf8_next(const uint8_t **p, const uint8_t *end)
+static void draw_text(int x, int y, const struct text_font *font, const uint8_t *s, size_t len, uint8_t c)
 {
-    const uint8_t *s = *p;
-    uint32_t c = *s++;
-    int extra = 0;
-    if (c >= 0xF0) {
-        c &= 0x07;
-        extra = 3;
-    } else if (c >= 0xE0) {
-        c &= 0x0F;
-        extra = 2;
-    } else if (c >= 0xC0) {
-        c &= 0x1F;
-        extra = 1;
-    }
-    while (extra-- > 0 && s < end && (*s & 0xC0) == 0x80) {
-        c = (c << 6) | (*s++ & 0x3F);
-    }
-    *p = s;
-    return c;
-}
-
-static int text_width(const struct pbf_font *font, const uint8_t *s, size_t len)
-{
-    const uint8_t *end = s + len;
-    int w = 0;
-    while (s < end) {
-        struct pbf_glyph g;
-        if (pbf_font_glyph(font, utf8_next(&s, end), &g)) {
-            w += g.advance;
-        }
-    }
-    return w;
-}
-
-static void draw_text(int x, int y, const struct pbf_font *font, const uint8_t *s, size_t len, uint8_t c)
-{
-    const uint8_t *end = s + len;
-    while (s < end) {
-        struct pbf_glyph g;
-        if (!pbf_font_glyph(font, utf8_next(&s, end), &g)) {
-            continue;
-        }
+    static uint8_t colors[EMOJI_MAX * EMOJI_MAX];
+    struct text_iter it = text_begin(s, len);
+    struct pbf_glyph g;
+    while (text_next(font, &it, &g)) {
         int gx = x + g.left, gy = y + g.top;
-        for (unsigned row = 0; row < g.height; row++) {
-            for (unsigned col = 0; col < g.width; col++) {
-                if (pbf_glyph_pixel(&g, col, row)) {
-                    put(gx + col, gy + row, c);
+        if (g.color) {
+            if ((size_t) g.width * g.height <= sizeof(colors) && pbf_glyph_colors(&g, c, colors)) {
+                const uint8_t *p = colors;
+                for (unsigned row = 0; row < g.height; row++) {
+                    for (unsigned col = 0; col < g.width; col++, p++) {
+                        if (*p >= 0x80) {
+                            put(gx + col, gy + row, *p | 0xC0);
+                        }
+                    }
+                }
+            }
+        } else {
+            for (unsigned row = 0; row < g.height; row++) {
+                for (unsigned col = 0; col < g.width; col++) {
+                    if (pbf_glyph_pixel(&g, col, row)) {
+                        put(gx + col, gy + row, c);
+                    }
                 }
             }
         }
+        // Accents and emoji may stand out of the line.
+        dirty(gy, gy + g.height - 1);
         x += g.advance;
     }
-    dirty(y, y + font->max_height - 1);
+    dirty(y, y + font->base.max_height - 1);
 }
 
 // ---- Icons -------------------------------------------------------------------
@@ -419,7 +476,7 @@ static bool render_one(GlobalContext *glb, term cmd)
         int x, y, w = 0, color;
         int ti = n == 6 ? 3 : 4;
         term text = term_get_tuple_element(cmd, ti);
-        const struct pbf_font *font = find_font(glb, term_get_tuple_element(cmd, ti + 1));
+        const struct text_font *font = find_font(glb, term_get_tuple_element(cmd, ti + 1));
         if (!int_at(cmd, 1, &x) || !int_at(cmd, 2, &y) || !int_at(cmd, ti + 2, &color)
             || !term_is_binary(text) || !font || (n == 8 && !int_at(cmd, 3, &w))) {
             return false;
@@ -534,13 +591,13 @@ static void splash_start_showing(void)
     if (splash_end - splash_start <= SPLASH_SIZE * SPLASH_SIZE) {
         return;
     }
-    const struct pbf_font *font = NULL;
+    const struct text_font *font = NULL;
     for (size_t i = 0; i < NUM_FONTS; i++) {
         if (s_fonts[i].ok && s_fonts[i].start == font_bitham_42_bold_start) {
             font = &s_fonts[i].font;
         }
     }
-    int text_h = font ? font->max_height : 0;
+    int text_h = font ? font->base.max_height : 0;
     if (s_w < SPLASH_SIZE || s_h < SPLASH_SIZE + text_h) {
         return;
     }
@@ -684,21 +741,32 @@ static term nif_info(Context *ctx, int argc, term argv[])
 static term nif_text_width(Context *ctx, int argc, term argv[])
 {
     UNUSED(argc);
-    const struct pbf_font *font = find_font(ctx->global, argv[1]);
+    const struct text_font *font = find_font(ctx->global, argv[1]);
     if (!term_is_binary(argv[0]) || !font) {
         RAISE_ERROR(BADARG_ATOM);
     }
     return term_from_int(text_width(font, (const uint8_t *) term_binary_data(argv[0]), term_binary_size(argv[0])));
 }
 
+static term nif_text_fit(Context *ctx, int argc, term argv[])
+{
+    UNUSED(argc);
+    const struct text_font *font = find_font(ctx->global, argv[1]);
+    if (!term_is_binary(argv[0]) || !font || !term_is_int(argv[2])) {
+        RAISE_ERROR(BADARG_ATOM);
+    }
+    return term_from_int((avm_int_t) text_fit(font, (const uint8_t *) term_binary_data(argv[0]),
+        term_binary_size(argv[0]), (int) term_to_int(argv[2])));
+}
+
 static term nif_font_height(Context *ctx, int argc, term argv[])
 {
     UNUSED(argc);
-    const struct pbf_font *font = find_font(ctx->global, argv[0]);
+    const struct text_font *font = find_font(ctx->global, argv[0]);
     if (!font) {
         RAISE_ERROR(BADARG_ATOM);
     }
-    return term_from_int(font->max_height);
+    return term_from_int(font->base.max_height);
 }
 
 // A copy of the frame, one byte per pixel, as PebbleOS's screenshots have
@@ -730,6 +798,7 @@ static const struct Nif render_nif = { .base.type = NIFFunctionType, .nif_ptr = 
 static const struct Nif flush_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_flush };
 static const struct Nif pixels_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_pixels };
 static const struct Nif text_width_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_text_width };
+static const struct Nif text_fit_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_text_fit };
 static const struct Nif font_height_nif = { .base.type = NIFFunctionType, .nif_ptr = nif_font_height };
 
 const struct Nif *sandos_display_get_nif(const char *name)
@@ -753,6 +822,9 @@ const struct Nif *sandos_display_get_nif(const char *name)
     if (strcmp(name, "text_width/2") == 0) {
         return &text_width_nif;
     }
+    if (strcmp(name, "text_fit/3") == 0) {
+        return &text_fit_nif;
+    }
     if (strcmp(name, "font_height/1") == 0) {
         return &font_height_nif;
     }
@@ -762,9 +834,10 @@ const struct Nif *sandos_display_get_nif(const char *name)
 void sandos_display_init(GlobalContext *glb)
 {
     s_glb = glb;
+    open_extra(s_emoji, sizeof(s_emoji) / sizeof(s_emoji[0]));
+    open_extra(s_more, sizeof(s_more) / sizeof(s_more[0]));
     for (size_t i = 0; i < NUM_FONTS; i++) {
-        s_fonts[i].ok = pbf_font_open(&s_fonts[i].font, s_fonts[i].start,
-            (size_t) (s_fonts[i].end - s_fonts[i].start));
+        s_fonts[i].ok = open_font(&s_fonts[i]);
         if (!s_fonts[i].ok) {
             printf("sandos_display: cannot read font %.*s\n", (int) s_fonts[i].atom[0], s_fonts[i].atom + 1);
         }

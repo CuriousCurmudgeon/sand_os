@@ -36,7 +36,7 @@ bool pbf_font_open(struct pbf_font *font, const uint8_t *data, size_t size)
     font->codepoint_bytes = data[7];
     uint8_t header_size = data[8];
     font->features = data[9];
-    if (font->features & (FEATURE_RLE4 | FEATURE_COLOR)) {
+    if (font->features & FEATURE_RLE4) {
         return false;
     }
     uint16_t glyphs = rd16(data + 2);
@@ -47,7 +47,7 @@ bool pbf_font_open(struct pbf_font *font, const uint8_t *data, size_t size)
     return font->glyph_table < data + size;
 }
 
-static bool lookup(const struct pbf_font *font, uint32_t cp, struct pbf_glyph *glyph)
+bool pbf_font_find(const struct pbf_font *font, uint32_t cp, struct pbf_glyph *glyph)
 {
     const uint8_t *bucket = font->hash_table + 4 * (cp % font->hash_table_size);
     uint8_t count = bucket[1];
@@ -69,13 +69,48 @@ static bool lookup(const struct pbf_font *font, uint32_t cp, struct pbf_glyph *g
         glyph->left = (int8_t) g[2];
         glyph->top = (int8_t) g[3];
         glyph->advance = (int8_t) g[4];
+        glyph->color = (font->features & FEATURE_COLOR) != 0;
         glyph->bits = g + 5;
         return true;
     }
     return false;
 }
 
-bool pbf_font_glyph(const struct pbf_font *font, uint32_t codepoint, struct pbf_glyph *glyph)
+bool pbf_glyph_colors(const struct pbf_glyph *g, uint8_t text, uint8_t *out)
 {
-    return lookup(font, codepoint, glyph) || lookup(font, font->wildcard, glyph);
+    enum { RAW, RLE, TINTED };
+    const uint8_t *body = g->bits;
+    unsigned bpp = 1u << (body[0] & 3), mode = (body[0] >> 2) & 3;
+    unsigned colors = body[1];
+    size_t len = rd16(body + 2);
+    const uint8_t *palette = body + 4;
+    const uint8_t *data = palette + colors;
+    size_t pixels = (size_t) g->width * g->height;
+
+    if (mode == RLE) {
+        size_t n = 0;
+        for (size_t i = 0; i < len; i++) {
+            unsigned index = data[i] & 15;
+            for (unsigned run = (data[i] >> 4) + 1u; run > 0 && n < pixels; run--) {
+                out[n++] = index < colors ? palette[index] : 0;
+            }
+        }
+        return n == pixels;
+    }
+    size_t stride = (g->width * bpp + 7) / 8;
+    if (mode > TINTED || (mode == TINTED && bpp != 1) || len < stride * g->height) {
+        return false;
+    }
+    for (unsigned y = 0; y < g->height; y++, data += stride) {
+        for (unsigned x = 0; x < g->width; x++) {
+            unsigned bit = x * bpp;
+            unsigned v = (data[bit / 8] >> (8 - bpp - bit % 8)) & ((1u << bpp) - 1);
+            if (mode == TINTED) {
+                *out++ = v ? text | 0xC0 : 0;
+            } else {
+                *out++ = bpp == 8 ? v : v < colors ? palette[v] : 0;
+            }
+        }
+    }
+    return true;
 }

@@ -33,6 +33,8 @@ struct pbf_glyph
     int8_t left;
     int8_t top;
     int8_t advance;
+    /* What follows is a colour body, for pbf_glyph_colors(). */
+    bool color;
     /* 1 bpp, rows concatenated, LSB first within 32-bit LE words */
     const uint8_t *bits;
 };
@@ -40,8 +42,15 @@ struct pbf_glyph
 /** Parse the header. Returns false for a file this reader cannot draw. */
 bool pbf_font_open(struct pbf_font *font, const uint8_t *data, size_t size);
 
-/** Look a codepoint up, falling back to the font's wildcard glyph. */
-bool pbf_font_glyph(const struct pbf_font *font, uint32_t codepoint, struct pbf_glyph *glyph);
+/** Look a codepoint up. */
+bool pbf_font_find(const struct pbf_font *font, uint32_t codepoint, struct pbf_glyph *glyph);
+
+/**
+ * The pixels of a colour glyph, row by row: ARGB2222, alpha 0 for none. `text`
+ * is the text's colour, which some are drawn in. `out` has room for width *
+ * height; false if the glyph is not to be understood.
+ */
+bool pbf_glyph_colors(const struct pbf_glyph *g, uint8_t text, uint8_t *out);
 
 static inline bool pbf_glyph_pixel(const struct pbf_glyph *g, unsigned x, unsigned y)
 {

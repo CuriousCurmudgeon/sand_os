@@ -62,6 +62,7 @@ add_library(libAtomVMpebbleos STATIC
   ${CMAKE_CURRENT_LIST_DIR}/../bindings/sandos_time.c
   $<$<BOOL:${CONFIG_DISPLAY}>:${CMAKE_CURRENT_LIST_DIR}/../bindings/sandos_display.c>
   $<$<BOOL:${CONFIG_DISPLAY}>:${CMAKE_CURRENT_LIST_DIR}/../bindings/pbf_font.c>
+  $<$<BOOL:${CONFIG_DISPLAY}>:${CMAKE_CURRENT_LIST_DIR}/../bindings/text.c>
   $<$<BOOL:${CONFIG_INPUT}>:${CMAKE_CURRENT_LIST_DIR}/../bindings/sandos_input.c>
   ${CMAKE_CURRENT_LIST_DIR}/../bindings/sandos_power.c
   ${CMAKE_CURRENT_LIST_DIR}/../bindings/wakes.c
@@ -159,17 +160,36 @@ set(fonts_gen ${CMAKE_CURRENT_BINARY_DIR}/fonts)
 set(fonts_inc "")
 set(fonts_asm "    .section .rodata.sandos_fonts, \"a\"\n")
 set(fonts_deps "")
+function(sandos_font sym path)
+  string(APPEND fonts_asm "    .balign 4\n    .global font_${sym}_start\nfont_${sym}_start:\n    .incbin \"${path}\"\n    .global font_${sym}_end\nfont_${sym}_end:\n")
+  set(fonts_asm "${fonts_asm}" PARENT_SCOPE)
+  set(fonts_deps ${fonts_deps} ${path} PARENT_SCOPE)
+endfunction()
 foreach(f ${SANDOS_FONTS})
-  set(path ${PBL_BASE}/pebble/apps/normal/resources/base/pbf/${f})
   get_filename_component(stem ${f} NAME_WE)
   string(TOLOWER ${stem} sym)
   string(LENGTH ${sym} len)
   math(EXPR len_hex "${len}" OUTPUT_FORMAT HEXADECIMAL)
   string(REPLACE "0x" "\\x" len_esc ${len_hex})
   string(APPEND fonts_inc "FONT(${sym}, \"${len_esc}\" \"${sym}\")\n")
-  string(APPEND fonts_asm "    .balign 4\n    .global font_${sym}_start\nfont_${sym}_start:\n    .incbin \"${path}\"\n    .global font_${sym}_end\nfont_${sym}_end:\n")
-  list(APPEND fonts_deps ${path})
+  sandos_font(${sym} ${PBL_BASE}/pebble/apps/normal/resources/base/pbf/${f})
 endforeach()
+# What those lack: PebbleOS's emoji, and letters of other scripts, made here.
+foreach(size 14 18 24 28)
+  string(APPEND fonts_inc "EMOJI(${size})\n")
+  sandos_font(emoji_${size} ${PBL_BASE}/pebble/apps/normal/resources/base/pbf/EMOJI_${size}~color.pbf)
+endforeach()
+set(text_fonts "")
+foreach(f 14 18 18_bold 24 24_bold 28 28_bold)
+  string(TOUPPER ${f} upper)
+  string(APPEND fonts_inc "MORE(${f})\n")
+  sandos_font(text_${f} ${fonts_gen}/TEXT_${upper}.pbf)
+  list(APPEND text_fonts ${fonts_gen}/TEXT_${upper}.pbf)
+endforeach()
+set(make_text_fonts ${CMAKE_CURRENT_LIST_DIR}/../../tools/make-text-fonts.py)
+add_custom_command(OUTPUT ${text_fonts}
+  COMMAND ${PYTHON_EXECUTABLE} ${make_text_fonts} ${PBL_BASE} ${fonts_gen}
+  DEPENDS ${make_text_fonts} VERBATIM)
 file(WRITE ${fonts_gen}/fonts.inc "${fonts_inc}")
 # The loading screen's picture, from tools/make-splash.py.
 set(splash_bin ${CMAKE_CURRENT_LIST_DIR}/../assets/splash.bin)

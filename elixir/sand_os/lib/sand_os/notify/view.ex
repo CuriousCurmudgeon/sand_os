@@ -63,11 +63,14 @@ defmodule SandOS.Notify.View do
     end
   end
 
-  @doc "Splits text into lines that fit `width` pixels in `font`, at spaces."
+  @doc """
+  Splits text into lines that fit `width` pixels in `font`: at spaces, and
+  within what has none for longer than a line, such as a row of emoji.
+  """
   def wrap("", _font, _width), do: []
 
   def wrap(text, font, width) do
-    words = :binary.split(text, [" ", "\n"], [:global])
+    words = Enum.flat_map(:binary.split(text, [" ", "\n"], [:global]), &pieces(&1, font, width))
 
     {lines, current} =
       Enum.reduce(words, {[], ""}, fn word, {lines, current} ->
@@ -81,5 +84,16 @@ defmodule SandOS.Notify.View do
       end)
 
     for line <- Enum.reverse([current | lines]), do: {line, font}
+  end
+
+  defp pieces(word, font, width) do
+    case SandOS.Display.text_fit(word, font, width) do
+      fits when fits == 0 or fits == byte_size(word) ->
+        [word]
+
+      fits ->
+        <<piece::binary-size(fits), rest::binary>> = word
+        [piece | pieces(rest, font, width)]
+    end
   end
 end

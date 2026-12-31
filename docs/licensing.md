@@ -9,7 +9,7 @@ licences, AtomVM. [NOTICE](../NOTICE) lists what is adapted from others. TLSF,
 in `firmware/third_party/tlsf`, is BSD-3-Clause.
 
 It holds no fonts, vendor code or built firmware: the build takes those from
-PebbleOS, a submodule. The screenshots show text drawn in
+PebbleOS, a submodule, and its own. The screenshots show text drawn in
 PebbleOS's fonts.
 
 ## Built firmware
@@ -21,6 +21,7 @@ one yet**, because of the fonts.
 |---|---|---|
 | PebbleOS, AtomVM and other open-source parts | Apache-2.0, BSD and others | Include their licences and notices; `pbl build sbom` lists PebbleOS's |
 | **Fonts:** Gothic, Bitham, Leco | **Unclear** | See below |
+| **Emoji** (PebbleOS's), and the letters made from Fira Sans Condensed and Noto Sans SC | SIL Open Font License 1.1; part of the emoji Apache-2.0 | Allowed; include the licences and notices: `EMOJI.LICENSE.txt` and `EMOJI.NOTO.OFL.txt` next to the emoji, `OFL.txt` in moddable's `licenses` (Fira) and next to the Noto file |
 | Nordic fuel gauge library and battery model | Nordic 5-clause | Allowed, with its notice; only for use with a Nordic chip (the watch's nPM1300) |
 | CST816 touch controller firmware | Hynitron, 5-clause | Allowed, with its notice; only for use with its chip |
 | Bluetooth core patch | SiFli; its header says Apache-2.0, the directory's licence is 5-clause | Allowed by either; include the notice, only for use with a SiFli chip |
@@ -40,7 +41,8 @@ So nothing shows that whoever owns them allowed it. Before publishing a build,
 one of:
 
 1. Replace them with fonts under an open licence, converted to PBF. This needs
-   nobody's answer.
+   nobody's answer. `tools/make-text-fonts.py` already does it for the letters
+   Gothic lacks.
 2. Get a clear answer from Core Devices that they may be redistributed.
 
 The fonts are in a bundle twice: 13 of them in our firmware, and 34, Agency FB

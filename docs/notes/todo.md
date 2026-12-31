@@ -22,6 +22,8 @@ To see on the watch, as they come up. All of it is on `main`.
       [Details](#battery-percentage)
 - [ ] The loading screen: colours, whether the sand runs smoothly, and how long
       it stays.
+- [ ] Emoji and other scripts: in a message to yourself, such as "Привет 😀👍🏽❤️ 🇨🇦",
+      in the popup, the list and the details. Do the colours look right?
 - [ ] Last of all, Erase all data: the settings are back to what they were at
       first, the phone must pair again, and SandOS stays. Then pair from the
       Bluetooth screen, which closes once the phone is paired.
@@ -70,7 +72,11 @@ order: the first one is what most of the others need.
       apps' settings)? Stock says in its versions that it lost its data; we don't.
 - [ ] Report the capabilities we have to the phone; we report the weather app
       only.
-- [ ] Emoji and non-Latin text, languages and language packs.
+- [x] Emoji, and text in Cyrillic, Greek and all Latin letters
+      ([architecture.md](../architecture.md#text)).
+- [ ] Not planned, for the room or the work they take: Chinese, Japanese and
+      Korean, Arabic and Hebrew, language packs, other languages for the watch
+      itself.
 
 ### Phone and notifications
 

@@ -29,6 +29,7 @@ defmodule SandOS.Display do
   def frames, do: GenServer.call(__MODULE__, :frames)
 
   defdelegate text_width(text, font), to: :sandos_display
+  defdelegate text_fit(text, font, width), to: :sandos_display
   defdelegate font_height(font), to: :sandos_display
 
   @impl true
