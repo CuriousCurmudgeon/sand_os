@@ -22,16 +22,15 @@ To see on the watch, as they come up. All of it is on `main`.
       [Details](#battery-percentage)
 - [ ] The loading screen: colours, whether the sand runs smoothly, and how long
       it stays.
-- [ ] Restarts: an alarm set for the next minute, and Restart (Power app) so that
-      the watch is down when it is due: it rings once the watch is back. A
-      message sent while the watch is off is in Notifications after it is on
-      and connected again.
 - [ ] Last of all, Erase all data: the settings are back to what they were at
       first, the phone must pair again, and SandOS stays. Then pair from the
       Bluetooth screen, which closes once the phone is paired.
 
 ## Later
 
+- [ ] A message that came while the watch was off did not pop up when an alarm was
+      due in that time too; it was listed ([2027-01-01](2027-01-01.md)). Try
+      again and look at Hardware test > Notify log.
 - [ ] Count a hang that the hardware watchdog ends as a crash too, for going back
       to the previous build. First see on the watch that it is told apart from
       other restarts.
