@@ -23,7 +23,7 @@ defmodule SandOS.Ancs do
   use GenServer
 
   alias SandOS.Ancs.Codec
-  alias SandOS.Notify.Prefs
+  alias SandOS.Notify.{Log, Prefs}
 
   @compile {:no_warn_undefined, :sandos_ancs}
 
@@ -90,6 +90,7 @@ defmodule SandOS.Ancs do
   def init(_) do
     :ok = :sandos_ancs.subscribe()
     :ok = SandOS.Time.subscribe(:minute)
+    Log.add("started")
 
     {:ok,
      %{
@@ -133,6 +134,7 @@ defmodule SandOS.Ancs do
 
   def handle_info({:sandos_ancs, :listening, 0, _}, state) do
     IO.puts("sandos: iPhone notifications on")
+    Log.add("iPhone on")
     {:noreply, heard(%{state | listening: true})}
   end
 
@@ -318,13 +320,17 @@ defmodule SandOS.Ancs do
     # The Pebble app has only the apps the watch told it of.
     if app_id && prefs == nil, do: SandOS.Phone.app_seen(app_id, app || Map.get(attrs, :title) || app_id)
 
-    SandOS.Notify.insert(Prefs.dress(item, prefs), verdict(event, date, state.lost, now))
+    verdict = verdict(event, date, state.lost, now)
+    # Of those known there may be dozens.
+    if verdict != :known, do: Log.add(Log.decision(verdict, event, date && now - date))
+    SandOS.Notify.insert(Prefs.dress(item, prefs), verdict)
   end
 
   # The connection, or the service, is gone or starts anew.
   defp ended(state) do
     if state.request != nil, do: :sandos_ancs.cancel()
     stop_timer(state)
+    if state.listening, do: Log.add("iPhone gone")
     lost = if state.listening, do: :erlang.system_time(:second), else: state.lost
     %{state | listening: false, lost: lost, session: nil, queue: [], actions: [], request: nil, timer: nil}
   end

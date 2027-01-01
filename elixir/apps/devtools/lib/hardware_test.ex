@@ -26,6 +26,7 @@ defmodule Devtools.HardwareTest do
     sleep: "Sleep test",
     log: "Sleep log",
     crashes: "Crashes",
+    notify: "Notify log",
     clock: "Set clock"
   ]
 
@@ -113,6 +114,8 @@ defmodule Devtools.HardwareTest do
   defp open(:log), do: %{rows: SandOS.SleepLog.rows(), row: 0, detail: false}
 
   defp open(:crashes), do: %{rows: SandOS.CrashLog.all(), row: 0, detail: false}
+
+  defp open(:notify), do: %{rows: SandOS.Notify.Log.all()}
 
   defp open(:clock) do
     :ok = SandOS.Time.subscribe(:second)
@@ -545,6 +548,19 @@ defmodule Devtools.HardwareTest do
         {:text, 4, 50, crash.reason, :gothic_18, Color.black()},
         {:text, 4, 71, "build #{crash.build}#{times}", :gothic_14, Color.dark_gray()}
       ] ++ Enum.flat_map(where, fn lines -> lines end) ++ hint("UP / DOWN: other crashes", w)
+  end
+
+  defp page(:notify, %{rows: []}, {w, _}), do: value("Notify log", "Empty", "", "", w)
+
+  defp page(:notify, %{rows: rows}, {w, _}) do
+    lines =
+      for {{{h, m, s}, text}, i} <- Enum.with_index(rows) do
+        time = UI.two_digits(h) <> ":" <> UI.two_digits(m) <> ":" <> UI.two_digits(s)
+        y = 32 + i * 17
+        [{:text, 2, y, time, :gothic_14, Color.dark_gray()}, {:text, 50, y, text, :gothic_14_bold, Color.black()}]
+      end
+
+    title("Notify log", w) ++ Enum.flat_map(lines, fn line -> line end)
   end
 
   defp page(:clock, %{time: {{y, m, d}, {h, mi, s}}} = state, {w, _}) do

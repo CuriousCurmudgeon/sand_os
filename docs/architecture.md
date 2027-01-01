@@ -229,6 +229,13 @@ Anything else is a box. Left out on purpose:
   sends packs with fonts and translations. We would have to translate our own
   texts, and to keep the packs in flash.
 
+## Why a notification did not pop up
+
+Hardware test > Notify log shows the last steps an iPhone's notifications took
+(`SandOS.Notify.Log`): what was decided (`alert`, or `quiet`: only listed), how
+old it was, whether the iPhone told of it as an `earlier` or a `silent` one, and
+what opened and closed the popup.
+
 ## Crashes
 
 `SandOS.CrashLog` keeps the last eight in flash. Hardware test > Crashes shows

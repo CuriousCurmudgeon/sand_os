@@ -10,6 +10,7 @@ defmodule SandOS.Notify.Popup do
 
   def init(_) do
     :ok = SandOS.Notify.subscribe()
+    SandOS.Notify.Log.add("popup opens")
     :erlang.send_after(@close_after_ms, self(), :close)
 
     case SandOS.Notify.list() do
@@ -18,9 +19,9 @@ defmodule SandOS.Notify.Popup do
     end
   end
 
-  def handle_info({:sandos_notify, :removed, id}, %{item: %{id: id}} = s), do: {:close, s}
+  def handle_info({:sandos_notify, :removed, id}, %{item: %{id: id}} = s), do: close(s, "removed")
   def handle_info({:sandos_notify, :changed, id, item}, %{item: %{id: id}} = s), do: {:ok, %{s | item: item}}
-  def handle_info(:close, s), do: {:close, s}
+  def handle_info(:close, s), do: close(s, "after 3 min")
   def handle_info(_, s), do: {:ok, s}
 
   def handle_input({:button, dir, :pressed}, s) when dir in [:up, :down], do: handle_input({:scroll, dir}, s)
@@ -30,10 +31,20 @@ defmodule SandOS.Notify.Popup do
 
   def handle_input({:button, :select, :pressed}, %{item: item} = s) when item != nil do
     SandOS.Notify.dismiss(item)
-    {:close, s}
+    close(s, "select")
   end
 
   def handle_input(_, s), do: {:ok, s}
+
+  def handle_back(_) do
+    SandOS.Notify.Log.add("popup closes: back")
+    :close
+  end
+
+  defp close(s, why) do
+    SandOS.Notify.Log.add("popup closes: " <> why)
+    {:close, s}
+  end
 
   def render(%{item: nil}), do: [{:fill, SandOS.UI.Color.white()}]
   def render(s), do: SandOS.Notify.View.render(s.item, s.scroll, SandOS.Display.size())
